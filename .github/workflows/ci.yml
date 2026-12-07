@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  repo-hijyeni:
+    name: Repo hijyeni
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gizli / istenmeyen dosya kontrolü
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.[^/]+$|(^|/)node_modules/|\.pdf$' | grep -v '\.env\.example$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Commit'lenmemesi gereken dosyalar bulundu:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "Sorun yok."
+
+  docker:
+    name: Docker ortamı
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .env oluştur
+        run: cp .env.example .env
+
+      - name: Compose dosyasını doğrula
+        run: docker compose config -q
+
+      - name: Servisleri başlat ve sağlık kontrolünü bekle
+        run: docker compose up -d --wait --wait-timeout 120
+
+      - name: Durum
+        if: always()
+        run: docker compose ps
+
+      - name: Kapat
+        if: always()
+        run: docker compose down -v
