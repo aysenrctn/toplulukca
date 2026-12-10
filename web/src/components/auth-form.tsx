@@ -1,0 +1,250 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { useSession } from "./session";
+import { buttonClass, cx } from "./ui";
+
+/*
+  Tasarım örneği: gönderince sahte oturum açılır. API gelince gerçek istek atılacak.
+  Doğrulama alan terk edilince yapılır; hata alanın altında görünür.
+*/
+type Mode = "login" | "signup" | "reset";
+type FieldName = "name" | "email" | "password";
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validate(field: FieldName, value: string, mode: Mode) {
+  const v = value.trim();
+  if (field === "name") return v.length < 2 ? "Adını ve soyadını yaz." : "";
+  if (field === "email") {
+    if (!v) return "E-posta adresini yaz.";
+    return EMAIL.test(v) ? "" : "Bu e-posta adresi eksik görünüyor. Örnek: ad@ornek.com";
+  }
+  if (!value) return "Şifreni yaz.";
+  if (mode === "signup" && value.length < 8) return "Şifre en az 8 karakter olmalı.";
+  return "";
+}
+
+const copy = {
+  login: {
+    title: "Tekrar hoş geldin",
+    lead: "Başvurularını ve kayıtlarını görmek için giriş yap.",
+    submit: "Giriş yap",
+  },
+  signup: {
+    title: "Hesap aç",
+    lead: "Kulüplere başvurmak ve etkinliklere kayıt olmak için.",
+    submit: "Hesabımı aç",
+  },
+  reset: {
+    title: "Şifreni sıfırla",
+    lead: "Hesabının e-posta adresini yaz, sana yeni şifre belirleme bağlantısı gönderelim.",
+    submit: "Bağlantı gönder",
+  },
+};
+
+export function AuthForm({ mode }: { mode: Mode }) {
+  const router = useRouter();
+  const { setLoggedIn } = useSession();
+  const fields: FieldName[] = mode === "signup" ? ["name", "email", "password"] : mode === "login" ? ["email", "password"] : ["email"];
+
+  const [values, setValues] = useState<Record<FieldName, string>>({ name: "", email: "", password: "" });
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  const [sending, setSending] = useState(false);
+  // Form henüz bir sunucuya bağlı değil (Hallmark 70: sahte "gönderildi" yok)
+  const [notSent, setNotSent] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  const check = (f: FieldName) => setErrors((e) => ({ ...e, [f]: validate(f, values[f], mode) }));
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next = Object.fromEntries(fields.map((f) => [f, validate(f, values[f], mode)]));
+    setErrors(next);
+    const firstBad = fields.find((f) => next[f]);
+    if (firstBad) {
+      form.current?.querySelector<HTMLInputElement>(`#${firstBad}`)?.focus();
+      return;
+    }
+    setSending(true);
+    // Örnek gecikme: gerçek istek gelince kaldırılacak
+    setTimeout(() => {
+      setSending(false);
+      if (mode === "reset") {
+        setNotSent(true);
+        return;
+      }
+      setLoggedIn(true);
+      router.push("/");
+    }, 600);
+  };
+
+  const c = copy[mode];
+
+  return (
+    <main className="mx-auto max-w-sm px-5 pt-14 pb-20">
+      <h1 className="text-3xl font-bold">{c.title}</h1>
+      <p className="mt-2 text-ink-2">{c.lead}</p>
+
+      <form ref={form} noValidate data-endpoint="" className="mt-8 flex flex-col gap-5" onSubmit={onSubmit}>
+        {fields.includes("name") && (
+          <Field
+            name="name"
+            label="Adın soyadın"
+            autoComplete="name"
+            value={values.name}
+            error={errors.name}
+            onChange={(v) => setValues((s) => ({ ...s, name: v }))}
+            onBlur={() => check("name")}
+          />
+        )}
+        <Field
+          name="email"
+          label="E-posta"
+          type="email"
+          autoComplete="email"
+          value={values.email}
+          error={errors.email}
+          hint={mode === "signup" ? "Okul e-postan olması gerekmez." : undefined}
+          onChange={(v) => setValues((s) => ({ ...s, email: v }))}
+          onBlur={() => check("email")}
+        />
+        {fields.includes("password") && (
+          <Field
+            name="password"
+            label="Şifre"
+            type="password"
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            value={values.password}
+            error={errors.password}
+            hint={mode === "signup" ? "En az 8 karakter." : undefined}
+            onChange={(v) => setValues((s) => ({ ...s, password: v }))}
+            onBlur={() => check("password")}
+          />
+        )}
+        {mode === "login" && (
+          <p className="-mt-2 text-right text-sm">
+            <Link href="/sifre-sifirla" className="font-semibold text-ink-2 underline underline-offset-2">
+              Şifremi unuttum
+            </Link>
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={sending}
+          aria-busy={sending}
+          className={cx(buttonClass("primary", "lg"), "w-full")}
+        >
+          {sending ? "Gönderiliyor…" : c.submit}
+        </button>
+        <p role="status" className="text-xs text-muted">
+          {notSent
+            ? "Gönderilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca bu adrese yeni şifre bağlantısı gidecek."
+            : mode === "reset"
+              ? "Önizleme: bu form henüz sunucuya bağlı değil."
+              : "Önizleme: bu form henüz sunucuya bağlı değil; giriş yalnızca bu tarayıcıda taklit edilir."}
+        </p>
+      </form>
+
+      <p className="mt-6 text-center text-sm text-ink-2">
+        {mode === "signup" ? (
+          <>
+            Zaten hesabın var mı?{" "}
+            <Link href="/giris" className="font-semibold text-berry underline underline-offset-2">
+              Giriş yap
+            </Link>
+          </>
+        ) : mode === "login" ? (
+          <>
+            Hesabın yok mu?{" "}
+            <Link href="/kayit" className="font-semibold text-berry underline underline-offset-2">
+              Hesap aç
+            </Link>
+          </>
+        ) : (
+          <Link href="/giris" className="font-semibold text-ink-2 underline underline-offset-2">
+            Girişe dön
+          </Link>
+        )}
+      </p>
+    </main>
+  );
+}
+
+function Field({
+  name,
+  label,
+  hint,
+  error,
+  type = "text",
+  value,
+  onChange,
+  onBlur,
+  autoComplete,
+}: {
+  name: FieldName;
+  label: string;
+  hint?: string;
+  error?: string;
+  type?: string;
+  value: string;
+  onChange: (v: string) => void;
+  onBlur: () => void;
+  autoComplete?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === "password";
+  const describedBy = error ? `${name}-hata` : hint ? `${name}-ipucu` : undefined;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={name} className="text-sm font-semibold">
+        {label}
+        <span aria-hidden className="ml-0.5 text-berry">
+          *
+        </span>
+      </label>
+      <div className="relative">
+        <input
+          id={name}
+          name={name}
+          required
+          type={isPassword && visible ? "text" : type}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
+          className={cx(
+            "h-12 w-full rounded-xl border px-3.5 text-base transition-[color,background-color,border-color]",
+            error ? "border-no" : "border-field",
+            isPassword && "pr-24",
+          )}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            aria-pressed={visible}
+            className="absolute top-1/2 right-1.5 h-9 -translate-y-1/2 rounded-lg px-3 text-sm font-semibold text-ink-2 hover:bg-line-2"
+          >
+            {visible ? "Gizle" : "Göster"}
+          </button>
+        )}
+      </div>
+      {error && (
+        <p id={`${name}-hata`} className="text-sm font-medium text-no">
+          {error}
+        </p>
+      )}
+      {hint && !error && (
+        <p id={`${name}-ipucu`} className="text-xs text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}

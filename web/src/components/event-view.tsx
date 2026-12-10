@@ -1,0 +1,285 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { PreviewSwitch } from "./preview-switch";
+import { AuthPrompt, useSession } from "./session";
+import { ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
+import type { Club, Event } from "@/lib/types";
+import { formatDate } from "@/lib/format";
+import { downloadIcs } from "@/lib/ics";
+
+type State = "open" | "registered" | "full" | "cancelled" | "membersOnly";
+
+function initialState(e: Event): State {
+  if (e.cancelled) return "cancelled";
+  if (e.registration === "registered") return "registered";
+  if (e.capacity && e.registered >= e.capacity) return "full";
+  return "open";
+}
+
+export function EventView({ event, club }: { event: Event; club: Club }) {
+  const { loggedIn } = useSession();
+  const [raw, setState] = useState<State>(initialState(event));
+  const [prompt, setPrompt] = useState(false);
+  // Ziyaretçinin kaydı olamaz; kayıt olmak isterse önce hesap.
+  // Üyelere özel etkinlik: konumu üye görür, üye olmayan giriş yapmış kullanıcı kayıt olamaz (backend: blockedReason MEMBERS_ONLY).
+  const isMember = loggedIn && (club.membership === "member" || club.membership === "admin");
+  const blocked = Boolean(event.membersOnly) && loggedIn && !isMember && raw === "open";
+  const state: State = blocked ? "membersOnly" : !loggedIn && raw === "registered" ? "open" : raw;
+  const placeVisible = !event.membersOnly || isMember;
+  const change = (s: State) => (!loggedIn && s === "registered" ? setPrompt(true) : setState(s));
+  const f = formatDate(event.date);
+
+  const cap = event.capacity;
+  // Örnek veride registered sayısı mevcut kaydı da içerir; kayıt eklenince/iptal edilince sayaç buna göre oynar.
+  const wasRegistered = event.registration === "registered";
+  const nowRegistered = state === "registered";
+  const count =
+    state === "full" && cap ? cap : event.registered + (nowRegistered && !wasRegistered ? 1 : 0) - (!nowRegistered && wasRegistered ? 1 : 0);
+  const left = cap ? Math.max(cap - count, 0) : undefined;
+
+  return (
+    <>
+      <main className="mx-auto max-w-6xl px-5 pt-6 pb-32 lg:pb-20">
+        <nav aria-label="Konum" className="flex items-center gap-2 text-sm text-ink-2">
+          <Link href="/kulupler" className="hover:underline">
+            Kulüpler
+          </Link>
+          <span aria-hidden>/</span>
+          <Link href={`/k/${club.slug}`} className="hover:underline">
+            {club.short}
+          </Link>
+        </nav>
+
+        <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_340px]">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <ClubMark club={club} size="sm" />
+              <span className="text-sm font-medium text-ink-2">{club.name}</span>
+              {event.membersOnly && <Pill>Üyelere özel</Pill>}
+            </div>
+            <h1
+              className={cx(
+                "mt-4 text-4xl leading-[1.1] font-bold sm:text-5xl",
+                state === "cancelled" && "text-muted line-through decoration-2",
+              )}
+            >
+              {event.title}
+            </h1>
+
+            {state === "cancelled" && (
+              <div className="mt-6 rounded-2xl bg-no-soft p-4 text-sm">
+                <p className="font-semibold text-no">Bu etkinlik iptal edildi.</p>
+                <p className="mt-0.5 text-ink-2">Kaydın varsa otomatik olarak düştü. Yeni tarih kulüp duyurularında paylaşılacak.</p>
+              </div>
+            )}
+
+            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+              <div className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4">
+                <DateLeaf iso={event.date} />
+                <div>
+                  <p className="font-semibold">
+                    {f.day} {f.month} {f.weekday}
+                  </p>
+                  <p className="text-sm text-muted">
+                    {event.start}-{event.end}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4">
+                <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-peach">
+                  <Icon name="pin" className="size-5" />
+                </span>
+                <div>
+                  <p className="font-semibold">{placeVisible ? event.place : "Konum üyelere açık"}</p>
+                  <p className="text-sm text-muted">BANÜ Merkez Yerleşke</p>
+                </div>
+              </div>
+            </div>
+
+            <section className="mt-10 max-w-prose">
+              <h2 className="text-lg font-bold">Neler yapacağız?</h2>
+              <div className="mt-3 space-y-3 text-[16px] leading-relaxed text-ink-2">
+                {event.description.map((p) => (
+                  <p key={p}>{p}</p>
+                ))}
+              </div>
+            </section>
+
+            {event.program && (
+              <section className="mt-10 max-w-prose">
+                <h2 className="text-lg font-bold">Akış</h2>
+                <ol className="mt-4 border-l-2 border-pink">
+                  {event.program.map((p) => (
+                    <li key={p.time} className="relative pb-4 pl-6 last:pb-0">
+                      <span className="absolute top-1.5 -left-[7px] size-3 rounded-full border-2 border-paper bg-berry" />
+                      <span className="text-sm font-semibold text-muted">{p.time}</span>
+                      <p className="font-medium">{p.text}</p>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+
+            {event.bring && (
+              <section className="mt-10 flex max-w-prose items-start gap-3 rounded-2xl bg-butter/60 p-4">
+                <Icon name="bag" className="mt-0.5 size-5 shrink-0" />
+                <p>
+                  <span className="font-semibold">Yanına al: </span>
+                  {event.bring}
+                </p>
+              </section>
+            )}
+          </div>
+
+          {/* Kayıt kartı */}
+          <aside className="hidden lg:block">
+            <div className="sticky top-24 rounded-3xl border border-line bg-surface p-6">
+              <RegisterBox
+                state={state}
+                cap={cap}
+                count={count}
+                left={left}
+                onChange={change}
+                onCalendar={() => downloadIcs(event, club.name, placeVisible)}
+              />
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      {/* Mobilde sabit alt çubuk */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface p-4 lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{event.title}</p>
+            <p className="text-xs text-muted">
+              {f.weekdayShort} {f.day} {f.month}, {event.start}
+              {left !== undefined && state === "open" && `, ${left} yer kaldı`}
+            </p>
+          </div>
+          <MainAction state={state} onChange={change} compact />
+        </div>
+      </div>
+
+      {prompt && <AuthPrompt club={club} action="Etkinliğe kayıt olmak" onClose={() => setPrompt(false)} />}
+
+      <PreviewSwitch
+        value={state}
+        onChange={setState}
+        options={[
+          { value: "open", label: "Kayıt açık" },
+          ...(loggedIn ? [{ value: "registered" as const, label: "Kayıtlı" }] : []),
+          { value: "full", label: "Doldu" },
+          { value: "cancelled", label: "İptal" },
+        ]}
+      />
+    </>
+  );
+}
+
+function RegisterBox({
+  state,
+  cap,
+  count,
+  left,
+  onChange,
+  onCalendar,
+}: {
+  state: State;
+  cap?: number;
+  count: number;
+  left?: number;
+  onChange: (s: State) => void;
+  onCalendar: () => void;
+}) {
+  return (
+    <>
+      {cap && state !== "cancelled" && (
+        <div className="mb-5">
+          <div className="flex items-baseline justify-between">
+            <p className="font-display text-3xl font-bold">
+              {left === 0 ? "Doldu" : left}
+              {left !== 0 && <span className="ml-1.5 font-sans text-base font-medium text-ink-2">yer kaldı</span>}
+            </p>
+            <p className="text-sm text-muted">
+              {count}/{cap}
+            </p>
+          </div>
+          {/* Tek parça doluluk çubuğu (Hallmark 82: koltuk başına işaret yok) */}
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
+            <div className="h-full origin-left rounded-full bg-berry" style={{ transform: `scaleX(${count / cap})` }} />
+          </div>
+        </div>
+      )}
+
+      <MainAction state={state} onChange={onChange} />
+
+      {state !== "cancelled" && (
+        <button type="button" onClick={onCalendar} className={cx(buttonClass("ghost", "sm"), "mt-3 w-full")}>
+          <Icon name="calendar" /> Takvimime ekle
+        </button>
+      )}
+
+      <p className="mt-5 border-t border-line-2 pt-4 text-xs leading-relaxed text-muted">
+        Kayıt ücretsiz. Gelemeyeceksen kaydını iptal et, yerin başka birine açılsın.
+      </p>
+    </>
+  );
+}
+
+function MainAction({
+  state,
+  onChange,
+  compact,
+}: {
+  state: State;
+  onChange: (s: State) => void;
+  compact?: boolean;
+}) {
+  const size = compact ? "md" : "lg";
+  const wide = compact ? "" : "w-full";
+
+  if (state === "open")
+    return (
+      <button type="button" onClick={() => onChange("registered")} className={cx(buttonClass("primary", size), wide)}>
+        Kayıt ol
+      </button>
+    );
+  if (state === "registered")
+    return compact ? (
+      <Pill tone="ok">Kayıtlısın</Pill>
+    ) : (
+      <div>
+        <p className="flex items-center gap-2 font-semibold text-ok">
+          <Icon name="check" /> Kayıtlısın
+        </p>
+        <button
+          type="button"
+          onClick={() => onChange("open")}
+          className="mt-2 text-sm font-semibold text-ink-2 underline underline-offset-2"
+        >
+          Kaydımı iptal et
+        </button>
+      </div>
+    );
+  if (state === "full")
+    return (
+      <button type="button" disabled className={cx(buttonClass("outline", size), wide)}>
+        Kontenjan doldu
+      </button>
+    );
+  if (state === "membersOnly")
+    return compact ? (
+      <Pill>Yalnızca üyeler</Pill>
+    ) : (
+      <div>
+        <button type="button" disabled className={cx(buttonClass("outline", size), wide)}>
+          Yalnızca üyeler kayıt olabilir
+        </button>
+        <p className="mt-2 text-sm text-ink-2">Bu etkinliğe kayıt için önce kulübe üye olmalısın.</p>
+      </div>
+    );
+  return compact ? <Pill tone="no">İptal edildi</Pill> : null;
+}

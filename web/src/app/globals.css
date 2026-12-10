@@ -1,0 +1,176 @@
+/* Hallmark · v2.0.0 · built: the project · redesign: polish · genre: playful · theme: brand (Toplulukça: white paper, berry accent, club pastels; Bricolage Grotesque + Figtree) · nav: wordmark, campus tag, two links, search, account; kept from the approved layout · footer: wordmark, one line, three links · posture: the pink hero band, category bands and the week panel are pastel surfaces; berry is the only accent · job: join a club, register for an event */
+/* Hallmark · pre-emit critique: P3 H4 E4 S4 R4 V3 · weakest: V, the board and agenda layouts were chosen by the team and are kept as found; a polish does not recompose them */
+/* Hallmark · waive 7b · surface: absolute, the paper and surface tokens are pure white · the team asked for a fully white Toplulukça background, contrast pairs measured in MASTER.md */
+/* Hallmark · answered F5 · the pin sits in a peach tile beside the event's calendar leaf, the two tiles read as a pair of date and place */
+/* Hallmark · sweep: manual, sloplint not run (the linter is external code we did not execute); gates walked by hand against gates.md § 4 */
+
+@import "tailwindcss";
+
+/*
+  Toplulukça renkleri
+  - Zemin beyaz, metin koyu patlıcan; mavi yok.
+  - Ahududu yalnızca ana aksiyonda ve küçük vurgularda.
+  - Pastel tonlar kulüplerin kendi rengi.
+*/
+@theme {
+  --color-paper: #ffffff;
+  --color-soft: #fbf6f4;
+  --color-surface: #ffffff;
+  --color-ink: #2a1f24;
+  --color-ink-2: #5a4950;
+  --color-muted: #75646b; /* beyazda 5.5:1, açık zeminde 5.2:1 */
+  --color-line: #ece2de;
+  --color-line-2: #f4ece9;
+
+  --color-berry: #c4304f;
+  --color-berry-dark: #a3243f;
+  --color-berry-soft: #fbe4e8;
+
+  --color-pink: #f7d6de;
+  --color-peach: #fbdcc9;
+  --color-sage: #d8e7d2;
+  --color-butter: #f4e5b2;
+  --color-lilac: #e6dbef;
+  --color-coral: #f5c9bd;
+  --color-mint: #d2eadf;
+  --color-sand: #ebe0d2;
+
+  --color-on-accent: #ffffff; /* ahududu ve koyu zemin üstündeki yazı */
+  --color-field: #958389; /* form alanı kenarı, beyazda 3.6:1 */
+  --color-texture: rgb(42 31 36 / 0.05);
+
+  --color-ok: #3d6a3a;
+  --color-ok-soft: #e2eedd;
+  --color-wait: #855d0c;
+  --color-wait-soft: #f7ebc6;
+  --color-no: #96344a;
+  --color-no-soft: #f6e0e4;
+  --color-lead: #6b3766;
+  --color-lead-soft: #f0e2ee;
+  --color-left: #9a4a1d;
+  --color-left-soft: #fde4d4;
+
+  --shadow-soft: 0 1px 2px rgb(42 31 36 / 0.04), 0 4px 12px rgb(42 31 36 / 0.05);
+  --shadow-lift: 0 2px 4px rgb(42 31 36 / 0.05), 0 12px 28px rgb(42 31 36 / 0.09);
+
+  /* Hareket: tek eğri, kısa süreler (taste-skill: linear/ease-in-out yok) */
+  --ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-rise: rise 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+html {
+  background: var(--color-paper);
+  color-scheme: light;
+  scrollbar-color: var(--color-field) var(--color-paper);
+  /* Yapışkan üst menü odaklanan öğeyi örtmesin */
+  scroll-padding-top: 6rem;
+  scroll-behavior: smooth;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Listelerde sıralı giriş: style={{ "--i": index }} ile 40 ms aralık */
+.stagger {
+  animation: var(--animate-rise);
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+body {
+  color: var(--color-ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  text-wrap: balance;
+}
+
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+::selection {
+  background: var(--color-pink);
+  color: var(--color-ink);
+}
+
+input,
+textarea {
+  caret-color: var(--color-berry);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading), var(--font-body), sans-serif;
+  letter-spacing: -0.02em;
+}
+
+:focus-visible {
+  /* odak halkası anında görünür: renk geçişine girmez */
+  transition-property: none;
+  outline: 2px solid var(--color-berry);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Kulüp kapaklarında kullanılan ince çizgili doku */
+.texture-lines {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-texture) 0 2px,
+    transparent 2px 12px
+  );
+}
+
+/* Tıklanabilir öğeler: imleç ve mobilde hızlı dokunma */
+button:not(:disabled),
+[role="tab"],
+summary {
+  cursor: pointer;
+}
+
+a,
+button {
+  touch-action: manipulation;
+}
+
+/* Hareket azaltma tercihine saygı */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
