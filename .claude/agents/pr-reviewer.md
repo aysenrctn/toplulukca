@@ -32,6 +32,8 @@ Frontend: Next.js (TypeScript). Backend: NestJS (TypeScript). Veritabanı: Postg
 - Bir ID (başvuru, etkinlik, kayıt, duyuru) istekle geliyorsa, o kaydın gerçekten kullanıcının yetkili olduğu topluluğa ait olduğu doğrulanıyor mu? (A topluluğunun yöneticisi, B topluluğunun kaydının ID'sini vererek erişebilir mi?)
 - Listeleme sorguları topluluk filtresiyle mi çalışıyor? Filtresiz bir sorgu başka topluluğun verisini döndürebilir mi?
 - Yönetici yetkisi kişinin tüm hesabına değil, ilgili topluluğa bağlı mı?
+- Yönetim uçları `/manage/:communitySlug/...` altında mı ve `CommunityAdminGuard` controller seviyesinde mi uygulanmış? Guard'ın tek tek endpoint'lere eklenmesi, birinin unutulmasına yol açar.
+- Kullanıcı başka bir topluluğun kaynağına erişmeye çalıştığında `403` değil `404` dönüyor mu? `403` kaynağın var olduğunu sızdırır.
 
 ### B. Kurallar veritabanı düzeyinde mi
 - Aynı topluluğa ikinci bekleyen başvuru engeli, bir etkinliğe tek aktif kayıt kuralı gibi benzersizlik kuralları veritabanı kısıtıyla da korunuyor mu, yoksa yalnızca kodda kontrol mü?
@@ -64,6 +66,14 @@ Frontend: Next.js (TypeScript). Backend: NestJS (TypeScript). Veritabanı: Postg
 ### G. Belge ve süreç
 - Yeni bir ortam değişkeni, kurulum adımı veya karar varsa belgelenmiş mi?
 - PR açıklaması ne yaptığını ve nasıl denendiğini anlatıyor mu?
+
+### H. Testler
+- Değişiklik, onu doğrulayan testlerle birlikte mi geliyor? Hata düzeltmelerinde hatayı yeniden üreten bir test var mı?
+- Yetki, topluluk verisi ayrımı, başvuru durumu veya etkinlik kapasitesine dokunan değişikliklerde test var mı? Bu alanlarda test eksikse engelleyicidir.
+- Yeni API uç noktasının, yetkisiz erişim senaryosunu da içeren en az bir entegrasyon testi var mı?
+- Eşzamanlılık ve veritabanı kurallarının testleri mock ile değil, gerçek PostgreSQL ile mi çalışıyor?
+- Test verisinde gerçek kişisel veri kullanılmış mı? Testler birbirinden bağımsız mı?
+- Test gerekmediği söyleniyorsa, PR açıklamasında bir gerekçe var mı?
 
 ## Çıktı biçimi
 
