@@ -7,7 +7,7 @@
 3. Değişikliklerinizi küçük, anlamlı commit'lerle yapın.
 4. Dalınızı push edin ve `main` dalına bir **pull request** açın.
 5. PR en az **1 onay** aldıktan sonra birleştirilir. `main` dalına doğrudan push yasaktır.
-6. (Sonradan) CI testleri geçmeden birleştirme yapılmaz.
+6. CI kontrolleri (repo hijyeni, Docker ortamı, PR başlığı) geçmeden birleştirme yapılmaz.
 
 ## Dal adları
 
@@ -21,6 +21,7 @@
 | `chore/` | `chore/docker-guncelleme` |
 | `refactor/` | `refactor/yetki-kontrolu` |
 | `test/` | `test/etkinlik-kayit` |
+| `ci/` | `ci/temel-kontroller` |
 
 Kullanıcı hikâyesine bağlı işlerde PRD'deki numarayı kullanın (`us-01` … `us-12`).
 
@@ -65,6 +66,7 @@ Bir iş ancak aşağıdakilerin hepsi sağlandığında "bitti" sayılır:
 ## Pull request kuralları
 
 - Her PR bir issue'ya bağlanır; açıklamaya `Closes #12` yazın.
+- PR başlığı da Conventional Commits biçiminde olmalı (`feat: ...`); squash ile birleştirildiğinde `main`deki commit mesajı bu başlık olur.
 - PR küçük ve tek konulu olsun.
 - PR şablonundaki kontrol listesini doldurun.
 - `.env` veya gizli bilgi içeren dosyalar asla commit'lenmez.
