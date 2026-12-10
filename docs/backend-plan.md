@@ -1,10 +1,10 @@
 # Toplulukça · Backend Planı (v1)
 
-> **Durum:** Taslak, ekip içinde tartışılacak · **Son güncelleme:** 10 Aralık 2026
+> **Durum:** Taslak, ekip içinde tartışılacak · **Son güncelleme:** 11 Aralık 2026
 > **Sahipleri:** Ahmet, Sefa (backend)
 > **Kaynaklar:** PRD v2.0 (20 Kasım 2026), Frontend Önerisi (Aralık 2026), repodaki `README.md` ve `CONTRIBUTING.md`
 >
-> Bu dosyada **Kesin** yazanlar ekipçe karar verilmiş şeylerdir. **Öneri** yazanlar bizim önerimizdir, değişebilir. **Açık** yazanlar henüz karar verilmemiş konulardır (bkz. bölüm 13).
+> Bu dosyada **Kesin** yazanlar ekipçe karar verilmiş şeylerdir. **Açık** yazanlar henüz karar verilmemiş konulardır (bkz. bölüm 13).
 
 ## İçindekiler
 
@@ -76,20 +76,26 @@ Bu bölümdeki seçimlerin hepsi kesinleşti (10 Aralık 2026). İleride sorun �
 | Veritabanı | PostgreSQL (repoda `postgres:17-alpine`) | **Kesin** |
 | API tipi | REST + JSON | **Kesin** |
 | ORM | TypeORM (`@nestjs/typeorm`, `pg` sürücüsü) | **Kesin** (gerekçesi aşağıda) |
-| Kimlik doğrulama | JWT, `httpOnly` cookie içinde | **Kesin** |
+| Kimlik doğrulama | JWT, `httpOnly` cookie içinde; süre ve oturum iptali 7.2.1'de | **Kesin** |
 | Şifre saklama | argon2 ile hash | **Kesin** |
 | Doğrulama | `class-validator` + `class-transformer`, global `ValidationPipe` | **Kesin** |
 | API dokümanı | `@nestjs/swagger` (OpenAPI), `/api/docs` | **Kesin** |
-| Test | Jest (birim) + Supertest (e2e) | **Kesin** |
+| Test | Jest (birim) + Supertest (e2e); e2e testleri gerçek PostgreSQL üzerinde çalışır (bkz. 12.3) | **Kesin** |
 | E-posta | SMTP üzerinden, `nodemailer` ile; geliştirmede Docker'da Mailpit (sahte posta kutusu) | **Kesin** |
 | Zamanlanmış iş | `@nestjs/schedule` (bekleyen e-postaları gönderen iş) | **Kesin** |
-| Güvenlik | `helmet`, CORS (yalnızca frontend adresi), `@nestjs/throttler` | **Kesin** |
+| Güvenlik | `helmet`, CORS (yalnızca frontend adresi), `@nestjs/throttler`, CSRF koruması (bkz. 7.2.2) | **Kesin** |
 
 ### 2.1 Neden TypeORM
 
 - NestJS'in **resmî entegrasyonu** var (`@nestjs/typeorm`); modül, repository ve transaction yapısı NestJS'in kendi düzenine oturuyor.
 - 2026'da 1.0 sürümü çıktı ve kararlı. Prisma ise tam şu sırada büyük bir sürüm geçişinde (8. sürüm; komutları ve NestJS'e bağlanma şekli değişti), rehberlerin çoğu eski sürüme göre. Projeye geçiş ortasındaki bir araçla başlamak istemedik.
 - Bu projede bize lazım olan üç şeyi doğrudan destekliyor: kısmi benzersiz indeks (`@Index(..., { unique: true, where: ... })`), satır kilitleme (`setLock('pessimistic_write')`) ve transaction.
+
+Kaynaklar:
+- TypeORM 1.0 duyurusu (19 Mayıs 2026): https://typeorm.io/blog/typeorm-1-0
+- TypeORM 1.0 sürüm notları (kaldırılan API'ler dahil): https://typeorm.io/docs/releases/1.0/release-notes/
+- NestJS dokümanındaki Prisma sayfası (npm'deki `latest` etiketinin Prisma 8 ön sürümünü gösterdiği uyarısı): https://docs.nestjs.com/recipes/prisma
+- Prisma 8'in sürüm durumu (release candidate): https://www.prisma.io/docs/orm/release-status
 
 ### 2.2 TypeORM kullanım kuralları
 
@@ -204,6 +210,8 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | city | text, boş olabilir | Keşifte varsayılan şehir için |
 | is_platform_admin | boolean, varsayılan `false` | İlk platform yöneticisi seed ile oluşturulur |
 | email_notifications_enabled | boolean, varsayılan `true` | Kapalıysa bildirim e-postası gitmez; platform içi bildirim yine oluşur |
+| token_version | integer, varsayılan 0 | Artırılınca kullanıcının tüm eski oturumları geçersiz olur (bkz. 7.2.1) |
+| deleted_at | timestamptz, boş olabilir | Hesap silme (P1) için; doluysa hesap anonimleştirilmiştir ve giriş yapılamaz (bkz. 7.3) |
 
 ### 5.2 `password_reset_tokens`
 
@@ -223,11 +231,12 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | short_description | text | Listelerde görünen tek cümlelik tanıtım |
 | description | text | |
 | city | text | 81 il listesinden |
-| category | text | Sabit ilgi alanı listesinden |
+| category | text | Sabit kategori listesinden bir anahtar (bkz. 7.11) |
 | cover_image_url | text, boş olabilir | Görsel yükleme yöntemi açık (bkz. 13) |
-| brand_color | text, boş olabilir | Topluluğun rengi (hex kodu) |
+| brand_color | text | 8 sabit değerden biri: `pink`, `peach`, `sage`, `butter`, `lilac`, `coral`, `mint`, `sand`. Hex kodu değil, renk adı saklanır ve döner. Topluluk açılırken seçilmezse sunucu listeden birini atar |
 | audience, join_condition, meeting_frequency | text, boş olabilir | Topluluğun "Kimler için / Katılım koşulu / Sıklık" bilgileri |
 | is_active | boolean | Pasif topluluk keşifte görünmez |
+| search_text | text | Ad, şehir ve kategori adının arama için normalize edilmiş hâli (bkz. 7.4); her kayıt/güncellemede yeniden üretilir |
 
 ### 5.4 `memberships` (başvuru ve üyelik tek tabloda)
 
@@ -241,7 +250,7 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | decided_at | timestamptz, boş olabilir | |
 | decided_by | FK → users, boş olabilir | Kararı veren yönetici |
 
-"Başvuru yok" durumu = kullanıcının o toplulukta `PENDING` ya da `APPROVED` satırı olmaması. Reddedilen kullanıcı tekrar başvurursa **yeni satır** açılır; eski satır geçmiş olarak kalır.
+"Başvuru yok" durumu = kullanıcının o toplulukta `PENDING` ya da `APPROVED` satırı olmaması. Reddedilen kullanıcı tekrar başvurursa **yeni satır** açılır; eski satır geçmiş olarak kalır. Başvuru tarihi ayrı bir alan değildir; satırın `created_at` değeridir (API'de `appliedAt`).
 
 ### 5.5 `announcements`
 
@@ -267,9 +276,10 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | online_url | text, boş olabilir | Çevrim içi ise zorunlu; **yalnızca kayıtlı kullanıcıya** dönülür |
 | capacity | integer, boş olabilir | Boş = sınırsız; doluysa `> 0` |
 | registration_rule | enum | `OPEN` (her kullanıcı), `MEMBERS_ONLY` |
-| registration_deadline | timestamptz, boş olabilir | |
+| registration_deadline | timestamptz, boş olabilir | `<= starts_at` olmalı |
 | status | enum | `DRAFT`, `PUBLISHED`, `CANCELLED` |
 | cancelled_at, cancel_reason | boş olabilir | |
+| search_text | text | Başlığın arama için normalize edilmiş hâli (bkz. 7.4) |
 
 "Yaklaşan / geçmiş" ayrımı ayrı bir alan değil, `starts_at` ile şimdiki zamanın karşılaştırmasıdır.
 
@@ -318,7 +328,8 @@ Bildirim metni saklanmaz; `type` + ilişkili kayıtlardan üretilir. Böylece bi
 ## 6. API genel kuralları
 
 - **Ön ek:** `/api/v1`. Sürüm numarası baştan konur; ileride eski istemciler kırılmaz.
-- **Biçim:** JSON, alan adları `camelCase`.
+- **Biçim:** JSON, alan adları `camelCase`. Gövdesi olan isteklerde yalnızca `Content-Type: application/json` kabul edilir.
+- **Tarihler:** ISO 8601, UTC, `Z` ile (`2026-12-14T09:00:00Z`). Sorgu parametrelerindeki tarihler de aynı biçimdedir.
 - **Sayfalama:** `?page=1&limit=20` → `{ "items": [...], "meta": { "page": 1, "limit": 20, "total": 57 } }`. `limit` en fazla 50.
 - **Doğrulama:** Global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`). DTO'da tanımlı olmayan alan kabul edilmez.
 - **Hata biçimi (tek tip):**
@@ -331,11 +342,50 @@ Bildirim metni saklanmaz; `type` + ilişkili kayıtlardan üretilir. Böylece bi
 }
 ```
 
-`code` İngilizce ve sabittir (hata türünü ayırt etmek için), `message` Türkçedir (kullanıcıya gösterilebilir). Doğrulama hatalarında ek olarak `details: [{ field, message }]` döner.
+`code` İngilizce ve sabittir (hata türünü ayırt etmek için; tam liste 6.1'de), `message` Türkçedir (kullanıcıya gösterilebilir). Doğrulama hatalarında ek olarak `details: [{ field, message }]` döner.
 
 - **Durum kodları:** `400` doğrulama, `401` oturum yok, `403` yetki yok, `404` bulunamadı, `409` iş kuralı çakışması, `429` çok fazla istek.
 - **Yetkisiz kaynakta `404`:** Başka topluluğun kaynağına erişmeye çalışan yöneticiye `403` değil `404` dönülür; kaynağın var olduğu bile sızmaz.
 - **Hassas alanlar:** `passwordHash`, başka kullanıcının `email` ve `phone` bilgisi hiçbir herkese açık yanıtta yer almaz. Yanıtlar entity'den değil, **açıkça yazılmış response DTO**'lardan üretilir.
+
+### 6.1 Hata kodu listesi (sabit)
+
+API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi seçebilir; bu yüzden liste bir sözleşmedir:
+
+- Listedeki bir kodun **adı değişmez ve kod kaldırılmaz**.
+- Yeni kod yalnızca **eklenir**; ekleyen PR bu tabloyu da günceller ve açıklamasında belirtir.
+- `message` alanı yedek metindir; içeriği değişebilir, ona göre karar verilmez.
+
+| Kod | Durum | Ne zaman |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | DTO doğrulaması geçmedi (`details` ile birlikte) |
+| `INVALID_DATE_RANGE` | 400 | `from`/`to` hatalı, `ends_at <= starts_at` ya da son kayıt tarihi başlangıçtan sonra |
+| `RESET_TOKEN_INVALID` | 400 | Sıfırlama token'ı yanlış, süresi dolmuş ya da daha önce kullanılmış |
+| `WRONG_CURRENT_PASSWORD` | 400 | Şifre değiştirirken mevcut şifre yanlış |
+| `UNAUTHENTICATED` | 401 | Oturum yok, süresi dolmuş ya da geçersiz kılınmış |
+| `INVALID_CREDENTIALS` | 401 | Girişte e-posta ya da şifre hatalı |
+| `FORBIDDEN` | 403 | Oturum var ama bu işlem için yetki yok |
+| `CSRF_ORIGIN_MISMATCH` | 403 | İstek izinli olmayan bir adresten geldi (bkz. 7.2.2) |
+| `MEMBERS_ONLY_EVENT` | 403 | Yalnızca üyelere açık etkinliğe üye olmayan kayıt olmak istedi |
+| `NOT_FOUND` | 404 | Kaynak yok ya da bu kullanıcıya görünür değil |
+| `USER_NOT_FOUND` | 404 | Yönetici atanırken verilen e-postayla kullanıcı yok |
+| `EMAIL_ALREADY_REGISTERED` | 409 | Bu e-postayla hesap var |
+| `COMMUNITY_SLUG_TAKEN` | 409 | Bu slug başka bir toplulukta kullanılıyor |
+| `MEMBERSHIP_ALREADY_PENDING` | 409 | Bekleyen başvuru varken yeniden başvuru |
+| `MEMBERSHIP_ALREADY_MEMBER` | 409 | Zaten üyeyken başvuru |
+| `APPLICATION_ALREADY_DECIDED` | 409 | Karar verilmiş başvuruya yeniden karar |
+| `LAST_ADMIN_CANNOT_LEAVE` | 409 | Topluluğun son yöneticisi ayrılmak ya da hesabını silmek istedi |
+| `LAST_ADMIN_CANNOT_BE_REMOVED` | 409 | Platform yöneticisi son yöneticinin yetkisini almak istedi |
+| `EVENT_NOT_EDITABLE` | 409 | Başlamış ya da iptal edilmiş etkinlik güncellenmek istendi |
+| `CAPACITY_BELOW_REGISTRATIONS` | 409 | Kapasite mevcut kayıt sayısının altına düşürülmek istendi |
+| `EVENT_NOT_OPEN` | 409 | Yayımlanmamış ya da iptal edilmiş etkinliğe kayıt |
+| `REGISTRATION_CLOSED` | 409 | Etkinlik başlamış ya da son kayıt tarihi geçmiş |
+| `ALREADY_REGISTERED` | 409 | Aktif kaydı varken yeniden kayıt |
+| `EVENT_FULL` | 409 | Kapasite dolu |
+| `REGISTRATION_NOT_ACTIVE` | 409 | İptal edilmiş kayıtta katılım işaretlenmek istendi |
+| `TOO_MANY_REQUESTS` | 429 | İstek sınırı aşıldı |
+
+`viewer.blockedReason` değerleri (bkz. 14.2) ayrı bir listedir; onlar hata değil, bilgidir.
 
 ---
 
@@ -353,6 +403,8 @@ Modül değil, herkesin kullandığı parçalar.
 - `AppException(code, message, status)`: iş kuralı hataları için
 - `PaginationQueryDto`, `paginate()` yardımcı fonksiyonu
 - `slugify()`: Türkçe karakterleri çevirir (ı→i, ş→s, ğ→g, ü→u, ö→o, ç→c)
+- `normalizeSearch()`: arama metnini normalize eder (kural 7.4'te)
+- `OriginCheckGuard`: CSRF için `Origin` kontrolü (bkz. 7.2.2); global uygulanır
 
 ### 7.2 `auth` · P0 · US-01
 
@@ -360,7 +412,7 @@ Modül değil, herkesin kullandığı parçalar.
 |---|---|---|---|
 | POST | `/auth/register` | Herkes | Hesap açar, oturum başlatır |
 | POST | `/auth/login` | Herkes | Oturum başlatır |
-| POST | `/auth/logout` | Kullanıcı | Cookie'yi siler |
+| POST | `/auth/logout` | Kullanıcı | Cookie'yi siler ve kullanıcının tüm oturumlarını geçersiz kılar |
 | GET | `/auth/me` | Kullanıcı | Oturumdaki kullanıcı |
 | POST | `/auth/forgot-password` | Herkes | Sıfırlama bağlantısı üretir |
 | POST | `/auth/reset-password` | Herkes | Token + yeni şifre |
@@ -369,11 +421,40 @@ Kurallar:
 - Şifre en az 8 karakter. E-posta küçük harfe çevrilir.
 - Yanlış girişte "e-posta ya da şifre hatalı" denir; hangisinin yanlış olduğu söylenmez.
 - `forgot-password` e-posta kayıtlı olsun olmasın **aynı yanıtı** döner.
-- Sıfırlama token'ı tek kullanımlık, 1 saat geçerli; kullanılınca kullanıcının eski oturumları geçersiz olur.
-- `register`, `login`, `forgot-password` için istek sınırı (throttle).
+- Sıfırlama token'ı tek kullanımlık, 1 saat geçerli. Kullanıldığı anda `used_at` yazılır (koşullu güncelleme: `WHERE used_at IS NULL`); aynı token ikinci kez gelirse `RESET_TOKEN_INVALID`. Yeni sıfırlama istenince kullanıcının önceki kullanılmamış token'ları da geçersiz olur.
+- İstek sınırı (IP başına): `login` ve `register` dakikada 10, `forgot-password` ve `reset-password` dakikada 5. Aşılırsa `429 TOO_MANY_REQUESTS`. Sayılar ortam değişkeniyle ayarlanabilir. Diğer endpoint'lerde genel sınır dakikada 120'dir.
 - Sıfırlama e-postası `MailService` ile gönderilir (bkz. 7.13).
 
-Hata kodları: `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `RESET_TOKEN_INVALID`.
+Hata kodları: `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `RESET_TOKEN_INVALID`, `UNAUTHENTICATED`, `CSRF_ORIGIN_MISMATCH`, `TOO_MANY_REQUESTS`.
+
+#### 7.2.1 Oturum: süre ve eski oturumların geçersiz olması
+
+- Giriş ya da kayıt başarılı olunca sunucu bir JWT üretir ve `toplulukca_session` adlı cookie'ye koyar. Cookie ayarları: `HttpOnly`, `Secure` (canlıda), `SameSite=Lax`, `Path=/`.
+- **JWT süresi 7 gündür**; cookie'nin `Max-Age` değeri de aynıdır. v1'de yenileme (refresh) token'ı yoktur; süre dolunca kullanıcı yeniden giriş yapar.
+- JWT içinde yalnızca şunlar bulunur: `sub` (kullanıcı kimliği), `tv` (`token_version`), `iat`, `exp`. **Rol ya da yöneticilik bilgisi token'a yazılmaz**; her istekte veritabanından okunur. Böylece yöneticiliği alınan kişinin yetkisi anında biter.
+- `JwtAuthGuard` her istekte kullanıcıyı veritabanından yükler. Token'daki `tv` ile `users.token_version` eşit değilse ya da `deleted_at` doluysa `401 UNAUTHENTICATED` döner.
+- **Eski oturumlar `token_version` bir artırılarak geçersiz kılınır.** Artırıldığı yerler:
+
+| Olay | Ne olur |
+|---|---|
+| Şifre sıfırlama (`reset-password`) | `token_version` artar; tüm cihazlardaki oturumlar düşer, kullanıcı yeni şifreyle giriş yapar |
+| Şifre değiştirme (`PATCH /me/password`) | `token_version` artar; isteği yapan cihaza yeni cookie verilir, diğer cihazlar düşer |
+| Çıkış (`logout`) | Cookie silinir ve `token_version` artar; v1'de çıkış **tüm cihazlardan** çıkış demektir (cihaz bazlı oturum listesi yok) |
+| Hesap silme (P1) | `token_version` artar |
+
+- İmza anahtarı `JWT_SECRET` ortam değişkenindedir; `.env.example`'a yalnızca anahtar adı yazılır.
+
+#### 7.2.2 CSRF koruması
+
+Oturum cookie ile taşındığı için, başka bir sitenin kullanıcının tarayıcısından bizim API'ye istek attırmasına karşı üç katman vardır:
+
+1. **`SameSite=Lax` cookie.** Başka siteden tetiklenen `POST`/`PATCH`/`DELETE` isteklerinde tarayıcı cookie'yi göndermez.
+2. **`Origin` kontrolü.** `POST`, `PUT`, `PATCH`, `DELETE` isteklerinde `Origin` başlığı varsa ve izinli site adresi (`APP_URL`) değilse istek `403 CSRF_ORIGIN_MISMATCH` ile reddedilir (`OriginCheckGuard`, global).
+3. **Yalnızca JSON gövde.** `application/json` dışındaki gövdeler reddedilir; düz HTML formuyla istek atılamaz. CORS yalnızca `APP_URL` adresine `credentials: true` ile izin verir.
+
+Ek kurallar:
+- Durum değiştiren hiçbir işlem `GET` ile yapılmaz.
+- Bu yöntem, API ve site **aynı alan adı altında** yayınlandığında (ör. `toplulukca.org` ve `api.toplulukca.org`) yeterlidir. Farklı alan adlarında yayınlanırsa cookie `SameSite=None` olmak zorunda kalır; o durumda ayrıca CSRF token'ı (double submit cookie) eklenir. Bu yüzden 13. bölümdeki 13. madde yayından önce kesinleşmelidir.
 
 ### 7.3 `users` · P0 · US-01
 
@@ -381,10 +462,19 @@ Hata kodları: `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `RESET_TOKEN_I
 |---|---|---|---|
 | GET | `/me` | Kullanıcı | Kendi profili |
 | PATCH | `/me` | Kullanıcı | Ad, telefon, şehir, e-posta bildirim tercihi |
-| PATCH | `/me/password` | Kullanıcı | Mevcut şifreyle şifre değiştirme |
+| PATCH | `/me/password` | Kullanıcı | Mevcut şifreyle şifre değiştirme; diğer cihazlardaki oturumları düşürür (bkz. 7.2.1) |
+| GET | `/me/managed-communities` | Kullanıcı | Kullanıcının yönettiği topluluklar (ad, slug, renk); yönetim panelindeki topluluk seçimi için |
 | DELETE | `/me` | Kullanıcı | **P1.** Hesabı silme/anonimleştirme (PRD §6 gizlilik) |
 
 Kural: Başka kullanıcının profilini düzenleyen ya da e-postasını gösteren endpoint **yoktur**.
+
+Hata kodu: `WRONG_CURRENT_PASSWORD`.
+
+Hesap silme (P1) nasıl çalışır:
+- Kullanıcı satırı **silinmez, anonimleştirilir**: `email` rastgele ve kullanılamaz bir değere, `full_name` "Silinmiş kullanıcı"ya çevrilir; `phone`, `city` ve `password_hash` boşaltılır; `deleted_at` yazılır; `token_version` artar.
+- Satır yerinde kaldığı için ona bağlı alanlar bozulmaz: `memberships.decided_by`, `announcements.author_id` ve `event_registrations.attendance_marked_by` aynı kimliği göstermeye devam eder. Bu alanların kullanıldığı yanıtlarda ad olarak "Silinmiş kullanıcı" döner; e-posta ya da başka kişisel bilgi zaten dönmüyordu.
+- Kullanıcının kendi kayıtları: bekleyen başvuruları geri çekilir, üyelikleri `LEFT` olur, gelecekteki etkinlik kayıtları `CANCELLED` olur, bildirimleri silinir. Geçmiş etkinliklerdeki kayıt ve katılım satırları sayıları bozmamak için kalır; ad olarak "Silinmiş kullanıcı" görünür.
+- Bir topluluğun **son yöneticisi** olan kullanıcı hesabını silemez (`LAST_ADMIN_CANNOT_LEAVE`); önce platform yöneticisi başka bir yönetici atar.
 
 ### 7.4 `communities` · P0 · US-02, US-03
 
@@ -392,7 +482,7 @@ Herkese açık:
 
 | Metot | Yol | Açıklama |
 |---|---|---|
-| GET | `/communities?q=&city=&category=&page=` | Keşif listesi; yalnızca `is_active` olanlar |
+| GET | `/communities?q=&city=&category=&page=` | Keşif listesi; yalnızca `is_active` olanlar. Yanıtta kategori başına topluluk sayısı da döner |
 | GET | `/communities/:slug` | Topluluk sayfası + `viewer` bloğu (bkz. 14) |
 
 Yönetim (`CommunityAdminGuard`):
@@ -401,11 +491,13 @@ Yönetim (`CommunityAdminGuard`):
 |---|---|---|
 | GET | `/manage/:communitySlug/overview` | Panel özeti: bekleyen başvuru sayısı, en eski başvurunun tarihi, üye sayısı, yaklaşan etkinlikler |
 | PATCH | `/manage/:communitySlug/community` | Sayfa bilgilerini günceller |
-| GET | `/me/managed-communities` | Kullanıcının yönettiği topluluklar (panel topluluk seçicisi) |
 
 Kurallar:
-- Arama ad, şehir ve ilgi alanına göre yapılır (US-02).
-- Türkçe arama: `İ/I/ı/i` harfleri standart küçük harfe çevirmede sorun çıkarır. Arama metni `slugify` benzeri normalize edilip ayrı bir sütunda tutulabilir.
+- Arama ad, şehir ve kategoriye göre yapılır (US-02).
+- **Türkçe arama.** Veritabanının küçük harfe çevirmesi `İ/I/ı/i` harflerinde yanlış sonuç verir; bu yüzden arama `search_text` sütunu üzerinden yapılır. `normalizeSearch()` hem saklanan metne hem aranan metne aynı şekilde uygulanır: (1) `toLocaleLowerCase('tr-TR')` ile küçük harf (`İ→i`, `I→ı`), (2) `ı→i`, `ş→s`, `ğ→g`, `ü→u`, `ö→o`, `ç→c`, şapkalı harfler sade hâline, (3) baştaki ve sondaki boşluklar atılır, art arda boşluklar teke iner. Sonuç: "ISPARTA", "ısparta" ve "isparta" aynı kayıtları, "Çiçek" ve "cicek" aynı kayıtları bulur. Eşleşme `LIKE '%metin%'` ile yapılır; aranan metindeki `%` ve `_` kaçışlanır.
+- `category` filtresi kategori anahtarıyla, `city` filtresi il adıyla yapılır (ikisi de `/meta` listesinden).
+- **Kategori sayıları.** Liste yanıtının `meta` bloğunda `categoryCounts` döner: `{ "teknoloji": 12, "kariyer": 4, ... }`. Sayılar aktif toplulukları sayar; `q` ve `city` filtreleri uygulanır, `category` filtresi uygulanmaz (seçili kategori değişse de diğerlerinin sayısı görünsün diye). Sıfır olan kategoriler de `0` olarak döner.
+- **Liste öğeleri.** Her öğede `name`, `slug`, `shortDescription`, `city`, `category`, `brandColor`, `memberCount` ve oturum varsa `viewer: { membershipStatus }` bulunur. `viewer` sayfadaki tüm topluluklar için **tek toplu sorguyla** hesaplanır; öğe başına ayrı sorgu atılmaz (bkz. 14.3).
 - `slug` ve `name` yönetici tarafından değiştirilemez; yalnızca platform yöneticisi değiştirir.
 - Yanıtta üye **sayısı** döner, üye listesi dönmez.
 
@@ -418,7 +510,7 @@ Kullanıcı:
 | POST | `/communities/:slug/applications` | Başvuru yapar (`PENDING`) |
 | DELETE | `/communities/:slug/applications/mine` | Bekleyen başvurusunu geri çeker |
 | DELETE | `/communities/:slug/membership` | Topluluktan ayrılır (`LEFT`) |
-| GET | `/me/memberships` | Tüm topluluklardaki durumları (Hesabım) |
+| GET | `/me/memberships` | Tüm topluluklardaki durumları (Hesabım); her öğede topluluğun adı, slug'ı, rengi, `status`, `role`, `appliedAt` |
 
 Yönetim:
 
@@ -460,7 +552,7 @@ Herkese açık:
 
 | Metot | Yol | Açıklama |
 |---|---|---|
-| GET | `/events?q=&city=&page=` | Yaklaşan, yayımlanmış etkinlikler (keşif) |
+| GET | `/events?q=&city=&from=&to=&page=` | `from`/`to` yoksa: yaklaşan, yayımlanmış etkinlikler (keşif). `from`/`to` varsa: o aralıktaki etkinlikler (ajanda; kurallar aşağıda) |
 | GET | `/events/:slug` | Etkinlik sayfası + `viewer` bloğu |
 | GET | `/events/:slug/calendar.ics` | Etkinliği takvime eklemek için .ics dosyası |
 | GET | `/communities/:slug/events?when=upcoming\|past` | Topluluğun etkinlikleri; iptal edilenler dahil |
@@ -480,9 +572,27 @@ Kurallar:
 - İptal edilen etkinlik **silinmez**; listelerde `CANCELLED` durumuyla kalır (US-07). Etkinlik silme endpoint'i yoktur (taslak hariç, P1).
 - İptal edilince kayıtlı herkese `EVENT_CANCELLED` bildirimi oluşturulur.
 - Yayımlanmış etkinlikte **tarih, saat ya da yer** değişirse kayıtlı herkese `EVENT_UPDATED` bildirimi oluşturulur. Başlık ya da açıklama değişikliği bildirim üretmez.
-- Kapasite, mevcut kayıt sayısının altına düşürülemez.
-- Geçmiş ya da iptal edilmiş etkinlik güncellenemez.
+- Kapasite, mevcut aktif kayıt sayısının altına düşürülemez (`CAPACITY_BELOW_REGISTRATIONS`); kayıt sayısına **eşit** bir değere düşürülebilir. Kontrol, kayıtla aynı satır kilidi altında yapılır; böylece aynı anda gelen bir kayıt kuralı bozamaz.
+- Başlamış ya da iptal edilmiş etkinlik güncellenemez (`EVENT_NOT_EDITABLE`).
 - `onlineUrl` yalnızca kayıtlı kullanıcıya ve yöneticiye döner.
+
+Tarih aralığıyla listeleme (ajanda):
+- `from` ve `to` **birlikte** verilir; ikisi de UTC zaman damgasıdır (`2026-12-14T00:00:00Z`). Hafta ya da günün nerede başladığına API karışmaz; yalnızca verilen aralığa bakar.
+- Dönenler: `starts_at >= from` ve `starts_at < to` olan etkinlikler (`from` dahil, `to` hariç), `starts_at` sırasıyla.
+- **İptal edilenler ve geçmiş tarihler dahildir**: `PUBLISHED` ve `CANCELLED` etkinlikler döner, her öğe `status` taşır. `DRAFT` hiçbir zaman dönmez.
+- Aralık en fazla 31 gündür; `to <= from`, eksik parametre ya da daha uzun aralık `400 INVALID_DATE_RANGE` döner. Bu kipte `limit` en fazla 100 olabilir.
+- `q` ve `city` filtreleri bu kipte de çalışır.
+
+Liste öğeleri (keşif, ajanda ve topluluğun etkinlikleri için ortak):
+- Her öğede etkinlik alanlarının yanında `community: { name, slug, brandColor }` ve oturum varsa `viewer: { membershipStatus, registrationStatus }` bulunur.
+- Topluluk bilgisi ve `viewer`, sayfadaki tüm etkinlikler için **tek toplu sorguyla** getirilir; öğe başına ayrı sorgu atılmaz (bkz. 14.3).
+- `q` araması `search_text` üzerinden, 7.4'teki normalizasyonla yapılır.
+
+Tarih sınırları (her yerde aynı):
+- Yaklaşan: `starts_at > şimdi`. Geçmiş: `starts_at <= şimdi`.
+- Oluştururken ve güncellerken: `ends_at > starts_at`, `registration_deadline <= starts_at`, `starts_at` gelecekte olmalı; aksi `400 INVALID_DATE_RANGE`.
+- Kayıt açık: `şimdi < starts_at` ve (son kayıt tarihi yoksa ya da `şimdi <= registration_deadline`). Yani son kayıt anının kendisi dahildir, etkinliğin başladığı an dahil değildir.
+- "Şimdi" her zaman sunucu saatidir; istekle gelen saat kullanılmaz.
 
 Takvime ekleme (.ics) kuralları:
 - Yalnızca `PUBLISHED` ve `CANCELLED` etkinlikler için döner; `DRAFT` için `404`.
@@ -492,7 +602,7 @@ Takvime ekleme (.ics) kuralları:
 - Metin alanları iCalendar kurallarına göre kaçışlanır (virgül, noktalı virgül, satır sonu), satırlar `CRLF` ile biter ve uzun satırlar katlanır. Bunu elle yazmak yerine küçük bir yardımcı fonksiyonda toplayın ya da hazır bir kütüphane kullanın; Türkçe karakterler bozulmamalı.
 - "Google Takvim'e ekle" bağlantısı backend gerektirmez; API'de bunun için ayrı bir endpoint yoktur.
 
-Hata kodları: `EVENT_NOT_EDITABLE`, `CAPACITY_BELOW_REGISTRATIONS`.
+Hata kodları: `EVENT_NOT_EDITABLE`, `CAPACITY_BELOW_REGISTRATIONS`, `INVALID_DATE_RANGE`.
 
 ### 7.8 `registrations` (kayıt ve katılım) · P0 · US-08, US-09
 
@@ -502,7 +612,7 @@ Kullanıcı:
 |---|---|---|
 | POST | `/events/:slug/registrations` | Kayıt olur |
 | DELETE | `/events/:slug/registrations/mine` | Kaydını iptal eder |
-| GET | `/me/registrations?when=upcoming\|past` | Kayıtları (Hesabım); etkinliğin güncel durumu dahil |
+| GET | `/me/registrations?when=upcoming\|past` | Kayıtları (Hesabım); etkinliğin güncel durumu ve topluluğun adı, slug'ı, rengi dahil |
 
 Yönetim:
 
@@ -520,11 +630,19 @@ Kayıt olurken sırayla kontrol edilenler (hepsi tek transaction içinde):
 4. Zaten aktif kaydı var mı? → `ALREADY_REGISTERED`
 5. Kapasite dolu mu? (etkinlik satırı kilitlenerek sayılır) → `EVENT_FULL`
 
+İç içe kimlik kontrolü (yönetim endpoint'leri):
+- Adreste üç kimlik vardır: `:communitySlug`, etkinlik `:id` ve kayıt `:regId`. Guard yalnızca ilkini doğrular; diğer ikisinin **zincirin devamı** olduğu serviste kontrol edilir.
+- Kayıt tek sorguda şu koşullarla aranır: `registration.id = :regId` **ve** `registration.event_id = :id` **ve** `event.community_id = (communitySlug'ın topluluğu)`.
+- Halkalardan biri tutmazsa `404` dönülür: kayıt başka bir etkinliğe aitse de, etkinlik başka bir topluluğa aitse de. Kaydı yalnızca `:regId` ile aramak yasaktır.
+- Aynı kural kayıt listesi ve CSV için de geçerlidir (etkinlik `id` + `community_id` ile aranır). Testleri 12.2'de.
+
 Diğer kurallar:
 - İptal edip tekrar kayıt olan kullanıcı için yeni satır açılır.
 - Kayıt listesi **yalnızca o topluluğun yöneticilerine** açıktır (US-09). Herkese açık yanıtta yalnızca `registeredCount` döner.
-- Katılım, etkinlik sırasında ya da sonrasında işaretlenir ve düzeltilebilir. İptal edilmiş kayıtta katılım işaretlenemez.
+- Katılım, etkinlik sırasında ya da sonrasında işaretlenir ve düzeltilebilir. İptal edilmiş kayıtta katılım işaretlenemez (`REGISTRATION_NOT_ACTIVE`).
 - Etkinlik iptal edilince kayıt satırlarına dokunulmaz; `/me/registrations` yanıtı etkinliğin `CANCELLED` durumunu da taşır, böylece durum belirsiz kalmaz (US-08).
+
+Hata kodları: `EVENT_NOT_OPEN`, `REGISTRATION_CLOSED`, `MEMBERS_ONLY_EVENT`, `ALREADY_REGISTERED`, `EVENT_FULL`, `REGISTRATION_NOT_ACTIVE`.
 
 ### 7.9 `notifications` (platform içi + e-posta) · P0 · US-10
 
@@ -537,7 +655,7 @@ Diğer kurallar:
 
 Kurallar:
 - Kullanıcı yalnızca **kendi** bildirimlerini görür ve işaretler.
-- Yanıtta topluluğun ve (varsa) etkinliğin `slug`'ı döner (bildirimin ilgili olduğu yer bilinsin diye).
+- Her bildirimde `type`, `createdAt`, `readAt`, `communityName`, `communitySlug` ve etkinlikle ilgiliyse `eventTitle`, `eventSlug` döner. Ad ve başlık saklanmaz; okuma anında ilişkili kayıtlardan, sayfa için tek sorguyla getirilir.
 - Bildirimi başka modüller oluşturur (bkz. bölüm 8).
 
 E-posta gönderimi:
@@ -564,16 +682,32 @@ Hepsi `PlatformAdminGuard` ile korunur.
 Kurallar:
 - Topluluk açma ve ilk yöneticinin `memberships` kaydı (`APPROVED`, `ADMIN`) **tek transaction** içinde oluşturulur. Yöneticisiz topluluk oluşamaz.
 - İlk yönetici, kayıtlı bir kullanıcının e-postasıyla seçilir. Kullanıcı yoksa `USER_NOT_FOUND`.
-- Topluluğun son yöneticisinin yetkisi alınamaz.
+- Topluluğun son yöneticisinin yetkisi alınamaz (`LAST_ADMIN_CANNOT_BE_REMOVED`).
+- Slug başka toplulukta kullanılıyorsa `COMMUNITY_SLUG_TAKEN`.
 - İlk platform yöneticisi seed komutuyla, ortam değişkenindeki e-postadan oluşturulur.
 
 ### 7.11 `meta` · P0
 
 | Metot | Yol | Açıklama |
 |---|---|---|
-| GET | `/meta` | Şehir listesi (81 il) ve ilgi alanı listesi |
+| GET | `/meta` | Şehir listesi (81 il), kategori listesi ve renk listesi |
 
 Listeler backend kodunda sabit tutulur ve yalnızca bu endpoint üzerinden sunulur.
+
+Kategoriler (`{ key, label }` olarak döner; veritabanında ve filtrelerde `key` kullanılır):
+
+| key | label |
+|---|---|
+| `teknoloji` | Teknoloji |
+| `sanat-kultur` | Sanat ve kültür |
+| `spor-doga` | Spor ve doğa |
+| `sosyal-sorumluluk` | Sosyal sorumluluk |
+| `kariyer` | Kariyer |
+| `denizcilik` | Denizcilik |
+
+Renkler (`brandColor` için izinli değerler): `pink`, `peach`, `sage`, `butter`, `lilac`, `coral`, `mint`, `sand`.
+
+Listede olmayan kategori ya da renk gönderilirse `400 VALIDATION_ERROR` döner.
 
 ### 7.12 `health` · P0
 
@@ -620,8 +754,11 @@ notifyEventUpdated(tx, { eventId }): Promise<void>     // kayıtlı herkese
 
 ```ts
 isApprovedMember(userId, communityId): Promise<boolean>
-getViewerState(userId | null, communityId): Promise<{ membershipStatus, role }>
+getViewerState(userId | null, communityId): Promise<{ membershipStatus, role, appliedAt }>
+getViewerStates(userId | null, communityIds[]): Promise<Map<communityId, { membershipStatus, role, appliedAt }>>
 ```
+
+`getViewerStates` liste yanıtları içindir: sayfadaki tüm topluluklar için tek sorgu atar.
 
 Sefa bunları `MEMBERS_ONLY` etkinlik kaydında ve üyelere özel duyuru filtresinde kullanır.
 
@@ -635,7 +772,7 @@ Sefa bunları `MEMBERS_ONLY` etkinlik kaydında ve üyelere özel duyuru filtres
 
 ---
 
-## 9. İş bölümü (Öneri)
+## 9. İş bölümü (Kesin)
 
 Bölüm, PRD'deki akışlara göre yapıldı: Ahmet **Akış A** (keşif ve üyelik) ile yetki çekirdeğini, Sefa **Akış B** (etkinlik ve katılım) ile bildirim ve e-postayı alır.
 
@@ -670,11 +807,11 @@ Aşamalar bir **sırayı** gösterir, takvim değildir. Bir aşamanın "bitti sa
 ### Aşama 0 · Temel
 
 - [ ] `docs/backend-plani` — Ahmet: bu planın `docs/backend-plan.md` olarak eklenmesi
-- [ ] `chore/backend-iskeleti` — Ahmet: `backend/` altında NestJS, `config`, TypeORM bağlantısı, tüm entity'ler ve ilk migration (bölüm 5'teki tablolar ve indeksler)
+- [ ] `chore/backend-iskeleti` — Ahmet: `backend/` altında NestJS, `config`, TypeORM bağlantısı, tüm entity'ler ve ilk migration (bölüm 5'teki tablolar ve indeksler); ESLint, test veritabanı kurulumu, ilk testler ve backend CI iş akışı (bkz. 11.4)
 - [ ] Entity'lerin birlikte gözden geçirilmesi (iskelet PR'ının incelemesinde)
 - [ ] `chore/backend-altyapi` — Sefa: `docker-compose.yml`'a `backend` ve Mailpit servisleri, `.env.example`, `health`, Swagger, seed komutu (platform yöneticisi + 2 örnek topluluk), `meta`
 
-**Bitti sayılır:** `docker compose up` ile API ayağa kalkıyor, `/api/v1/health` yanıt veriyor.
+**Bitti sayılır:** `docker compose up` ile API ayağa kalkıyor, `/api/v1/health` yanıt veriyor; CI'da lint, derleme ve testler geçiyor.
 
 ### Aşama 1 · Kimlik, yetki ve bildirim altyapısı
 
@@ -730,14 +867,14 @@ Repodaki `CONTRIBUTING.md` kurallarına uyuyoruz: kişiye göre değil, **işe g
 ```bash
 git checkout main
 git pull
-git checkout -b feature/us-04-basvuru
+git checkout -b feature/us-04-uyelik
 ```
 
 3. Küçük, anlamlı commit'lerle çalış. Commit mesajları Conventional Commits biçiminde ve Türkçe: `feat: üyelik başvuru API'si eklendi`.
 4. Dalı gönder ve `main`'e PR aç:
 
 ```bash
-git push -u origin feature/us-04-basvuru
+git push -u origin feature/us-04-uyelik
 ```
 
 5. PR başlığı da Conventional Commits biçiminde olur; açıklamaya `Closes #<issue no>` yazılır, şablondaki kontrol listesi doldurulur.
@@ -761,7 +898,7 @@ Toplam 12 dal. Her satır bir issue ve bir PR'dır.
 | Dal | Kapsadığı modül ve işler | Aşama |
 |---|---|---|
 | `docs/backend-plani` | Bu dosyanın `docs/backend-plan.md` olarak eklenmesi | 0 |
-| `chore/backend-iskeleti` | `backend/` altında NestJS, `config`, TypeORM bağlantısı, tüm entity'ler, ilk migration | 0 |
+| `chore/backend-iskeleti` | `backend/` altında NestJS, `config`, TypeORM bağlantısı, tüm entity'ler, ilk migration; ESLint, test veritabanı, ilk testler ve backend CI iş akışı | 0 |
 | `feature/us-01-hesap-ve-yetki` | `common` (guard'lar, decorator'lar, hata filtresi), `auth`, `users` · US-01, US-11 | 1 |
 | `feature/us-03-topluluklar` | `platform` ve `communities`: topluluk açma, yönetici atama, keşif, topluluk sayfası, sayfa yönetimi, panel özeti · US-02, US-03 | 2 |
 | `feature/us-04-uyelik` | `memberships`: başvuru, geri çekme, ayrılma, kabul/ret, üyeler, `/me/memberships` · US-04, US-05, US-11 | 2 |
@@ -787,7 +924,7 @@ Sonradan çıkan düzeltmeler için kısa `fix/...` dalları açılır; bunlar l
 
 ### 11.4 CI kontrolleri
 
-`ci/temel-kontroller` dalı `main`'e alındığında her PR'da şunlar otomatik çalışır:
+Her PR'da şunlar otomatik çalışır (`.github/workflows/ci.yml` ve `pr-title.yml`):
 
 | Kontrol | Ne yapar | Bizim dikkat edeceğimiz |
 |---|---|---|
@@ -795,7 +932,16 @@ Sonradan çıkan düzeltmeler için kısa `fix/...` dalları açılır; bunlar l
 | Docker ortamı | `docker compose up -d --wait` ile tüm servislerin 120 saniyede sağlıklı olmasını bekler | `backend` servisine **sağlık kontrolü** (`/api/v1/health`) tanımlanmalı; imaj derlemesi kısa tutulmalı |
 | PR başlığı | Conventional Commits biçimini denetler | `feat: ...`, `fix: ...`, `docs: ...`, `chore: ...`, `test: ...` |
 
-Backend'e özel kontroller (lint, birim testleri, derleme) iskelet kurulduktan sonra ayrı bir `ci/backend-kontrolleri` PR'ı ile eklenir.
+**Backend kontrolleri iskelet PR'ıyla (`chore/backend-iskeleti`) birlikte gelir**, sonraya bırakılmaz. Böylece ilk koddan itibaren her PR aynı kontrollerden geçer:
+
+| Adım | Komut | İskelet PR'ında en az ne olmalı |
+|---|---|---|
+| Lint | `npm run lint` | ESLint ayarı; hatasız geçmeli |
+| Derleme | `npm run build` | `nest build` hatasız |
+| Birim testi | `npm test` | En az bir test (ör. `normalizeSearch`) |
+| e2e testi | `npm run test:e2e` | En az `/api/v1/health` testi; gerçek PostgreSQL ile (bkz. 12.3) |
+
+Bu adımlar ayrı bir iş akışı dosyasında durur (`.github/workflows/backend.yml`); yürütücülerin `ci.yml` dosyasına dokunulmaz, çakışma çıkmaz. İş akışı yalnızca `backend/` altında değişiklik olan PR'larda çalışır ve PostgreSQL'i servis olarak başlatır (`postgres:17-alpine`, repodakiyle aynı imaj).
 
 ### 11.5 Çakışma çıkarması en olası dosyalar
 
@@ -831,7 +977,7 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 | 4 | Ziyaretçi `MEMBERS_ONLY` duyuruyu ister | Başlık ve içerik dönmez |
 | 5 | Kullanıcı aynı topluluğa ikinci kez başvurur | `409` |
 | 6 | Karar verilmiş başvuru tekrar onaylanır | `409` |
-| 7 | Kapasitesi 1 olan etkinliğe aynı anda 2 kayıt isteği | Biri `201`, diğeri `409 EVENT_FULL` |
+| 7 | Kapasitesi 1 olan etkinliğe aynı anda 2 kayıt isteği (gerçek PostgreSQL'de, bkz. 12.3) | Biri `201`, diğeri `409 EVENT_FULL` |
 | 8 | Kullanıcı aynı etkinliğe iki kez kayıt olur | `409` |
 | 9 | Üye olmayan kullanıcı `MEMBERS_ONLY` etkinliğe kayıt olur | `403` |
 | 10 | Kullanıcı başka birinin bildirimini okundu işaretler | `404` |
@@ -843,6 +989,34 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 | 16 | Zamanlanmış iş iki kez üst üste çalışır | Aynı bildirim için tek e-posta |
 | 17 | `calendar.ics` yayımlanmış çevrim içi etkinlik için istenir | Geçerli dosya döner, `onlineUrl` içinde yoktur |
 | 18 | `calendar.ics` taslak etkinlik için istenir | `404` |
+| 19 | Sıfırlama token'ı ikinci kez kullanılır | `400 RESET_TOKEN_INVALID` |
+| 20 | Süresi dolmuş sıfırlama token'ı kullanılır | `400 RESET_TOKEN_INVALID` |
+| 21 | Şifre sıfırlandıktan sonra eski oturum cookie'siyle istek atılır | `401` |
+| 22 | Çıkış yapıldıktan sonra eski cookie'yle istek atılır | `401` |
+| 23 | `login` isteği sınırın üzerinde tekrarlanır | `429 TOO_MANY_REQUESTS` |
+| 24 | İzinli olmayan bir `Origin` ile `POST` isteği atılır | `403 CSRF_ORIGIN_MISMATCH` |
+| 25 | Son kayıt anında kayıt olunur; bir saniye sonra tekrar denenir | İlki `201`, ikincisi `409 REGISTRATION_CLOSED` |
+| 26 | Etkinliğin başladığı anda kayıt olunur | `409 REGISTRATION_CLOSED` |
+| 27 | `ends_at <= starts_at` ya da son kayıt tarihi başlangıçtan sonra olan etkinlik oluşturulur | `400 INVALID_DATE_RANGE` |
+| 28 | `/events?from=&to=` aralığında yayımlanmış, iptal edilmiş, geçmiş ve taslak etkinlik var | Taslak dışındakiler döner; tam `to` anında başlayan dönmez |
+| 29 | `/events` yalnızca `from` ile ya da 31 günden uzun aralıkla çağrılır | `400 INVALID_DATE_RANGE` |
+| 30 | "ISPARTA", "ısparta", "isparta" ile ve "İstanbul", "ISTANBUL", "istanbul" ile arama yapılır | Her grupta aynı sonuçlar döner |
+| 31 | 5 kayıtlı etkinliğin kapasitesi 4'e, sonra 5'e düşürülür | İlki `409 CAPACITY_BELOW_REGISTRATIONS`, ikincisi başarılı |
+| 32 | Topluluğun son yöneticisi ayrılmak ister; platform yöneticisi son yöneticinin yetkisini almak ister | İkisi de `409` |
+| 33 | A'nın yöneticisi kendi etkinliğinin adresinde, B topluluğuna ait bir kayıt kimliğiyle katılım işaretler | `404`, kayıt değişmez |
+| 34 | A'nın yöneticisi etkinlik 1'in adresinde, yine A'ya ait etkinlik 2'nin kayıt kimliğiyle katılım işaretler | `404`, kayıt değişmez |
+| 35 | Yöneticiliği alınan kullanıcı, eski oturumuyla yönetim endpoint'i çağırır | `404` (yetki token'dan değil veritabanından okunur) |
+
+### 12.3 Test veritabanı
+
+- **e2e testleri gerçek PostgreSQL üzerinde çalışır** (repodakiyle aynı `postgres:17-alpine`). SQLite ya da bellek içi veritabanı kullanılmaz; çünkü kısmi benzersiz indeks, satır kilidi ve eşzamanlı kayıt testi (senaryo 7) yalnızca gerçek PostgreSQL'de anlamlıdır.
+- Testler geliştirme verisine dokunmaz: aynı `db` servisinde ayrı bir veritabanı kullanılır (`toplulukca_test`, `DATABASE_URL_TEST` ile). CI'da PostgreSQL servis olarak başlatılır.
+- Test başlamadan önce **migration'lar çalıştırılır** (`synchronize` testte de kapalıdır); böylece migration'ların kendisi de sınanmış olur.
+- Her test dosyasından önce tablolar boşaltılır (`TRUNCATE ... CASCADE`); testler birbirinin verisine güvenmez ve sırası değişse de geçer.
+- Eşzamanlılık testlerinde istekler gerçekten aynı anda gönderilir (`Promise.all`); tek bağlantı üzerinden sırayla çalıştırılmaz.
+- Zamana bağlı testlerde (senaryo 25, 26) sunucu saati test içinde sabitlenir; gerçek saate göre bekleyen test yazılmaz.
+- E-posta gerçek gönderilmez (bkz. 7.13); istek sınırı testi dışındaki testlerde sınır yüksek tutulur.
+- Birim testleri veritabanına bağlanmaz.
 
 ---
 
@@ -862,7 +1036,7 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 | 10 | Telefon zorunlu mu | Proje yürütücüleri | İsteğe bağlı |
 | 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | Evet. Artık e-posta gönderdiğimiz için, doğrulanmamış adrese bildirim gitmemeli; yoksa biri başkasının adresiyle kayıt olup ona e-posta gönderttirebilir |
 | 12 | Etkinlik kaydında "kaydınız alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
-| 13 | API ve site aynı alan adında mı yayınlanacak | Backend + yürütücüler | Aynı alan adı; cookie ve CORS ayarları buna göre yapılır, farklıysa önceden bilinmeli |
+| 13 | API ve site aynı alan adında mı yayınlanacak | Backend + yürütücüler | Aynı alan adı; cookie, CORS ve CSRF koruması buna göre tasarlandı (bkz. 7.2.2). Farklıysa CSRF token'ı eklenmesi gerekir |
 
 ---
 
@@ -877,16 +1051,23 @@ Herkese açık yanıtlar, oturum varsa kişiye özel bir `viewer` bloğu taşır
   "slug": "kordon-doga",
   "name": "Kordon Doğa Yürüyüşleri",
   "memberCount": 128,
-  "viewer": { "membershipStatus": "PENDING", "role": null }
+  "viewer": {
+    "membershipStatus": "PENDING",
+    "role": null,
+    "appliedAt": "2026-12-09T18:20:00Z"
+  }
 }
 ```
 
 | `membershipStatus` | Anlamı |
 |---|---|
-| `NONE` | Başvuru yok |
+| `NONE` | Başvuru yok (ayrılmış ya da başvurusunu geri çekmiş kullanıcı da `NONE` görür) |
 | `PENDING` | Başvuru bekliyor |
-| `MEMBER` | Onaylı üye (`role: "ADMIN"` ise topluluk yöneticisi) |
-| `REJECTED` | Başvuru reddedildi |
+| `APPROVED` | Onaylı üye; `role` alanı `MEMBER` ya da `ADMIN` olur |
+| `REJECTED` | Son başvurusu reddedildi |
+
+- **Tek ad:** onaylı üyelik her yerde `APPROVED` olarak geçer: veritabanında, `viewer` bloğunda ve `/me/memberships` yanıtında. `MEMBER` yalnızca **rol** adıdır (`role: MEMBER | ADMIN`), durum olarak kullanılmaz.
+- `appliedAt`: son başvurunun tarihi (UTC). `PENDING`, `APPROVED` ve `REJECTED` durumlarında dolu, `NONE` durumunda `null`.
 
 ### 14.2 Etkinlik yanıtında
 
@@ -905,3 +1086,16 @@ Herkese açık yanıtlar, oturum varsa kişiye özel bir `viewer` bloğu taşır
 ```
 
 `blockedReason` değerleri: `LOGIN_REQUIRED`, `MEMBERS_ONLY`, `EVENT_FULL`, `REGISTRATION_CLOSED`, `EVENT_CANCELLED`, `EVENT_PAST`. Bu alan bilgi amaçlıdır; kural kayıt isteğinde sunucuda tekrar kontrol edilir.
+
+### 14.3 Liste yanıtlarında
+
+Liste öğeleri kısa bir `viewer` taşır; ayrıntı için tekil yanıt kullanılır.
+
+| Liste | Öğedeki ek alanlar |
+|---|---|
+| `GET /communities` | `viewer: { membershipStatus }` |
+| `GET /events`, `GET /communities/:slug/events` | `community: { name, slug, brandColor }`, `viewer: { membershipStatus, registrationStatus }` |
+| `GET /me/registrations` | `community: { name, slug, brandColor }` |
+| `GET /me/memberships` | `community: { name, slug, brandColor }`, `status`, `role`, `appliedAt` |
+
+Oturum yoksa `viewer: null`. Bir sayfanın `viewer` ve topluluk bilgisi, öğe sayısından bağımsız olarak **sabit sayıda sorguyla** getirilir (üyelikler için bir, kayıtlar için bir toplu sorgu).
