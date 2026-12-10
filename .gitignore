@@ -27,6 +27,9 @@ desktop.ini
 *.swp
 *.swo
 
+# Claude Code: ortak agent'lar (.claude/agents/) repoya girer, kişisel ayarlar girmez
+.claude/settings.local.json
+
 # Docker yerel verileri
 docker-data/
 
