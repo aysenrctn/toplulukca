@@ -226,7 +226,7 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 
 | Alan | Tip | Not |
 |---|---|---|
-| slug | text, benzersiz | Adreste kullanılır (`/t/kordon-doga`); Türkçe karaktersiz |
+| slug | text, benzersiz | Adreste kullanılır (`/k/kordon-doga`); Türkçe karaktersiz |
 | name | text | |
 | short_description | text | Listelerde görünen tek cümlelik tanıtım |
 | description | text | |
@@ -422,7 +422,7 @@ Kurallar:
 - Yanlış girişte "e-posta ya da şifre hatalı" denir; hangisinin yanlış olduğu söylenmez.
 - `forgot-password` e-posta kayıtlı olsun olmasın **aynı yanıtı** döner.
 - Sıfırlama token'ı tek kullanımlık, 1 saat geçerli. Kullanıldığı anda `used_at` yazılır (koşullu güncelleme: `WHERE used_at IS NULL`); aynı token ikinci kez gelirse `RESET_TOKEN_INVALID`. Yeni sıfırlama istenince kullanıcının önceki kullanılmamış token'ları da geçersiz olur.
-- İstek sınırı (IP başına): `login` ve `register` dakikada 10, `forgot-password` ve `reset-password` dakikada 5. Aşılırsa `429 TOO_MANY_REQUESTS`. Sayılar ortam değişkeniyle ayarlanabilir. Diğer endpoint'lerde genel sınır dakikada 120'dir.
+- İstek sınırı vardır; aşılırsa `429 TOO_MANY_REQUESTS` döner. Sayaçların neye göre tutulduğu ve sınırlar 7.2.3'te.
 - Sıfırlama e-postası `MailService` ile gönderilir (bkz. 7.13).
 
 Hata kodları: `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `RESET_TOKEN_INVALID`, `UNAUTHENTICATED`, `CSRF_ORIGIN_MISMATCH`, `TOO_MANY_REQUESTS`.
@@ -454,7 +454,33 @@ Oturum cookie ile taşındığı için, başka bir sitenin kullanıcının taray
 
 Ek kurallar:
 - Durum değiştiren hiçbir işlem `GET` ile yapılmaz.
-- Bu yöntem, API ve site **aynı alan adı altında** yayınlandığında (ör. `toplulukca.org` ve `api.toplulukca.org`) yeterlidir. Farklı alan adlarında yayınlanırsa cookie `SameSite=None` olmak zorunda kalır; o durumda ayrıca CSRF token'ı (double submit cookie) eklenir. Bu yüzden 13. bölümdeki 13. madde yayından önce kesinleşmelidir.
+- Frontend API'ye Next.js sunucusu üzerinden gider (yürütücülerin notu). Tarayıcı bu yüzden yalnızca site adresini görür; cookie o adrese yazılır ve `SameSite=Lax` yeterlidir.
+- Backend'in aradaki sunucudan beklediği: tarayıcıdan gelen `Cookie` ve `Origin` başlıklarını değiştirmeden iletmesi, API'nin `Set-Cookie` yanıtını tarayıcıya aktarması ve kullanıcının IP adresini `X-Forwarded-For` ile göndermesi (bkz. 7.2.3).
+- İleride tarayıcı API'ye **farklı bir alan adından doğrudan** bağlanacak olursa cookie `SameSite=None` olmak zorunda kalır; o durumda ayrıca CSRF token'ı (double submit cookie) eklenir (bkz. 13. bölüm, 13. madde).
+
+#### 7.2.3 İstek sınırı ve gerçek IP
+
+İki durum tek IP'ye göre saymayı yanlış yapar: kampüs Wi-Fi'sinde herkes dışarıya aynı IP'yle çıkar, ve frontend API'ye Next.js üzerinden geldiği için backend bütün istekleri o sunucunun IP'sinden görür.
+
+Gerçek IP'nin okunması:
+- Uygulamada `trust proxy` açılır ve kullanıcının IP'si `X-Forwarded-For` başlığından okunur.
+- `trust proxy` **yalnızca bilinen aradaki sunucular için** açılır (`TRUST_PROXY` ortam değişkeni: aradaki sunucu sayısı ya da adresleri). `true` yapılmaz; yoksa isteyen herkes başlığı elle yazıp sınırı atlatabilir.
+- Aradaki sunucu `X-Forwarded-For` göndermezse bütün kullanıcılar tek IP sayılır; bu yüzden canlıya çıkmadan önce başlığın geldiği doğrulanır.
+
+Sayaçlar ve sınırlar:
+
+| Endpoint | Sayaç neye göre | Sınır |
+|---|---|---|
+| `POST /auth/login` | IP **+ e-posta** | dakikada 10 |
+| `POST /auth/register` | IP + e-posta | dakikada 5 |
+| `POST /auth/forgot-password` | IP + e-posta | dakikada 3 |
+| `POST /auth/reset-password` | IP | dakikada 20 |
+| Yukarıdaki dördü birlikte | IP | dakikada 300 |
+| Diğer endpoint'ler | Oturum varsa kullanıcı, yoksa IP | kullanıcı başına dakikada 120, IP başına dakikada 600 |
+
+- Giriş sınırı IP + e-posta ikilisine göre sayıldığı için aynı ağdaki farklı kişiler birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur. E-posta, sayaç anahtarında küçük harfe çevrilmiş hâliyle kullanılır.
+- Yalnızca IP'ye göre sayılan sınırlar ortak IP'ler (kampüs, yurt) düşünülerek **bilerek geniş** tutuldu; amaçları normal kullanımı değil, tek kaynaktan gelen toplu denemeyi durdurmaktır.
+- Bütün sayılar ortam değişkeniyle ayarlanabilir; tanıtım günü gibi yoğun günlerde kod değişmeden yükseltilir.
 
 ### 7.3 `users` · P0 · US-01
 
@@ -597,7 +623,7 @@ Tarih sınırları (her yerde aynı):
 Takvime ekleme (.ics) kuralları:
 - Yalnızca `PUBLISHED` ve `CANCELLED` etkinlikler için döner; `DRAFT` için `404`.
 - Yanıt `Content-Type: text/calendar; charset=utf-8` ve `Content-Disposition: attachment; filename="<slug>.ics"` başlıklarıyla döner.
-- Dosyada tek bir `VEVENT` bulunur: `UID` (etkinlik kimliğinden üretilir, hiç değişmez), `DTSTAMP`, `DTSTART` ve `DTEND` (**UTC**, `Z` ile), `SUMMARY`, `DESCRIPTION`, `LOCATION`, `URL` (etkinlik sayfası). İptal edilmiş etkinlikte `STATUS:CANCELLED`.
+- Dosyada tek bir `VEVENT` bulunur: `UID` (etkinlik kimliğinden üretilir, hiç değişmez), `DTSTAMP`, `DTSTART` ve `DTEND` (**UTC**, `Z` ile), `SUMMARY`, `DESCRIPTION`, `LOCATION`, `URL` (etkinlik sayfası: `APP_URL` + `/e/:slug`). İptal edilmiş etkinlikte `STATUS:CANCELLED`.
 - **`onlineUrl` dosyaya yazılmaz.** Dosya herkese açık olduğu için çevrim içi etkinlikte konum olarak "Çevrim içi" ve etkinlik sayfasının adresi yer alır; bağlantıyı kayıtlı kullanıcı sayfadan görür.
 - Metin alanları iCalendar kurallarına göre kaçışlanır (virgül, noktalı virgül, satır sonu), satırlar `CRLF` ile biter ve uzun satırlar katlanır. Bunu elle yazmak yerine küçük bir yardımcı fonksiyonda toplayın ya da hazır bir kütüphane kullanın; Türkçe karakterler bozulmamalı.
 - "Google Takvim'e ekle" bağlantısı backend gerektirmez; API'de bunun için ayrı bir endpoint yoktur.
@@ -664,7 +690,7 @@ E-posta gönderimi:
 - Gönderim başarısız olursa `email_attempts` artar; 3 denemeden sonra `FAILED` olur ve loglanır. Platform içi bildirim bundan etkilenmez.
 - Kullanıcı `email_notifications_enabled = false` yaptıysa satır `SKIPPED` olarak yazılır.
 - Aynı bildirim için e-posta **bir kez** gider: iş, satırı gönderimden önce kilitleyerek alır (aynı anda iki kopya çalışsa bile çift gönderim olmaz).
-- E-posta metni Türkçedir ve bildirimle aynı kuralı izler: başka kullanıcıya ait bilgi içermez. İçinde ilgili topluluk ya da etkinlik sayfasına bağlantı ve bildirim tercihlerine giden bir bağlantı bulunur.
+- E-posta metni Türkçedir ve bildirimle aynı kuralı izler: başka kullanıcıya ait bilgi içermez. İçinde ilgili topluluk ya da etkinlik sayfasına bağlantı bulunur (adresler 7.13'te). Bildirim ayarları sayfasına giden bağlantı, o sayfanın adresi iletilince eklenir (bkz. 13. bölüm, 14. madde).
 - 100 kişilik bir etkinlik iptalinde 100 satır oluşur; iş bunları küçük gruplar hâlinde gönderir.
 
 ### 7.10 `platform` · P0 · US-03
@@ -725,6 +751,16 @@ MailService.send({ to, subject, template, data }): Promise<void>
 
 - Kullananlar: `auth` (şifre sıfırlama, anında gönderilir) ve `notifications` (zamanlanmış iş üzerinden).
 - Gönderim SMTP ile yapılır; sağlayıcı ortam değişkenleriyle değişir, koda gömülmez: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL` (e-postalardaki bağlantılar için).
+- **E-posta ve .ics içindeki bağlantılar** site adreslerine gider; `APP_URL` ile aşağıdaki yollar birleştirilerek üretilir:
+
+| Bağlantı | Yol | Kullanıldığı yer |
+|---|---|---|
+| Kulüp (topluluk) sayfası | `/k/:slug` | Üyelik kabul ve ret e-postaları |
+| Etkinlik sayfası | `/e/:slug` | Etkinlik iptal ve güncelleme e-postaları, `.ics` dosyasındaki `URL` |
+| Şifre sıfırlama | `/sifre-sifirla?token=...` | Şifre sıfırlama e-postası |
+| Bildirim ayarları | Adres bekleniyor (bkz. 13. bölüm, 14. madde) | Bildirim e-postalarının altı |
+
+- Yollar kodda tek bir dosyada sabit tutulur (`config/app-links.ts`); adres değişirse tek yerden düzeltilir.
 - **Geliştirmede** `docker-compose.yml`'a Mailpit servisi eklenir (sahte posta kutusu): gönderilen e-postalar gerçek adrese gitmez, tarayıcıdan görüntülenir.
 - **Testlerde** gerçek gönderim yapılmaz; `MailService` sahte sürümle değiştirilir ve "şu adrese şu şablon gönderildi" diye kontrol edilir.
 - Şablonlar (Türkçe): `password-reset`, `membership-approved`, `membership-rejected`, `event-cancelled`, `event-updated`. Düz metin + sade HTML.
@@ -854,7 +890,7 @@ Aşamalar bir **sırayı** gösterir, takvim değildir. Bir aşamanın "bitti sa
 Repodaki `CONTRIBUTING.md` kurallarına uyuyoruz: kişiye göre değil, **işe göre** dal açılır. Dal karmaşası olmasın diye her küçük iş için ayrı dal açmıyoruz; **aynı başlık (modül) altındaki işler tek dalda toplanır.** Örneğin başvuru yapma, başvuruyu karara bağlama ve üye listesi ayrı dallar değil, hepsi `feature/us-04-uyelik` dalındadır.
 
 - Dal adı: `<tür>/<kısa-açıklama>`; küçük harf, tire ile, Türkçe karakter yok.
-- Türler: `feature/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`.
+- Türler: `feature/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`, `ci/`.
 - PRD'deki bir kullanıcı hikâyesine bağlı işte numara yazılır. Dal birden fazla hikâyeyi kapsıyorsa **ana hikâyenin** numarası kullanılır; diğerleri issue ve PR açıklamasında belirtilir.
 - `main`'e doğrudan push yoktur; birleştirmeyi proje yürütücüleri yapar.
 - Dal kısa ömürlüdür; PR birleşince silinir.
@@ -943,6 +979,8 @@ Her PR'da şunlar otomatik çalışır (`.github/workflows/ci.yml` ve `pr-title.
 
 Bu adımlar ayrı bir iş akışı dosyasında durur (`.github/workflows/backend.yml`); yürütücülerin `ci.yml` dosyasına dokunulmaz, çakışma çıkmaz. İş akışı yalnızca `backend/` altında değişiklik olan PR'larda çalışır ve PostgreSQL'i servis olarak başlatır (`postgres:17-alpine`, repodakiyle aynı imaj).
 
+> **Dikkat:** İş akışı yalnızca `backend/` değişince çalıştığı için, ileride bu kontrol "geçmeden birleştirilemez" (zorunlu kontrol) yapılırsa `backend/`'e dokunmayan PR'larda kontrol hiç çalışmaz ve o PR'lar beklemede kalır. Zorunlu yapılacağı gün iş akışı her PR'da çalışacak, `backend/` değişmemişse adımları atlayıp başarılı bitecek şekilde düzenlenir (yol filtresi tetikleyiciden iş adımına alınır).
+
 ### 11.5 Çakışma çıkarması en olası dosyalar
 
 | Dosya | Kural |
@@ -993,7 +1031,7 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 | 20 | Süresi dolmuş sıfırlama token'ı kullanılır | `400 RESET_TOKEN_INVALID` |
 | 21 | Şifre sıfırlandıktan sonra eski oturum cookie'siyle istek atılır | `401` |
 | 22 | Çıkış yapıldıktan sonra eski cookie'yle istek atılır | `401` |
-| 23 | `login` isteği sınırın üzerinde tekrarlanır | `429 TOO_MANY_REQUESTS` |
+| 23 | Aynı IP ve aynı e-postayla `login` sınırın üzerinde tekrarlanır; ardından aynı IP'den başka e-postayla giriş denenir | İlki `429 TOO_MANY_REQUESTS`; ikincisi engellenmez |
 | 24 | İzinli olmayan bir `Origin` ile `POST` isteği atılır | `403 CSRF_ORIGIN_MISMATCH` |
 | 25 | Son kayıt anında kayıt olunur; bir saniye sonra tekrar denenir | İlki `201`, ikincisi `409 REGISTRATION_CLOSED` |
 | 26 | Etkinliğin başladığı anda kayıt olunur | `409 REGISTRATION_CLOSED` |
@@ -1006,6 +1044,8 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 | 33 | A'nın yöneticisi kendi etkinliğinin adresinde, B topluluğuna ait bir kayıt kimliğiyle katılım işaretler | `404`, kayıt değişmez |
 | 34 | A'nın yöneticisi etkinlik 1'in adresinde, yine A'ya ait etkinlik 2'nin kayıt kimliğiyle katılım işaretler | `404`, kayıt değişmez |
 | 35 | Yöneticiliği alınan kullanıcı, eski oturumuyla yönetim endpoint'i çağırır | `404` (yetki token'dan değil veritabanından okunur) |
+| 36 | Güvenilen aradaki sunucudan, farklı `X-Forwarded-For` değerleriyle istek gelir | Sayaçlar başlıktaki IP'ye göre ayrı tutulur |
+| 37 | Güvenilmeyen bir kaynaktan elle yazılmış `X-Forwarded-For` ile istek gelir | Başlık yok sayılır; sayaç bağlantının gerçek IP'sine göre tutulur |
 
 ### 12.3 Test veritabanı
 
@@ -1036,7 +1076,8 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 | 10 | Telefon zorunlu mu | Proje yürütücüleri | İsteğe bağlı |
 | 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | Evet. Artık e-posta gönderdiğimiz için, doğrulanmamış adrese bildirim gitmemeli; yoksa biri başkasının adresiyle kayıt olup ona e-posta gönderttirebilir |
 | 12 | Etkinlik kaydında "kaydınız alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
-| 13 | API ve site aynı alan adında mı yayınlanacak | Backend + yürütücüler | Aynı alan adı; cookie, CORS ve CSRF koruması buna göre tasarlandı (bkz. 7.2.2). Farklıysa CSRF token'ı eklenmesi gerekir |
+| 13 | Tarayıcı API'ye ileride doğrudan (Next.js olmadan, farklı alan adından) bağlanacak mı | Backend + yürütücüler | Hayır; frontend API'ye Next.js üzerinden gidiyor, cookie ve CSRF koruması buna göre tasarlandı (bkz. 7.2.2). Değişirse CSRF token'ı eklenmesi gerekir |
+| 14 | Bildirim ayarları sayfasının adresi | Frontend ekibi iletecek | Adres gelene kadar e-postalarda bu bağlantı yer almaz |
 
 ---
 
@@ -1084,6 +1125,15 @@ Herkese açık yanıtlar, oturum varsa kişiye özel bir `viewer` bloğu taşır
   }
 }
 ```
+
+| `registrationStatus` | Anlamı |
+|---|---|
+| `NONE` | Aktif kaydı yok: hiç kayıt olmamış ya da kaydını iptal etmiş |
+| `REGISTERED` | Aktif kaydı var |
+
+Başka değer yoktur. Etkinlik iptal edilirse kullanıcının kaydı `REGISTERED` olarak kalır; iptal bilgisi etkinliğin `status: "CANCELLED"` alanından okunur.
+
+`canRegister`: kullanıcı şu an kayıt olabilir mi (`true`/`false`). `false` ise nedeni `blockedReason` alanındadır; `true` ise `blockedReason: null`.
 
 `blockedReason` değerleri: `LOGIN_REQUIRED`, `MEMBERS_ONLY`, `EVENT_FULL`, `REGISTRATION_CLOSED`, `EVENT_CANCELLED`, `EVENT_PAST`. Bu alan bilgi amaçlıdır; kural kayıt isteğinde sunucuda tekrar kontrol edilir.
 
