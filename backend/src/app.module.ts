@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import {
+  type EnvironmentVariables,
+  validateEnv,
+} from './config/env.validation.js';
+import { buildDataSourceOptions } from './database/typeorm.options.js';
+import { HealthModule } from './modules/health/health.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+      validate: validateEnv,
+    }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<EnvironmentVariables, true>) =>
+        buildDataSourceOptions(config.get('DATABASE_URL', { infer: true })),
+    }),
+    // Her modül yalnızca kendi satırını ekler (plan 11.5).
+    HealthModule,
+  ],
+})
+export class AppModule {}

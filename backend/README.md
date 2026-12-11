@@ -1,0 +1,69 @@
+# Toplulukça · Backend
+
+NestJS + TypeScript, PostgreSQL 17, TypeORM. Ayrıntılı plan: [`docs/backend-plan.md`](../docs/backend-plan.md).
+
+## Gereksinimler
+
+- Node.js 22 (sürüm `.nvmrc` dosyasında)
+- Docker Desktop (veritabanı için)
+
+## İlk kurulum
+
+```bash
+# repo kökünde: veritabanını başlat
+cp .env.example .env
+docker compose up -d db
+
+# backend klasöründe
+cd backend
+cp .env.example .env      # kullanıcı adı/parola kökteki .env ile aynı olmalı
+npm install
+npm run migration:run     # tabloları oluşturur
+npm run start:dev         # http://localhost:3000/api/v1/health
+```
+
+## Komutlar
+
+| Komut | Ne yapar |
+|---|---|
+| `npm run start:dev` | Geliştirme sunucusu (değişiklikte yeniden başlar) |
+| `npm run build` | `dist/` klasörüne derler |
+| `npm run lint` | ESLint |
+| `npm run format` | Prettier ile biçimlendirir |
+| `npm test` | Birim testleri (veritabanına bağlanmaz) |
+| `npm run test:e2e` | e2e testleri, gerçek PostgreSQL üzerinde |
+| `npm run migration:run` | Bekleyen migration'ları çalıştırır |
+| `npm run migration:revert` | Son migration'ı geri alır |
+| `npm run migration:show` | Hangi migration'ların çalıştığını gösterir |
+| `npm run migration:generate -- src/database/migrations/<Ad>` | Entity değişikliğinden migration üretir |
+
+## Şema değişikliği nasıl yapılır
+
+`synchronize` kapalıdır; tablolar yalnızca migration ile değişir (plan 2.2).
+
+1. Entity dosyasını değiştir. Yeni entity ise `src/database/entities.ts` listesine ekle.
+2. Geliştirme veritabanı güncel olmalı: `npm run migration:run`
+3. Migration üret: `npm run migration:generate -- src/database/migrations/AddEventCoverImage`
+4. Üretilen dosyayı oku, `npx prettier --write` ile biçimlendir ve sınıfı `src/database/migrations/index.ts` listesinin **sonuna** ekle.
+5. `npm run migration:run` ve `npm run test:e2e` çalıştır.
+
+Şema değişikliği ayrı, küçük bir PR ile gelir ve diğer backend geliştiriciye haber verilir (plan 9, 11.5). e2e testlerindeki "migration'lar entity'lerle birebir uyumlu" testi, migration'ı unutulmuş bir entity değişikliğini yakalar.
+
+## Testler
+
+- **Birim testleri** `src/**/*.spec.ts`; veritabanına bağlanmaz.
+- **e2e testleri** `test/**/*.e2e-spec.ts`; `DATABASE_URL_TEST` ile ayrı bir veritabanı kullanır (`toplulukca_test`). Veritabanı yoksa ilk çalışmada oluşturulur, ardından migration'lar çalıştırılır. Adı `_test` ile bitmeyen bir veritabanında testler hiç başlamaz.
+- Her test dosyası kendi verisini kurar (`test/utils/factories.ts`) ve başında tabloları boşaltır (`truncateAllTables`). Gerçek kişisel veri kullanılmaz.
+- Proje ESM (`"type": "module"`) olduğu için Jest `--experimental-vm-modules` ile çalışır. Bağımlılıkları sahte sürümle değiştirmek için `jest.mock` yerine NestJS'in `Test.createTestingModule(...).overrideProvider(...)` yöntemi kullanılır.
+
+## Klasör yapısı
+
+```
+src/
+├─ main.ts, app.module.ts
+├─ app.setup.ts          # /api/v1 ön eki ve genel ayarlar (main.ts ve testler ortak kullanır)
+├─ config/               # ortam değişkenleri ve doğrulaması
+├─ database/             # TypeORM ayarı, data-source (komut satırı), migrations/
+├─ common/               # ortak entity tabanı, yardımcılar (ileride guard, filter ...)
+└─ modules/<modül>/      # her modül kendi klasöründe; entity'ler entities/ altında
+```
