@@ -43,6 +43,26 @@ fix: etkinlik kapasite kontrolü düzeltildi
 docs: kurulum adımları güncellendi
 ```
 
+## Testler
+
+Ayrıntılı test stratejisi hazırlanana kadar şu kurallar geçerlidir:
+
+- Her yeni özellik ve hata düzeltmesi, onu doğrulayan testle birlikte gelir. Hata düzeltmelerinde önce hatayı yeniden üreten test yazılır.
+- Yeni bir API uç noktası, yetkisiz erişim senaryosu dahil en az bir entegrasyon testi olmadan birleştirilmez.
+- Yetkilendirme, topluluklar arası veri ayrımı, başvuru durumları ve etkinlik kapasitesine dokunan değişikliklerde test zorunludur.
+- Testler birbirinden bağımsız çalışır. Test verisi üretilmiş sahte veridir; gerçek kişisel veri kullanılmaz.
+- Bazen geçip bazen kalan (kararsız) bir test devre dışı bırakılmaz; bunun için issue açılır.
+- Test gerekmeyen değişikliklerde (örn. yalnızca belge) nedeni PR şablonundaki ilgili maddeye yazılır.
+
+### Bitti tanımı (Definition of Done)
+
+Bir iş ancak aşağıdakilerin hepsi sağlandığında "bitti" sayılır:
+
+1. Kullanıcı hikâyesinin kabul kriterleri karşılandı.
+2. Değişikliği doğrulayan testler yazıldı ve yerelde geçiyor.
+3. CI kontrollerinin tamamı geçti.
+4. PR en az 1 onay aldı ve `main` dalına birleştirildi.
+
 ## Pull request kuralları
 
 - Her PR bir issue'ya bağlanır; açıklamaya `Closes #12` yazın.
