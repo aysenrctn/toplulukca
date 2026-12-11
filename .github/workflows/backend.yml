@@ -1,0 +1,101 @@
+name: Backend
+
+# Her PR'da ve main'e her push'ta çalışır; böylece bu kontrol "zorunlu" yapılabilir.
+# PR backend'i ilgilendiren bir dosyaya dokunmuyorsa adımlar atlanır ve iş başarılı biter
+# (yol filtresi tetikleyicide olsaydı, backend'e dokunmayan PR'larda kontrol hiç
+# çalışmaz ve zorunlu kontrol sonsuza kadar beklerdi).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Lint, derleme ve testler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: toplulukca
+          POSTGRES_PASSWORD: toplulukca
+          POSTGRES_DB: toplulukca_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U toplulukca -d toplulukca_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL_TEST: postgres://toplulukca:toplulukca@localhost:5432/toplulukca_test
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # PR'da checkout edilen commit, main ile PR dalının birleşimidir;
+          # ilk ebeveyni (HEAD^1) main'in ucudur. Karşılaştırma için 2 commit yeter.
+          fetch-depth: 2
+
+      - name: Backend'i ilgilendiren değişiklik var mı?
+        id: degisiklik
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          # main'e push'ta her zaman çalışır.
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          pattern='^(backend/|\.github/workflows/backend\.yml$|docker-compose\.yml$|\.env\.example$)'
+          if echo "$changed" | grep -qE "$pattern"; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+            echo "Backend'i ilgilendiren değişiklik yok; kalan adımlar atlanıyor."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.degisiklik.outputs.backend == 'true'
+        with:
+          node-version-file: backend/.nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Bağımlılıkları kur
+        if: steps.degisiklik.outputs.backend == 'true'
+        run: npm ci
+
+      - name: Lint
+        if: steps.degisiklik.outputs.backend == 'true'
+        run: npm run lint
+
+      - name: Derleme
+        if: steps.degisiklik.outputs.backend == 'true'
+        run: npm run build
+
+      - name: Birim testleri
+        if: steps.degisiklik.outputs.backend == 'true'
+        run: npm test
+
+      - name: e2e testleri (gerçek PostgreSQL)
+        if: steps.degisiklik.outputs.backend == 'true'
+        run: npm run test:e2e
