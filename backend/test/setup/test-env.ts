@@ -1,0 +1,39 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
+
+/**
+ * e2e testlerinin ortamını hazırlar: backend/.env dosyasını okur (varsa) ve
+ * uygulamanın DATABASE_URL'ini test veritabanına (DATABASE_URL_TEST) çevirir.
+ *
+ * Güvenlik: veritabanı adı `_test` ile bitmiyorsa testler hiç başlamaz.
+ * Böylece testler yanlışlıkla geliştirme verisini silemez.
+ */
+export function loadTestEnv(): string {
+  if (existsSync('.env')) {
+    // Zaten tanımlı değişkenlerin (ör. CI'daki) üzerine yazmaz.
+    // process.loadEnvFile() burada işe yaramaz: Jest her test dosyasına
+    // process.env'in ayrı bir kopyasını verir.
+    const fileValues = parseEnv(readFileSync('.env', 'utf8'));
+    for (const [key, value] of Object.entries(fileValues)) {
+      process.env[key] ??= value;
+    }
+  }
+
+  const url = process.env.DATABASE_URL_TEST;
+  if (!url) {
+    throw new Error(
+      'DATABASE_URL_TEST tanımlı değil. backend/.env.example dosyasına bakın.',
+    );
+  }
+
+  const databaseName = new URL(url).pathname.slice(1);
+  if (!databaseName.endsWith('_test')) {
+    throw new Error(
+      `Test veritabanının adı _test ile bitmeli (şu an: "${databaseName}").`,
+    );
+  }
+
+  process.env.NODE_ENV = 'test';
+  process.env.DATABASE_URL = url;
+  return url;
+}
