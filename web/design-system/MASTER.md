@@ -3,13 +3,21 @@
 Bu sayfa arayüzün ortak kurallarıdır. Yeni bir sayfa ya da bileşen yazmadan önce okuyun.
 Bir sayfaya özel kural gerekirse `design-system/pages/<sayfa>.md` açın; o dosya bu belgeyi yalnızca o sayfa için geçersiz kılar.
 
-Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) veri seti ("Membership/Community" ve "Local Events & Discovery" ürün tipleri) ekibin istekleriyle birleştirildi. Veri setinin önerdiği mor/turuncu/mavi paletler ve Glassmorphism/Aurora stilleri bilinçli olarak alınmadı. Ardından [taste-skill](https://github.com/Leonxlnx/taste-skill) `redesign-skill` denetim listesiyle "AI izi" taraması yapıldı; sürekli animasyon, mıknatıslı düğme, cam efekti, film greni gibi "ajans" önerileri sadelik ve erişilebilirlik gereği alınmadı. Son olarak [Hallmark](https://github.com/Nutlope/hallmark) "cila" derinliğinde uygulandı: görünüm ve sayfa düzenleri korundu, Hallmark'ın "Taban" kurallarına takılanlar düzeltildi. Damga ve muafiyetler `src/app/globals.css`'in ilk satırlarında.
+Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) veri seti ("Membership/Community" ve "Local Events & Discovery" ürün tipleri) ekibin istekleriyle birleştirildi. Veri setinin önerdiği mor/turuncu/mavi paletler ve Glassmorphism/Aurora stilleri bilinçli olarak alınmadı. Ardından [taste-skill](https://github.com/Leonxlnx/taste-skill) `redesign-skill` denetim listesiyle "AI izi" taraması yapıldı; sürekli animasyon, mıknatıslı düğme, cam efekti, film greni gibi "ajans" önerileri sadelik ve erişilebilirlik gereği alınmadı. Ardından [Hallmark](https://github.com/Nutlope/hallmark) "cila" derinliğinde uygulandı: görünüm ve sayfa düzenleri korundu, Hallmark'ın "Taban" kurallarına takılanlar düzeltildi. Son olarak [unslop](https://github.com/heydamir/unslop) (Damir Sokolovsky, CC BY 4.0) "polish mode" ile tarandı: palet, yazı aileleri ve sayfa düzenleri korundu, yalnızca denetimde çıkan izler düzeltildi (aşağıdaki "unslop yönü" ve "unslop tabanı"). Damga ve muafiyetler `src/app/globals.css`'in ilk satırlarında.
 
 ## Yön
 
 - **Sade, sıcak, öğrenci işi.** Kurumsal değil, "AI şablonu" gibi değil.
 - **Stil:** Yumuşatılmış "renk blokları" (Vibrant & Block-based) + hafif gölgeli kartlar (Soft UI) + kategori kutularında Bento ızgara.
 - **Desen:** Topluluk kanıtı önde (kaç öğrenci, kaç kulüp), tek ana aksiyon, durum her yerde görünür.
+
+### unslop yönü (beş satır)
+
+- **Ürün:** BANÜ öğrencilerinin kulüp bulup başvurduğu, etkinliğe kayıt olduğu kampüs panosu.
+- **Karakter:** sıcak, derli toplu, biraz oyuncu.
+- **Dünya:** kampüs ilan panosu ve cep ajandası: pastel kâğıtlar, takvim yaprağı, kulüp odası kapısındaki baş harfler.
+- **Renkli anlar:** ana sayfadaki pembe başlık bloğu ve "Bu hafta kampüste" kutusu; kulübün kendi pastel işareti ve kulüp sayfasının kapağı. Renk bunlarda toplanır, çevredeki kartlar, menü ve düğmeler sakin kalır.
+- **İmza:** takvim yaprağı (`DateLeaf`). Tarihin göründüğü listelerde kullanılır, başka süs eklenmez.
 
 ## Renkler (`src/app/globals.css` → `@theme`)
 
@@ -33,23 +41,27 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 
 ## Yazı
 
-- Başlık: **Bricolage Grotesque** 700, sıkı harf aralığı (`-0.02em`), h1'de `text-wrap: balance`.
+- Başlık: **Bricolage Grotesque**. Büyük sayfa başlığı (h1, 36 px ve üstü) **500**, kart ve bölüm başlıkları **600**. 700 ve üstü kullanılmaz; hiyerarşi kalınlıkla değil boyut ve renkle kurulur. Harf aralığı h1'de `-0.02em`, h2/h3'te `-0.01em`, 16 px altında 0. h1'de `text-wrap: balance`.
+- Arayüz metni (düğme, çip, rozet, sekme): Figtree **500**. 600 yalnızca liste öğesi adı gibi seyrek vurgularda.
 - Metin: **Figtree**, gövde 16 px, satır yüksekliği 1.5.
 - Saat, sayı, kapasite: `tabular-nums`.
-- 12 px altı yazı yok (takvim yaprağındaki ay etiketi 11 px, büyük harf ve kalın; istisna).
+- 12 px altı yazı yok (küçük kulüp işaretindeki baş harfler 11 px; istisna).
 - Veri setinin önerdiği Poppins / Plus Jakarta Sans çok yaygın olduğu için seçilmedi.
 
 ## Biçim
 
-- Köşe: kart `rounded-3xl`, büyük blok `rounded-[32px]`, düğme ve çip `rounded-full`.
+- Köşe: kart ve açılır panel `rounded-2xl` (16 px), büyük renk bloğu ve pencere `rounded-3xl`, düğme ve çip `rounded-full`. İç içe köşe: iç köşe = dış köşe − aradaki boşluk, en az 4 px (16 px kart + 12 px boşluk içindeki satır `rounded-lg`).
 - Gölge: yalnızca iki seviye. `shadow-soft` (arama kutusu), `shadow-lift` (kart üzerine gelince). Rastgele gölge yok.
 - Kenarlık: `border-line` (#ece2de).
-- İkon: tek set, 1.8 çizgi kalınlığı (`Icon`). Emoji ikon yok.
+- İkon: tek set, 1.6 çizgi kalınlığı (`Icon`), metinde 16 px (`size-4`), üst menüde 20 px. Rengi metninin rengi. Emoji ikon yok.
+- Kategori rengi kartın başlık bandına değil, başlığın yanındaki küçük kareye konur; pastel renk kulüp işaretlerinde ve renkli anlarda kalır.
+- Ahududu: ana aksiyon, seçili sekme çizgisi, takvim yaprağındaki ay adı. Liste satırlarındaki düğmeler `outline`; ekranda tek ahududu düğme.
+- Üst menü düz beyaz (`bg-surface`), bulanıklık (backdrop-blur) yok.
 
 ## Etkileşim
 
 - Dokunma alanı: düğmeler en az 36 px (`sm`), varsayılan 44 px (`md`). Üst menü ikonları 44 px.
-- Basınca `active:scale-[0.97]`. Geçişler tek ayardan gelir: 200 ms, `cubic-bezier(0.16, 1, 0.3, 1)` (`--default-transition-*`). Bileşende ayrıca `duration-*` / `ease-*` yazmayın. Yalnızca `transform`, `opacity`, renk ve gölge animasyonu.
+- Basınca `active:scale-[0.97]`. Üzerine gelince yalnızca renk ya da zemin değişir; döndürme, büyütme, kaydırma yok. Geçişler tek ayardan gelir: 200 ms, `cubic-bezier(0.16, 1, 0.3, 1)` (`--default-transition-*`). Bileşende ayrıca `duration-*` / `ease-*` yazmayın. Yalnızca `transform`, `opacity`, renk ve gölge animasyonu.
 - Listeler ilk açılışta hafifçe sırayla girer: `className="stagger"` ve `style={{ "--i": index }}` (40 ms aralık). Sürekli dönen, nabız atan animasyon yok.
 - `prefers-reduced-motion` açıksa tüm animasyonlar kapanır (`globals.css`).
 - Pencereler Esc ile ve dışına tıklayınca kapanır (`useEscape`).
@@ -95,6 +107,16 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - **Etkileşimsiz kutuda üzerine gelme efekti yok**; efekt yalnızca tıklanabilir öğede.
 - Aralıklarda kısa tire: "7-13 Aralık", "15:30-17:30"; tırnaklar “ ”.
 - Odak halkası anında görünür (geçişe girmez), form alanları odakta kenar değil halka gösterir.
+
+## unslop tabanı
+
+- Başlıklar, düğmeler, etiketler ve boş durum başlıkları nokta ile bitmez; birden çok cümlelik açıklamalar biter.
+- Selamlama başlığı yok ("Tekrar hoş geldin" değil "Giriş yap").
+- Arama kutusunda kısa yer tutucu ("Kulüp adı ya da ilgi alanı"); tırnaklı örnek listesi yok.
+- Doğrulanamayan söz yok ("Bir dakika sürer" gibi).
+- Boşluklar 4 px ızgarasında; aynı listedeki satırlar aynı yükseklikte.
+- Tanımlı geçiş yazılır (`transition-colors`, `transition-[transform,opacity]`), `transition-all` yok.
+- Şablon testi: kulüp adı ve BANÜ çıkarılınca ekran başka bir ürüne de uyuyorsa metne ve imzaya (takvim yaprağı, kulüp işareti) dön.
 
 ## Kaçınılacaklar
 

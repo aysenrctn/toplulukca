@@ -51,7 +51,7 @@ function Popover({
         {trigger}
       </button>
       {open && (
-        <div className="absolute top-full right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right animate-rise rounded-3xl border border-line bg-surface p-2 shadow-lift">
+        <div className="absolute top-full right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right animate-rise rounded-2xl border border-line bg-surface p-2 shadow-lift">
           {children(close)}
         </div>
       )}
@@ -77,7 +77,7 @@ export function NotificationsMenu() {
       {(close) => (
         <>
           <div className="flex items-center justify-between px-3 pt-2 pb-1">
-            <p className="font-display font-bold">Bildirimler</p>
+            <p className="font-display font-semibold">Bildirimler</p>
             {unread > 0 && (
               <button
                 type="button"
@@ -100,7 +100,7 @@ export function NotificationsMenu() {
                       setItems((all) => all.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
                       close();
                     }}
-                    className="flex gap-3 rounded-2xl px-3 py-2.5 transition-[color,background-color,border-color] hover:bg-soft"
+                    className="flex gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-soft"
                   >
                     <ClubMark club={club} size="sm" />
                     <span className="min-w-0 flex-1">
@@ -126,7 +126,7 @@ export function AccountMenu() {
   return (
     <Popover
       label="Hesap menüsü"
-      triggerClass="grid size-11 place-items-center rounded-full bg-lilac text-sm font-bold text-ink transition-transform active:scale-[0.97]"
+      triggerClass="grid size-11 place-items-center rounded-full bg-lilac text-sm font-semibold text-ink transition-transform active:scale-[0.97]"
       trigger={currentUser.initials}
     >
       {(close) => (
@@ -136,7 +136,7 @@ export function AccountMenu() {
             <span className="text-sm text-muted">BANÜ öğrencisi</span>
           </p>
           <div className="border-t border-line-2 pt-1">
-            <span className="flex items-center justify-between rounded-2xl px-3 py-2.5 text-sm text-muted" aria-disabled>
+            <span className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-muted" aria-disabled>
               Hesabım <span className="rounded-full bg-line-2 px-2 py-0.5 text-xs font-semibold">yakında</span>
             </span>
             <button
@@ -145,7 +145,7 @@ export function AccountMenu() {
                 close();
                 setLoggedIn(false);
               }}
-              className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left text-sm font-semibold transition-[color,background-color,border-color] hover:bg-soft"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-[color,background-color,border-color] hover:bg-soft"
             >
               Çıkış yap
             </button>

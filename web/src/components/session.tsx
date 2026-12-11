@@ -119,11 +119,11 @@ export function AuthPrompt({
             <ClubMark club={club} size="lg" />
           </div>
         )}
-        <h2 id="auth-title" className="text-xl font-bold">
+        <h2 id="auth-title" className="text-xl font-semibold">
           {action} için giriş yap
         </h2>
         <p className="mt-2 text-sm text-ink-2">
-          Başvurularını ve kayıtlarını tek yerden takip edebilmen için bir hesap gerekiyor. Bir dakika sürer.
+          Başvurularını ve kayıtlarını tek yerden takip edebilmen için bir hesap gerekiyor.
         </p>
         <div className="mt-6 flex flex-col gap-2">
           <Link href="/kayit" className={buttonClass("primary", "lg")}>

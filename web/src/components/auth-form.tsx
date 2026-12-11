@@ -29,7 +29,7 @@ function validate(field: FieldName, value: string, mode: Mode) {
 
 const copy = {
   login: {
-    title: "Tekrar hoş geldin",
+    title: "Giriş yap",
     lead: "Başvurularını ve kayıtlarını görmek için giriş yap.",
     submit: "Giriş yap",
   },
@@ -85,7 +85,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   return (
     <main className="mx-auto max-w-sm px-5 pt-14 pb-20">
-      <h1 className="text-3xl font-bold">{c.title}</h1>
+      <h1 className="text-3xl font-semibold">{c.title}</h1>
       <p className="mt-2 text-ink-2">{c.lead}</p>
 
       <form ref={form} noValidate data-endpoint="" className="mt-8 flex flex-col gap-5" onSubmit={onSubmit}>

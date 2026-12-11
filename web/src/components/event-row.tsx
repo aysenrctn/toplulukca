@@ -24,7 +24,8 @@ export function EventRow({ event }: { event: Event }) {
   const canRegister = !event.cancelled && event.registration === "none" && left !== 0;
 
   const action = canRegister && (
-    <Link href={`/e/${event.slug}`} className={buttonClass(event.membersOnly ? "outline" : "primary", "sm")}>
+    // Listede her satır ahududu düğme olmaz: ana aksiyon etkinlik sayfasındaki kayıt kartında.
+    <Link href={`/e/${event.slug}`} className={buttonClass("outline", "sm")}>
       {event.membersOnly ? "İncele" : "Kayıt ol"}
     </Link>
   );
@@ -37,7 +38,7 @@ export function EventRow({ event }: { event: Event }) {
       )}
     >
       <div className="w-14 shrink-0 pt-0.5 sm:w-16">
-        <p className={cx("font-display text-xl font-bold tabular-nums", event.cancelled && "text-muted line-through")}>
+        <p className={cx("font-display text-xl font-medium tabular-nums", event.cancelled && "text-muted line-through")}>
           {event.start}
         </p>
         <p className="text-xs text-muted">{duration(event)}</p>
@@ -48,22 +49,22 @@ export function EventRow({ event }: { event: Event }) {
           <ClubMark club={club} size="sm" />
           {club.short}
         </Link>
-        <h3 className="mt-2 text-lg leading-snug font-bold">
+        <h3 className="mt-2 text-lg leading-snug font-semibold">
           <Link
             href={`/e/${event.slug}`}
-            className={cx("hover:text-berry", event.cancelled && "text-muted line-through")}
+            className={cx("transition-colors hover:text-berry", event.cancelled && "text-muted line-through")}
           >
             {event.title}
           </Link>
         </h3>
         <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <Icon name="pin" className="size-3.5" />
+            <Icon name="pin" />
             {placeVisible ? event.place : "Konum üyelere açık"}
           </span>
           {event.capacity && !event.cancelled && (
             <span className="inline-flex items-center gap-1.5">
-              <Icon name="users" className="size-3.5" />
+              <Icon name="users" />
               <span className="tabular-nums">
                 {event.registered}/{event.capacity}
               </span>

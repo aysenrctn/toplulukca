@@ -5,7 +5,7 @@ export function SiteFooter() {
     <footer className="mt-10 border-t border-line">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-sm">
-          <p className="font-display text-lg font-bold text-berry">toplulukça</p>
+          <p className="font-display text-lg font-semibold text-berry">toplulukça</p>
           <p className="mt-2 text-sm text-ink-2">
             Bandırma Onyedi Eylül Üniversitesi öğrenci kulüpleri için açık kaynak bir platform.
           </p>

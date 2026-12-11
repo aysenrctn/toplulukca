@@ -46,7 +46,7 @@ export function ClubMark({
     <span
       aria-hidden
       className={cx(
-        "inline-grid shrink-0 place-items-center font-display font-bold text-ink",
+        "inline-grid shrink-0 place-items-center font-display font-semibold text-ink",
         tintBg[club.tint],
         s,
       )}
@@ -66,10 +66,10 @@ export function DateLeaf({ iso, muted }: { iso: string; muted?: boolean }) {
         muted && "opacity-60",
       )}
     >
-      <span className="bg-berry py-0.5 text-xs font-semibold text-on-accent">
+      <span className="border-b border-line-2 bg-soft pt-0.5 pb-px text-xs font-medium text-berry">
         {f.monthShort}
       </span>
-      <span className="font-display text-lg leading-8 font-bold tabular-nums">{f.day}</span>
+      <span className="font-display text-lg leading-8 font-medium tabular-nums">{f.day}</span>
     </span>
   );
 }
@@ -88,7 +88,7 @@ export function Pill({ tone = "plain", children }: { tone?: Tone; children: Reac
   return (
     <span
       className={cx(
-        "inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap",
+        "inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap",
         toneClass[tone],
       )}
     >
@@ -131,7 +131,7 @@ const btnClass: Record<BtnVariant, string> = {
 
 export function buttonClass(variant: BtnVariant = "outline", size: "sm" | "md" | "lg" = "md") {
   return cx(
-    "inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-[background-color,border-color,transform] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
+    "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,transform] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
     btnClass[variant],
     size === "sm" && "h-9 px-4 text-[13px]",
     size === "md" && "h-11 px-5 text-[15px]",
@@ -169,7 +169,7 @@ export function Icon({ name, className = "size-4" }: { name: keyof typeof paths;
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}

@@ -32,14 +32,14 @@ export function WeekPlanner({ days, events, today }: { days: string[]; events: E
               onClick={() => setSelected(d)}
               className={cx(
                 "flex min-w-0 flex-col items-center rounded-2xl border px-0.5 pt-2.5 pb-3 transition-[background-color,border-color,transform] active:scale-[0.97]",
-                isSel ? "border-ink bg-ink text-on-accent" : "border-line bg-surface hover:border-ink-2 hover:shadow-soft",
+                isSel ? "border-ink bg-ink text-on-accent" : "border-line bg-surface hover:border-ink-2",
                 isPast && !isSel && "text-muted",
               )}
             >
               <span className={cx("text-xs font-semibold", isSel ? "text-on-accent/80" : "text-muted")}>
                 {isToday ? "Bugün" : f.weekdayShort}
               </span>
-              <span className="font-display text-2xl leading-tight font-bold tabular-nums">{f.day}</span>
+              <span className="font-display text-2xl leading-tight font-medium tabular-nums">{f.day}</span>
               <span className="sr-only">
                 {f.weekday}, {dayEvents.length ? `${dayEvents.length} etkinlik` : "etkinlik yok"}
               </span>
@@ -60,7 +60,7 @@ export function WeekPlanner({ days, events, today }: { days: string[]; events: E
       </div>
 
       <div className="mt-8 flex items-baseline justify-between">
-        <h2 className="text-xl font-bold">
+        <h2 className="text-xl font-semibold">
           {sel.day} {sel.month} {sel.weekday}
         </h2>
         <p className="text-sm text-muted">
@@ -76,7 +76,7 @@ export function WeekPlanner({ days, events, today }: { days: string[]; events: E
         ))}
         {!list.length && (
           <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
-            <p className="font-semibold">Bu gün kampüste kulüp etkinliği yok.</p>
+            <p className="font-semibold">Bu gün kampüste kulüp etkinliği yok</p>
             <p className="mt-1 text-sm text-muted">Haftanın diğer günlerine bakabilir ya da kulüpleri gezebilirsin.</p>
           </div>
         )}

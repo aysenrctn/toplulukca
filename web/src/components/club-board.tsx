@@ -60,8 +60,8 @@ export function ClubBoard({ clubs, weekEvents }: { clubs: Club[]; weekEvents: Ev
   return (
     <main className="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-5 sm:pt-8">
       {/* Renk bloğu: başlık, arama, filtre */}
-      <section className="rounded-[32px] bg-pink px-5 pt-10 pb-8 text-center sm:px-10 sm:pt-14 sm:pb-10">
-        <h1 className="mx-auto max-w-2xl text-4xl leading-[1.05] font-bold sm:text-6xl">
+      <section className="rounded-3xl bg-pink px-5 pt-10 pb-8 text-center sm:px-10 sm:pt-14 sm:pb-10">
+        <h1 className="mx-auto max-w-2xl text-4xl leading-[1.05] font-medium sm:text-6xl">
           {clubs.length} öğrenci kulübü, tek yerde
         </h1>
         <p className="mt-4 text-ink-2 sm:text-lg">
@@ -75,14 +75,14 @@ export function ClubBoard({ clubs, weekEvents }: { clubs: Club[]; weekEvents: Ev
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="“fotoğraf”, “robot”, “yelken”…"
+            placeholder="Kulüp adı ya da ilgi alanı"
             className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
           />
           {q && (
             <button
               type="button"
               onClick={() => setQ("")}
-              className="h-9 rounded-full px-3 text-sm font-semibold text-ink-2 hover:bg-line-2"
+              className="h-9 rounded-full px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-line-2"
             >
               Temizle
             </button>
@@ -130,7 +130,7 @@ export function ClubBoard({ clubs, weekEvents }: { clubs: Club[]; weekEvents: Ev
               Tüm kategoriler
             </button>
           </div>
-          <ul className="mt-3 divide-y divide-line-2 overflow-hidden rounded-3xl border border-line">
+          <ul className="mt-3 divide-y divide-line-2 overflow-hidden rounded-2xl border border-line">
             {results.map((c) => (
               <li key={c.slug}>
                 <Link
@@ -139,7 +139,7 @@ export function ClubBoard({ clubs, weekEvents }: { clubs: Club[]; weekEvents: Ev
                 >
                   <ClubMark club={c} size="lg" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-display text-lg leading-tight font-bold">{c.name}</p>
+                    <p className="font-display text-lg leading-tight font-semibold">{c.name}</p>
                     <p className="mt-1 text-sm text-ink-2">{c.summary}</p>
                     <p className="mt-1 text-xs text-muted">
                       {c.category}, {c.members} üye
@@ -153,7 +153,7 @@ export function ClubBoard({ clubs, weekEvents }: { clubs: Club[]; weekEvents: Ev
             ))}
             {!results.length && (
               <li className="px-6 py-12 text-center">
-                <p className="font-semibold">Aramana uyan kulüp bulamadık.</p>
+                <p className="font-semibold">Aramana uyan kulüp bulamadık</p>
                 <p className="mt-1 text-sm text-muted">Başka bir kelime dene ya da filtreleri kaldır.</p>
                 <button type="button" onClick={clear} className={cx(buttonClass("outline", "sm"), "mt-4")}>
                   Filtreleri temizle
@@ -187,16 +187,20 @@ function CategoryCard({
     <section
       style={{ "--i": index } as React.CSSProperties}
       className={cx(
-        "stagger min-w-0 overflow-hidden rounded-3xl border border-line bg-surface",
+        "stagger min-w-0 rounded-2xl border border-line bg-surface",
         wide && "md:col-span-2",
       )}
     >
-      <div className={cx("flex items-center justify-between gap-3 px-5 py-4", tintBg[categoryTint[name]])}>
-        <h2 className="text-xl font-bold">{name}</h2>
+      {/* Kategori rengi yalnızca başlığın yanındaki küçük karede; renk kulüp işaretlerinde kalır */}
+      <div className="flex items-center justify-between gap-3 border-b border-line-2 px-5 py-4">
+        <h2 className="flex items-center gap-3 text-xl font-semibold">
+          <span aria-hidden className={cx("size-4 shrink-0 rounded-sm ring-1 ring-ink/10", tintBg[categoryTint[name]])} />
+          {name}
+        </h2>
         <button
           type="button"
           onClick={onOpen}
-          className="inline-flex h-9 items-center gap-1 rounded-full bg-surface/70 px-3.5 text-sm font-semibold text-ink transition-[color,background-color,border-color] hover:bg-surface"
+          className="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-line-2 hover:text-ink"
         >
           Tümü ({clubs.length})
         </button>
@@ -206,7 +210,7 @@ function CategoryCard({
           <li key={club.slug}>
             <Link
               href={`/k/${club.slug}`}
-              className="flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-[color,background-color,border-color] hover:bg-soft"
+              className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-soft"
             >
               <ClubMark club={club} />
               <span className="min-w-0 flex-1">
@@ -232,9 +236,9 @@ function WeekBox({ events }: { events: Event[] }) {
   return (
     <section
       style={{ "--i": 1 } as React.CSSProperties}
-      className="stagger flex min-w-0 flex-col rounded-3xl bg-berry-soft p-5 lg:row-span-2"
+      className="stagger flex min-w-0 flex-col rounded-2xl bg-berry-soft p-5 lg:row-span-2"
     >
-      <h2 className="font-display text-2xl leading-tight font-bold">Bu hafta kampüste</h2>
+      <h2 className="font-display text-2xl leading-tight font-semibold">Bu hafta kampüste</h2>
       <p className="mt-1 text-ink-2">
         {upcoming.length} etkinlik var{soon > 0 && `, ${soon} tanesi bugün ve yarın`}.
       </p>
@@ -243,7 +247,7 @@ function WeekBox({ events }: { events: Event[] }) {
           <li key={e.slug}>
             <Link
               href={`/e/${e.slug}`}
-              className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-[background-color] hover:bg-surface/70"
+              className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-surface/70"
             >
               <DateLeaf iso={e.date} />
               <span className="min-w-0 flex-1">
@@ -269,7 +273,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "h-10 rounded-full px-4 text-sm font-semibold transition-[background-color,transform] active:scale-[0.97]",
+        "h-10 rounded-full px-4 text-sm font-medium transition-[background-color,transform] active:scale-[0.97]",
         on ? "bg-ink text-on-accent" : "bg-surface/80 text-ink-2 hover:bg-surface",
       )}
     >

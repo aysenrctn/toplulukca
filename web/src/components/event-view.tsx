@@ -61,7 +61,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
             </div>
             <h1
               className={cx(
-                "mt-4 text-4xl leading-[1.1] font-bold sm:text-5xl",
+                "mt-4 text-4xl leading-[1.1] font-medium sm:text-5xl",
                 state === "cancelled" && "text-muted line-through decoration-2",
               )}
             >
@@ -70,7 +70,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
             {state === "cancelled" && (
               <div className="mt-6 rounded-2xl bg-no-soft p-4 text-sm">
-                <p className="font-semibold text-no">Bu etkinlik iptal edildi.</p>
+                <p className="font-semibold text-no">Bu etkinlik iptal edildi</p>
                 <p className="mt-0.5 text-ink-2">Kaydın varsa otomatik olarak düştü. Yeni tarih kulüp duyurularında paylaşılacak.</p>
               </div>
             )}
@@ -99,7 +99,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
             </div>
 
             <section className="mt-10 max-w-prose">
-              <h2 className="text-lg font-bold">Neler yapacağız?</h2>
+              <h2 className="text-lg font-semibold">Neler yapacağız?</h2>
               <div className="mt-3 space-y-3 text-[16px] leading-relaxed text-ink-2">
                 {event.description.map((p) => (
                   <p key={p}>{p}</p>
@@ -109,7 +109,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
             {event.program && (
               <section className="mt-10 max-w-prose">
-                <h2 className="text-lg font-bold">Akış</h2>
+                <h2 className="text-lg font-semibold">Akış</h2>
                 <ol className="mt-4 border-l-2 border-pink">
                   {event.program.map((p) => (
                     <li key={p.time} className="relative pb-4 pl-6 last:pb-0">
@@ -135,7 +135,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
           {/* Kayıt kartı */}
           <aside className="hidden lg:block">
-            <div className="sticky top-24 rounded-3xl border border-line bg-surface p-6">
+            <div className="sticky top-24 rounded-2xl border border-line bg-surface p-6">
               <RegisterBox
                 state={state}
                 cap={cap}
@@ -199,11 +199,11 @@ function RegisterBox({
       {cap && state !== "cancelled" && (
         <div className="mb-5">
           <div className="flex items-baseline justify-between">
-            <p className="font-display text-3xl font-bold">
+            <p className="font-display text-3xl font-medium tabular-nums">
               {left === 0 ? "Doldu" : left}
               {left !== 0 && <span className="ml-1.5 font-sans text-base font-medium text-ink-2">yer kaldı</span>}
             </p>
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted tabular-nums">
               {count}/{cap}
             </p>
           </div>

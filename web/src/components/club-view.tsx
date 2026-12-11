@@ -46,13 +46,13 @@ export function ClubView({
       <main className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[330px_1fr]">
         {/* Sol: kulüp kartı */}
         <aside className="-mt-14 lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-3xl border border-line bg-surface p-6">
+          <div className="rounded-2xl border border-line bg-surface p-6">
             <div className="-mt-16 mb-4">
               <span className="inline-block rounded-[32px] border-4 border-surface">
                 <ClubMark club={club} size="xl" />
               </span>
             </div>
-            <h1 className="text-[26px] leading-tight font-bold">{club.name}</h1>
+            <h1 className="text-[26px] leading-tight font-semibold">{club.name}</h1>
             <p className="mt-2 text-sm text-muted">
               {club.category}, {club.members} üye
             </p>
@@ -74,11 +74,11 @@ export function ClubView({
             </dl>
 
             <div className="mt-6 border-t border-line-2 pt-5">
-              <h2 className="font-display text-base font-bold">Yönetim kurulu</h2>
+              <h2 className="font-display text-base font-semibold">Yönetim kurulu</h2>
               <ul className="mt-3 space-y-2.5">
                 {club.board.map((b) => (
                   <li key={b.name} className="flex items-center gap-3 text-sm">
-                    <span className="grid size-8 place-items-center rounded-full bg-line-2 text-xs font-bold text-ink-2">
+                    <span className="grid size-8 place-items-center rounded-full bg-line-2 text-xs font-semibold text-ink-2">
                       {b.name.split(" ").map((p) => p[0]).join("")}
                     </span>
                     <span>
@@ -125,7 +125,7 @@ export function ClubView({
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => setTab(t.id)}
                 className={cx(
-                  "-mb-px border-b-2 pb-3 text-[15px] font-semibold",
+                  "-mb-px border-b-2 pb-3 text-[15px] font-medium transition-colors",
                   tab === t.id ? "border-berry text-ink" : "border-transparent text-muted hover:text-ink-2",
                 )}
               >
@@ -153,7 +153,7 @@ export function ClubView({
               </div>
               {past.length > 0 && (
                 <>
-                  <h2 className="mt-10 font-display text-lg font-bold">Geçmiş etkinlikler</h2>
+                  <h2 className="mt-10 font-display text-lg font-semibold">Geçmiş etkinlikler</h2>
                   <ul className="mt-3 divide-y divide-line-2">
                     {past.map((e) => (
                       <li key={e.slug} className="flex items-center gap-4 py-3 text-sm">
@@ -194,7 +194,7 @@ export function ClubView({
                       {formatDate(a.date).day} {formatDate(a.date).month}
                       {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
                     </p>
-                    <h3 className="mt-1.5 text-lg font-bold">{a.title}</h3>
+                    <h3 className="mt-1.5 text-lg font-semibold">{a.title}</h3>
                     <p className="mt-1 text-ink-2">{a.body}</p>
                   </article>
                 ),
@@ -368,7 +368,7 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
           <ClubMark club={club} />
           <div>
             <p className="text-sm text-muted">{club.short}</p>
-            <h2 id="apply-title" className="text-xl font-bold">
+            <h2 id="apply-title" className="text-xl font-semibold">
               Katılım başvurusu
             </h2>
           </div>

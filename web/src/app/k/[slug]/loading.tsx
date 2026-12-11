@@ -5,7 +5,7 @@ export default function Loading() {
     <div role="status" aria-label="Kulüp yükleniyor">
       <Skeleton className="h-36 rounded-none sm:h-44" />
       <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[330px_1fr]">
-        <div className="-mt-14 rounded-3xl border border-line bg-surface p-6">
+        <div className="-mt-14 rounded-2xl border border-line bg-surface p-6">
           <Skeleton className="-mt-16 mb-4 size-24 rounded-[28px] border-4 border-surface" />
           <Skeleton className="h-7 w-4/5" />
           <Skeleton className="mt-3 h-4 w-2/5" />

@@ -57,7 +57,7 @@ export function AgendaView({
     <main className="mx-auto max-w-6xl px-5 pt-8 pb-20 sm:pt-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-bold sm:text-5xl">{title}</h1>
+          <h1 className="text-4xl font-medium sm:text-5xl">{title}</h1>
           <p className="mt-2 max-w-xl text-ink-2">
             {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} kulüp etkinliği
             var.{!loggedIn && " Göz atmak için hesap gerekmez."}
@@ -105,11 +105,11 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
   return (
     <>
       <div className="rounded-2xl bg-pink p-5">
-        <p className="font-display text-xl leading-snug font-bold">Bir kulübe katılmak ya da etkinliğe yer ayırtmak mı istiyorsun?</p>
+        <p className="font-display text-xl leading-snug font-semibold">Başvuru ve kayıt için hesap gerekir</p>
         <ol className="mt-4 space-y-2 text-sm text-ink-2">
           {["Hesabını aç", "Kulübe başvur ya da etkinliğe kayıt ol", "Sonucu hesabından takip et"].map((t, i) => (
             <li key={t} className="flex items-center gap-2.5">
-              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-surface text-[11px] font-bold text-berry">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-surface text-xs font-medium text-ink-2 tabular-nums">
                 {i + 1}
               </span>
               {t}
@@ -129,7 +129,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
 
       <section>
         <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-lg font-bold">Kalabalık kulüpler</h2>
+          <h2 className="font-display text-lg font-semibold">Kalabalık kulüpler</h2>
           <Link href="/kulupler" className="text-sm font-semibold text-berry hover:underline">
             Tüm kulüpler
           </Link>
@@ -137,7 +137,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
         <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line">
           {popular.map((c) => (
             <li key={c.slug}>
-              <Link href={`/k/${c.slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-soft">
+              <Link href={`/k/${c.slug}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soft">
                 <ClubMark club={c} size="sm" />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.short}</span>
                 <span className="text-xs text-muted">{c.members} üye</span>
@@ -172,24 +172,24 @@ function MemberAside({
   return (
     <>
       {next && (
-        <Link href={`/e/${next.slug}`} className="block rounded-2xl bg-pink p-5 transition-transform hover:-rotate-1">
-          <p className="font-display text-2xl leading-tight font-bold">{next.title}</p>
+        <Link href={`/e/${next.slug}`} className="group block rounded-2xl bg-pink p-5">
+          <p className="font-display text-2xl leading-tight font-semibold">{next.title}</p>
           <p className="mt-2 text-sm text-ink-2">
             Sıradaki kaydın: {next.date === TODAY ? "bugün" : formatDate(next.date).weekday} {next.start},{" "}
             {next.place}.
           </p>
-          <p className="mt-4 text-sm font-semibold underline decoration-berry decoration-2 underline-offset-2">
+          <p className="mt-4 text-sm font-semibold underline decoration-berry/40 decoration-2 underline-offset-2 transition-colors group-hover:decoration-berry">
             Ayrıntılar
           </p>
         </Link>
       )}
 
       <section>
-        <h2 className="font-display text-lg font-bold">Kulüplerin</h2>
+        <h2 className="font-display text-lg font-semibold">Kulüplerin</h2>
         <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line">
           {mine.map((c) => (
             <li key={c.slug}>
-              <Link href={`/k/${c.slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-soft">
+              <Link href={`/k/${c.slug}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soft">
                 <ClubMark club={c} size="sm" />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.short}</span>
                 <MembershipPill status={c.membership} />
@@ -203,14 +203,14 @@ function MemberAside({
 
       <section>
         <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-lg font-bold">Henüz tanışmadıkların</h2>
+          <h2 className="font-display text-lg font-semibold">Henüz tanışmadıkların</h2>
           <Link href="/kulupler" className="text-sm font-semibold text-berry hover:underline">
             Tümü
           </Link>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           {discover.map((c) => (
-            <Link key={c.slug} href={`/k/${c.slug}`} className="rounded-2xl border border-line p-3 hover:border-ink-2">
+            <Link key={c.slug} href={`/k/${c.slug}`} className="rounded-xl border border-line p-3 transition-colors hover:border-ink-2">
               <ClubMark club={c} size="sm" />
               <p className="mt-2 text-sm leading-tight font-semibold">{c.short}</p>
               <p className="mt-0.5 text-xs text-muted">{c.members} üye</p>
@@ -226,7 +226,7 @@ function NewsList({ title, items }: { title: string; items: Announcement[] }) {
   if (!items.length) return null;
   return (
     <section>
-      <h2 className="font-display text-lg font-bold">{title}</h2>
+      <h2 className="font-display text-lg font-semibold">{title}</h2>
       <div className="mt-2 flex flex-col divide-y divide-line-2">
         {items.map((a) => {
           const d = formatDate(a.date);

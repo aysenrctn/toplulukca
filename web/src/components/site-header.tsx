@@ -23,7 +23,7 @@ export function Logo() {
         <span className="absolute top-0 left-0 size-6 rounded-full bg-berry" />
         <span className="absolute top-0 left-3 size-6 rounded-full bg-peach mix-blend-multiply" />
       </span>
-      <span className="font-display text-[21px] font-bold tracking-tight text-berry">toplulukça</span>
+      <span className="font-display text-[21px] font-semibold text-berry">toplulukça</span>
     </Link>
   );
 }
@@ -35,7 +35,7 @@ export function SiteHeader() {
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
-    <header className="border-b border-line bg-surface/90 backdrop-blur sticky top-0 z-30">
+    <header className="sticky border-b border-line bg-surface top-0 z-30">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:gap-6">
         <Logo />
         <span className="hidden rounded-md border border-line px-2 py-0.5 text-xs font-semibold text-muted sm:inline">

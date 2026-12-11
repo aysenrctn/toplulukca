@@ -2,6 +2,7 @@
 /* Hallmark · pre-emit critique: P3 H4 E4 S4 R4 V3 · weakest: V, the board and agenda layouts were chosen by the team and are kept as found; a polish does not recompose them */
 /* Hallmark · waive 7b · surface: absolute, the paper and surface tokens are pure white · the team asked for a fully white Toplulukça background, contrast pairs measured in MASTER.md */
 /* Hallmark · answered F5 · the pin sits in a peach tile beside the event's calendar leaf, the two tiles read as a pair of date and place */
+/* unslop · polish mode (heydamir/unslop, CC BY 4.0): headings 500-600, tracking only on large display, one berry button per screen, category colour moved from card headers to a small swatch, date leaf without a berry fill, 16 px card radius, no hover rotate, solid header (no blur) */
 /* Hallmark · sweep: manual, sloplint not run (the linter is external code we did not execute); gates walked by hand against gates.md § 4 */
 
 @import "tailwindcss";
@@ -131,6 +132,11 @@ h1,
 h2,
 h3 {
   font-family: var(--font-heading), var(--font-body), sans-serif;
+  letter-spacing: -0.01em;
+}
+
+/* unslop: sıkı harf aralığı yalnızca büyük başlıkta; küçük başlıklar -0.01em, 16 px altı 0 */
+h1 {
   letter-spacing: -0.02em;
 }
 
