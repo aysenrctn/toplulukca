@@ -1,4 +1,5 @@
 import { Announcement } from '../modules/announcements/entities/announcement.entity.js';
+import { EmailVerificationToken } from '../modules/auth/entities/email-verification-token.entity.js';
 import { PasswordResetToken } from '../modules/auth/entities/password-reset-token.entity.js';
 import { Community } from '../modules/communities/entities/community.entity.js';
 import { Event } from '../modules/events/entities/event.entity.js';
@@ -14,6 +15,7 @@ import { User } from '../modules/users/entities/user.entity.js';
 export const entities = [
   User,
   PasswordResetToken,
+  EmailVerificationToken,
   Community,
   Membership,
   Announcement,

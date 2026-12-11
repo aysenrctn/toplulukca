@@ -19,6 +19,13 @@ export class User extends AppBaseEntity {
   @Column({ type: 'text', nullable: true, select: false })
   passwordHash: string | null;
 
+  /**
+   * E-posta adresinin doğrulandığı an; boşsa adres henüz doğrulanmamıştır ve
+   * o adrese bildirim e-postası gitmez (plan 13, karar #11).
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  emailVerifiedAt: Date | null;
+
   @Column({ type: 'text' })
   fullName: string;
 

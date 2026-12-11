@@ -50,6 +50,7 @@ export class InitialSchema1796991766504 implements MigrationInterface {
                 "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
                 "email" text NOT NULL,
                 "password_hash" text,
+                "email_verified_at" TIMESTAMP WITH TIME ZONE,
                 "full_name" text NOT NULL,
                 "phone" text,
                 "city" text,
@@ -87,6 +88,24 @@ export class InitialSchema1796991766504 implements MigrationInterface {
         `);
     await queryRunner.query(`
             CREATE INDEX "IDX_announcements_community_status_published" ON "announcements" ("community_id", "status", "published_at")
+        `);
+    await queryRunner.query(`
+            CREATE TABLE "email_verification_tokens" (
+                "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+                "created_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+                "updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+                "user_id" uuid NOT NULL,
+                "token_hash" text NOT NULL,
+                "expires_at" TIMESTAMP WITH TIME ZONE NOT NULL,
+                "used_at" TIMESTAMP WITH TIME ZONE,
+                CONSTRAINT "PK_417a095bbed21c2369a6a01ab9a" PRIMARY KEY ("id")
+            )
+        `);
+    await queryRunner.query(`
+            CREATE INDEX "IDX_email_verification_tokens_user" ON "email_verification_tokens" ("user_id")
+        `);
+    await queryRunner.query(`
+            CREATE UNIQUE INDEX "UQ_email_verification_tokens_token_hash" ON "email_verification_tokens" ("token_hash")
         `);
     await queryRunner.query(`
             CREATE TABLE "password_reset_tokens" (
@@ -262,6 +281,10 @@ export class InitialSchema1796991766504 implements MigrationInterface {
             ADD CONSTRAINT "FK_0a13cf0aa1f1a2666699ff473f0" FOREIGN KEY ("author_id") REFERENCES "users"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
         `);
     await queryRunner.query(`
+            ALTER TABLE "email_verification_tokens"
+            ADD CONSTRAINT "FK_fdcb77f72f529bf65c95d72a147" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
+        `);
+    await queryRunner.query(`
             ALTER TABLE "password_reset_tokens"
             ADD CONSTRAINT "FK_52ac39dd8a28730c63aeb428c9c" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE NO ACTION ON UPDATE NO ACTION
         `);
@@ -340,6 +363,9 @@ export class InitialSchema1796991766504 implements MigrationInterface {
         `);
     await queryRunner.query(`
             ALTER TABLE "password_reset_tokens" DROP CONSTRAINT "FK_52ac39dd8a28730c63aeb428c9c"
+        `);
+    await queryRunner.query(`
+            ALTER TABLE "email_verification_tokens" DROP CONSTRAINT "FK_fdcb77f72f529bf65c95d72a147"
         `);
     await queryRunner.query(`
             ALTER TABLE "announcements" DROP CONSTRAINT "FK_0a13cf0aa1f1a2666699ff473f0"
@@ -424,6 +450,15 @@ export class InitialSchema1796991766504 implements MigrationInterface {
         `);
     await queryRunner.query(`
             DROP TABLE "password_reset_tokens"
+        `);
+    await queryRunner.query(`
+            DROP INDEX "public"."UQ_email_verification_tokens_token_hash"
+        `);
+    await queryRunner.query(`
+            DROP INDEX "public"."IDX_email_verification_tokens_user"
+        `);
+    await queryRunner.query(`
+            DROP TABLE "email_verification_tokens"
         `);
     await queryRunner.query(`
             DROP INDEX "public"."IDX_announcements_community_status_published"

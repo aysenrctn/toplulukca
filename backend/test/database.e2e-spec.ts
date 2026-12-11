@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { EmailVerificationToken } from '../src/modules/auth/entities/email-verification-token.entity.js';
 import { PasswordResetToken } from '../src/modules/auth/entities/password-reset-token.entity.js';
 import { Event } from '../src/modules/events/entities/event.entity.js';
 import type { BrandColor } from '../src/modules/communities/brand-colors.js';
@@ -232,6 +233,7 @@ describe('Veritabanı şeması ve kuralları', () => {
       expect(user.isPlatformAdmin).toBe(false);
       expect(user.emailNotificationsEnabled).toBe(true);
       expect(user.tokenVersion).toBe(0);
+      expect(user.emailVerifiedAt).toBeNull();
       expect(user.deletedAt).toBeNull();
     });
   });
@@ -300,6 +302,44 @@ describe('Veritabanı şeması ve kuralları', () => {
 
       expect(found.userId).toBe(user.id);
       expect(found.tokenHash).toBeUndefined();
+    });
+  });
+
+  describe('email_verification_tokens', () => {
+    it('token hash ile bulunur ama tokenHash geri dönmez', async () => {
+      const user = await createUser(dataSource);
+      const repo = dataSource.getRepository(EmailVerificationToken);
+      await repo.save({
+        userId: user.id,
+        tokenHash: 'dogrulama-hash-1',
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      });
+
+      const found = await repo.findOneByOrFail({
+        tokenHash: 'dogrulama-hash-1',
+      });
+
+      expect(found.userId).toBe(user.id);
+      expect(found.usedAt).toBeNull();
+      expect(found.tokenHash).toBeUndefined();
+    });
+
+    it("aynı hash ile ikinci token'ı reddeder", async () => {
+      const user = await createUser(dataSource);
+      const repo = dataSource.getRepository(EmailVerificationToken);
+      const token = {
+        userId: user.id,
+        tokenHash: 'dogrulama-hash-2',
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      };
+      // save() verdiği nesneye id yazar; ikinci kayıt için yeni nesne gerekir.
+      await repo.save({ ...token });
+
+      await expectDbError(
+        repo.save({ ...token }),
+        PgErrorCode.UniqueViolation,
+        'UQ_email_verification_tokens_token_hash',
+      );
     });
   });
 
