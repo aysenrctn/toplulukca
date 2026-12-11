@@ -1,0 +1,74 @@
+name: Backend
+
+# Yalnızca backend/ (ya da bu dosya) değişince çalışır. Plan 11.4'teki not:
+# bu kontrol ileride "zorunlu" yapılırsa yol filtresi tetikleyiciden adıma taşınmalı.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Lint, derleme ve testler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: toplulukca
+          POSTGRES_PASSWORD: toplulukca
+          POSTGRES_DB: toplulukca_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U toplulukca -d toplulukca_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL_TEST: postgres://toplulukca:toplulukca@localhost:5432/toplulukca_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: backend/.nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Derleme
+        run: npm run build
+
+      - name: Birim testleri
+        run: npm test
+
+      - name: e2e testleri (gerçek PostgreSQL)
+        run: npm run test:e2e
