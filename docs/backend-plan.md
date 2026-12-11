@@ -1,6 +1,6 @@
 # Toplulukça · Backend Planı (v1)
 
-> **Durum:** Taslak, ekip içinde tartışılacak · **Son güncelleme:** 11 Aralık 2026
+> **Durum:** Kabul edildi (v1); açık kararlar bölüm 13'te · **Son güncelleme:** 11 Aralık 2026
 > **Sahipleri:** Ahmet, Sefa (backend)
 > **Kaynaklar:** PRD v2.0 (20 Kasım 2026), Frontend Önerisi (Aralık 2026), repodaki `README.md` ve `CONTRIBUTING.md`
 >
