@@ -2,7 +2,9 @@
 
 ## İş akışı
 
-1. Yapılacak iş için bir **issue** açın (veya var olanı kendinize atayın).
+1. Yapılacak işin bir kaydı olsun (bkz. aşağıdaki **İşlerin takibi** bölümü):
+   - **Ekip üyeleri:** İş, Jira'daki [KAN projesinde](https://toplulukca.atlassian.net/jira/software/projects/KAN/boards) bir görev olarak açılır veya var olan görev kendinize atanır.
+   - **Dışarıdan katkı verenler:** GitHub'da bir **issue** açın veya var olan bir issue'da çalışmak istediğinizi yazın.
 2. Güncel `main` dalından yeni bir dal açın.
 3. Değişikliklerinizi küçük, anlamlı commit'lerle yapın.
 4. Dalınızı push edin ve `main` dalına bir **pull request** açın.
@@ -24,6 +26,18 @@
 | `ci/` | `ci/temel-kontroller` |
 
 Kullanıcı hikâyesine bağlı işlerde PRD'deki numarayı kullanın (`us-01` … `us-12`).
+
+Jira görevi olan işlerde görev anahtarını türden hemen sonra, **büyük harfle** yazın: `feature/KAN-15-e-posta-dogrulama`. Jira anahtarı büyük harfle tanıdığı için bu, küçük harf kuralının tek istisnasıdır.
+
+## İşlerin takibi
+
+| Kim | Nerede | PR'da nasıl bağlanır |
+|---|---|---|
+| Ekip üyeleri | Jira, KAN projesi | Dal adında ve PR açıklamasında görev anahtarı: `KAN-15` |
+| Dışarıdan katkı verenler, hata bildirimleri | GitHub issue | PR açıklamasında `Closes #12` |
+
+- Aynı iş iki yerde birden açılmaz. Ekip, dışarıdan gelen bir issue'yu üstlenirse Jira'da görev açar, görev açıklamasına issue bağlantısını ekler ve PR'a hem `KAN-…` hem `Closes #…` yazar.
+- Jira görevinin durumu PR'la birlikte ilerler: PR açılınca **İncelemede**, birleşince **Tamamlandı**.
 
 ## Commit mesajları
 
@@ -65,7 +79,7 @@ Bir iş ancak aşağıdakilerin hepsi sağlandığında "bitti" sayılır:
 
 ## Pull request kuralları
 
-- Her PR bir issue'ya bağlanır; açıklamaya `Closes #12` yazın.
+- Her PR bir işe bağlanır: ekip üyeleri Jira görev anahtarını (`KAN-15`), dışarıdan katkı verenler `Closes #12` yazar (bkz. **İşlerin takibi** bölümü).
 - PR başlığı da Conventional Commits biçiminde olmalı (`feat: ...`); squash ile birleştirildiğinde `main`deki commit mesajı bu başlık olur.
 - PR küçük ve tek konulu olsun.
 - PR şablonundaki kontrol listesini doldurun.
