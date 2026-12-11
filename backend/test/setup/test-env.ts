@@ -19,21 +19,31 @@ export function loadTestEnv(): string {
     }
   }
 
-  const url = process.env.DATABASE_URL_TEST;
+  const url = assertTestDatabaseUrl(process.env.DATABASE_URL_TEST);
+
+  process.env.NODE_ENV = 'test';
+  process.env.DATABASE_URL = url;
+  return url;
+}
+
+/**
+ * Verilen adresin bir test veritabanını gösterdiğini doğrular; göstermiyorsa hata fırlatır.
+ * e2e testleri tabloları boşalttığı için, geliştirme ya da canlı veritabanına
+ * yanlışlıkla bağlanmayı engeller (uygulama bağlandıktan sonra ayrıca kontrol edilir).
+ */
+export function assertTestDatabaseUrl(url: string | undefined): string {
   if (!url) {
     throw new Error(
       'DATABASE_URL_TEST tanımlı değil. backend/.env.example dosyasına bakın.',
     );
   }
 
-  const databaseName = new URL(url).pathname.slice(1);
+  const databaseName = decodeURIComponent(new URL(url).pathname.slice(1));
   if (!databaseName.endsWith('_test')) {
     throw new Error(
       `Test veritabanının adı _test ile bitmeli (şu an: "${databaseName}").`,
     );
   }
 
-  process.env.NODE_ENV = 'test';
-  process.env.DATABASE_URL = url;
   return url;
 }
