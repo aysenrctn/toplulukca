@@ -289,8 +289,13 @@ function JoinArea({
   if (status === "rejected")
     return (
       <div>
-        <p className="font-semibold text-no">Başvurun bu dönem kabul edilmedi</p>
-        <p className="mt-1 text-sm text-ink-2">Kulübün etkinliklerine herkese açık olanlardan katılmaya devam edebilirsin.</p>
+        <p className="font-semibold text-no">Başvurun kabul edilmedi</p>
+        <p className="mt-1 text-sm text-ink-2">
+          İstersen yeniden başvurabilirsin. Bu arada kulübün herkese açık etkinliklerine katılabilirsin.
+        </p>
+        <button type="button" onClick={onJoin} className={cx(buttonClass("primary", "lg"), "mt-3 w-full")}>
+          Yeniden başvur
+        </button>
       </div>
     );
   return (

@@ -429,7 +429,7 @@ export const notifications: MockNotification[] = [
   },
   {
     id: "n2",
-    text: "Münazara Kulübü başvurun bu dönem kabul edilmedi.",
+    text: "Münazara Kulübü başvurun kabul edilmedi. İstersen yeniden başvurabilirsin.",
     club: "munazara",
     href: "/k/munazara",
     date: "2026-12-08",
