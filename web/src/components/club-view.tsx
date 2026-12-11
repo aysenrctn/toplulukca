@@ -1,0 +1,410 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { EventRow } from "./event-row";
+import { PreviewSwitch } from "./preview-switch";
+import { AuthPrompt, useDialogFocus, useEscape, useSession } from "./session";
+import { ClubMark, Icon, Pill, buttonClass, cx, tintBg } from "./ui";
+import type { Announcement, Club, Event, Membership } from "@/lib/types";
+import { formatDate } from "@/lib/format";
+import { TODAY } from "@/mocks/data";
+
+type Tab = "events" | "news" | "about";
+
+export function ClubView({
+  club,
+  events,
+  news,
+}: {
+  club: Club;
+  events: Event[];
+  news: Announcement[];
+}) {
+  const { loggedIn } = useSession();
+  const [rawStatus, setStatus] = useState<Membership>(club.membership);
+  const [prompt, setPrompt] = useState(false);
+  // Ziyaretçi için kişisel durum yok.
+  const status: Membership = loggedIn ? rawStatus : "none";
+  const shown = loggedIn ? events : events.map((e) => ({ ...e, registration: "none" as const }));
+  const [tab, setTab] = useState<Tab>("events");
+  const [applying, setApplying] = useState(false);
+
+  const isMember = status === "member" || status === "admin";
+  const upcoming = shown.filter((e) => e.date >= TODAY);
+  const past = shown.filter((e) => e.date < TODAY);
+
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: "events", label: "Etkinlikler", count: upcoming.length },
+    { id: "news", label: "Duyurular", count: news.length },
+    { id: "about", label: "Hakkında" },
+  ];
+
+  return (
+    <>
+      <div className={cx("texture-lines h-36 sm:h-44", tintBg[club.tint])} />
+
+      <main className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[330px_1fr]">
+        {/* Sol: kulüp kartı */}
+        <aside className="-mt-14 lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-2xl border border-line bg-surface p-6">
+            <div className="-mt-16 mb-4">
+              <span className="inline-block rounded-[32px] border-4 border-surface">
+                <ClubMark club={club} size="xl" />
+              </span>
+            </div>
+            <h1 className="text-[26px] leading-tight font-semibold">{club.name}</h1>
+            <p className="mt-2 text-sm text-muted">
+              {club.category}, {club.members} üye
+            </p>
+            <p className="mt-4 text-ink-2">{club.summary}</p>
+
+            <div className="mt-6">
+              <JoinArea
+                status={status}
+                club={club}
+                onJoin={() => (loggedIn ? setApplying(true) : setPrompt(true))}
+                onWithdraw={() => setStatus("none")}
+              />
+            </div>
+
+            <dl className="mt-6 space-y-3 border-t border-line-2 pt-5 text-sm">
+              <Fact label="Kimler katılabilir">{club.requirement}</Fact>
+              <Fact label="Ne sıklıkla">{club.frequency}</Fact>
+              <Fact label="Kulüp odası">{club.room}</Fact>
+            </dl>
+
+            <div className="mt-6 border-t border-line-2 pt-5">
+              <h2 className="font-display text-base font-semibold">Yönetim kurulu</h2>
+              <ul className="mt-3 space-y-2.5">
+                {club.board.map((b) => (
+                  <li key={b.name} className="flex items-center gap-3 text-sm">
+                    <span className="grid size-8 place-items-center rounded-full bg-line-2 text-xs font-semibold text-ink-2">
+                      {b.name.split(" ").map((p) => p[0]).join("")}
+                    </span>
+                    <span>
+                      <span className="font-semibold">{b.name}</span>
+                      <span className="block text-xs text-muted">{b.role}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </aside>
+
+        {/* Sağ: sekmeler */}
+        <section className="lg:pt-8">
+          <h2 className="sr-only">Kulübün içeriği</h2>
+          <div
+            role="tablist"
+            aria-label="Kulüp sayfası bölümleri"
+            className="flex gap-6 border-b border-line"
+            onKeyDown={(e) => {
+              // Sekmeler arasında ok tuşları, Home ve End ile gezinme
+              const i = tabs.findIndex((t) => t.id === tab);
+              const next =
+                e.key === "ArrowRight" ? (i + 1) % tabs.length
+                : e.key === "ArrowLeft" ? (i - 1 + tabs.length) % tabs.length
+                : e.key === "Home" ? 0
+                : e.key === "End" ? tabs.length - 1
+                : -1;
+              if (next < 0) return;
+              e.preventDefault();
+              setTab(tabs[next].id);
+              document.getElementById(`sekme-${tabs[next].id}`)?.focus();
+            }}
+          >
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                id={`sekme-${t.id}`}
+                aria-selected={tab === t.id}
+                aria-controls={`bolum-${t.id}`}
+                tabIndex={tab === t.id ? 0 : -1}
+                onClick={() => setTab(t.id)}
+                className={cx(
+                  "-mb-px border-b-2 pb-3 text-[15px] font-medium transition-colors",
+                  tab === t.id ? "border-berry text-ink" : "border-transparent text-muted hover:text-ink-2",
+                )}
+              >
+                {t.label}
+                {t.count !== undefined && <span className="ml-1.5 text-muted">{t.count}</span>}
+              </button>
+            ))}
+          </div>
+
+          <div role="tabpanel" id={`bolum-${tab}`} aria-labelledby={`sekme-${tab}`} tabIndex={0}>
+          {tab === "events" && (
+            <div className="mt-6">
+              <div className="flex flex-col gap-3">
+                {upcoming.map((e) => (
+                  <div key={e.slug}>
+                    <p className="mb-2 text-sm font-semibold text-ink-2">{formatDate(e.date).long}</p>
+                    <EventRow event={e} />
+                  </div>
+                ))}
+                {!upcoming.length && (
+                  <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-muted">
+                    Yaklaşan etkinlik yok. Yeni etkinlikler eklendiğinde burada görünecek.
+                  </p>
+                )}
+              </div>
+              {past.length > 0 && (
+                <>
+                  <h2 className="mt-10 font-display text-lg font-semibold">Geçmiş etkinlikler</h2>
+                  <ul className="mt-3 divide-y divide-line-2">
+                    {past.map((e) => (
+                      <li key={e.slug} className="flex items-center gap-4 py-3 text-sm">
+                        <span className="w-24 text-muted">
+                          {formatDate(e.date).day} {formatDate(e.date).month}
+                        </span>
+                        <span className={cx("flex-1 font-medium", e.cancelled && "text-muted line-through")}>
+                          {e.title}
+                        </span>
+                        {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <span className="text-muted">{e.registered} kişi katıldı</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+
+          {tab === "news" && (
+            <div className="mt-6 flex flex-col gap-3">
+              {news.map((a) =>
+                a.membersOnly && !isMember ? (
+                  <div
+                    key={a.title}
+                    className="flex items-center gap-4 rounded-2xl border border-dashed border-line bg-soft p-5"
+                  >
+                    <span className="grid size-10 place-items-center rounded-full bg-line-2 text-ink-2">
+                      <Icon name="lock" />
+                    </span>
+                    <div>
+                      <p className="font-semibold">Üyelere özel bir duyuru</p>
+                      <p className="text-sm text-muted">Kulübe katılınca okuyabilirsin.</p>
+                    </div>
+                  </div>
+                ) : (
+                  <article key={a.title} className="rounded-2xl border border-line bg-surface p-5">
+                    <p className="flex items-center gap-2 text-xs text-muted">
+                      {formatDate(a.date).day} {formatDate(a.date).month}
+                      {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
+                    </p>
+                    <h3 className="mt-1.5 text-lg font-semibold">{a.title}</h3>
+                    <p className="mt-1 text-ink-2">{a.body}</p>
+                  </article>
+                ),
+              )}
+              {!news.length && <p className="text-muted">Henüz duyuru yok</p>}
+            </div>
+          )}
+
+          {tab === "about" && (
+            <div className="mt-6 max-w-prose space-y-4 text-[16px] leading-relaxed text-ink-2">
+              {club.about.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+            </div>
+          )}
+          </div>
+        </section>
+      </main>
+
+      {prompt && <AuthPrompt club={club} action="Kulübe başvurmak" onClose={() => setPrompt(false)} />}
+
+      {applying && (
+        <ApplyDialog
+          club={club}
+          onClose={() => setApplying(false)}
+          onSend={() => {
+            setApplying(false);
+            setStatus("pending");
+          }}
+        />
+      )}
+
+      {loggedIn && (
+      <PreviewSwitch
+        value={status}
+        onChange={setStatus}
+        options={[
+          { value: "none", label: "Ziyaretçi" },
+          { value: "pending", label: "Bekliyor" },
+          { value: "member", label: "Üye" },
+          { value: "rejected", label: "Olumsuz" },
+          { value: "admin", label: "Yönetici" },
+        ]}
+      />
+      )}
+    </>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="mt-0.5 text-ink">{children}</dd>
+    </div>
+  );
+}
+
+function JoinArea({
+  status,
+  club,
+  onJoin,
+  onWithdraw,
+}: {
+  status: Membership;
+  club: Club;
+  onJoin: () => void;
+  onWithdraw: () => void;
+}) {
+  if (status === "none")
+    return (
+      <>
+        <button type="button" onClick={onJoin} className={cx(buttonClass("primary", "lg"), "w-full")}>
+          Kulübe katıl
+        </button>
+        <p className="mt-2.5 text-center text-xs text-muted">
+          {club.questions > 0 && `Başvuruda ${club.questions} kısa soru var. `}Yönetim kurulu onaylayınca üye olursun.
+        </p>
+      </>
+    );
+  if (status === "pending")
+    return (
+      <div>
+        <p className="font-semibold text-wait">Başvurun bekliyor</p>
+        <p className="mt-1 text-sm text-ink-2">3 Aralık&apos;ta gönderdin. Sonuç çıkınca bildirim alacaksın.</p>
+        <button type="button" onClick={onWithdraw} className="mt-3 text-sm font-medium text-ink-2 underline underline-offset-2">
+          Başvuruyu geri çek
+        </button>
+      </div>
+    );
+  if (status === "member") return <MemberBox onLeave={onWithdraw} />;
+  if (status === "rejected")
+    return (
+      <div>
+        <p className="font-semibold text-no">Başvurun bu dönem kabul edilmedi</p>
+        <p className="mt-1 text-sm text-ink-2">Kulübün etkinliklerine herkese açık olanlardan katılmaya devam edebilirsin.</p>
+      </div>
+    );
+  return (
+    <div>
+      <p className="font-semibold text-lead">Bu kulübün yöneticisisin</p>
+      <button type="button" disabled className={cx(buttonClass("dark", "sm"), "mt-3")}>
+        Yönetim paneli
+      </button>
+      <p className="mt-2 text-xs text-ink-2">Yönetim paneli sonraki adımda hazırlanacak.</p>
+    </div>
+  );
+}
+
+/* Kulüpten ayrılmak geri alınamaz bir işlem: önce onay */
+function MemberBox({ onLeave }: { onLeave: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  if (confirming)
+    return (
+      <div role="alertdialog" aria-labelledby="leave-title">
+        <p id="leave-title" className="font-semibold">
+          Kulüpten ayrılmak istediğine emin misin?
+        </p>
+        <p className="mt-1 text-sm text-ink-2">Tekrar katılmak istersen yeniden başvurman gerekir.</p>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={onLeave} className={buttonClass("dark", "sm")}>
+            Evet, ayrıl
+          </button>
+          <button type="button" autoFocus onClick={() => setConfirming(false)} className={buttonClass("ghost", "sm")}>
+            Vazgeç
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p className="flex items-center gap-2 font-semibold text-ok">
+        <Icon name="check" /> Bu kulübün üyesisin
+      </p>
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        className="h-9 rounded-full px-3 text-sm font-medium text-ink-2 underline underline-offset-2 transition-colors hover:bg-line-2"
+      >
+        Ayrıl
+      </button>
+    </div>
+  );
+}
+
+function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => void; onSend: () => void }) {
+  useEscape(onClose);
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box);
+  // Kulübün sorusu yoksa yalnızca isteğe bağlı kısa bir not istenir.
+  const questions =
+    club.questions > 0
+      ? [
+          "Bölümün ve sınıfın?",
+          "Kulüpte en çok neyle ilgilenmek istersin?",
+          "Daha önce benzer bir kulüpte yer aldın mı?",
+        ].slice(0, club.questions)
+      : ["Kulübe kısa bir not (isteğe bağlı)"];
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-end bg-ink/30 sm:place-items-center" onClick={onClose}>
+      <div
+        ref={box}
+        role="dialog"
+        aria-modal
+        aria-labelledby="apply-title"
+        className="w-full max-w-lg rounded-t-3xl bg-surface p-6 sm:rounded-3xl sm:p-8"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-3">
+          <ClubMark club={club} />
+          <div>
+            <p className="text-sm text-muted">{club.short}</p>
+            <h2 id="apply-title" className="text-xl font-semibold">
+              Katılım başvurusu
+            </h2>
+          </div>
+        </div>
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSend();
+          }}
+        >
+          {questions.map((q, i) => (
+            <label key={q} className="block">
+              <span className="text-sm font-semibold">
+                {club.questions > 0 ? `${i + 1}. ${q}` : q}
+              </span>
+              <textarea
+                rows={2}
+                className="mt-1.5 w-full resize-none rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base"
+              />
+            </label>
+          ))}
+          <p className="text-xs text-muted">
+            Cevaplarını yalnızca bu kulübün yönetim kurulu görür. Önizleme: başvuru henüz bir sunucuya gönderilmez,
+            durum yalnızca bu sayfada değişir.
+          </p>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className={buttonClass("ghost")}>
+              Vazgeç
+            </button>
+            <button type="submit" className={buttonClass("primary")}>
+              Başvuruyu gönder
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
