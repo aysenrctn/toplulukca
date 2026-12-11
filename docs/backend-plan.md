@@ -1062,22 +1062,52 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 
 ## 13. Açık kararlar
 
-| # | Konu | Kim karar verir | Varsayılan önerimiz |
+Karara bağlanan maddelerde son sütun **Karar** ile başlar. Madde numaraları değişmez; plandaki "bkz. 13. bölüm" bağlantıları bozulmasın diye karara bağlanan maddeler tablodan çıkarılmaz.
+
+| # | Konu | Kim karar verir | Varsayılan önerimiz / karar |
 |---|---|---|---|
-| 1 | Başvuruda hangi bilgiler istenecek (PRD §8) | Proje yürütücüleri | Yalnızca isteğe bağlı kısa not |
+| 1 | Başvuruda hangi bilgiler istenecek (PRD §8) | Proje yürütücüleri | **Karar (11 Aralık 2026):** Başvuruda kulübe özel sorular olacak. Ayrıntılar 13.1'de |
 | 2 | Ret gerekçesi kullanıcıya gösterilecek mi (PRD §8) | Proje yürütücüleri | v1'de gerekçe yok |
-| 3 | Reddedilen kullanıcı tekrar başvurabilir mi | Proje yürütücüleri | Evet |
-| 4 | `MEMBERS_ONLY` etkinlik ziyaretçiye görünür mü (PRD §8) | Proje yürütücüleri | Görünür, kayıt olamaz |
+| 3 | Reddedilen kullanıcı tekrar başvurabilir mi | Proje yürütücüleri | **Karar (11 Aralık 2026):** Evet. Plandaki tasarımla aynı (5.4: yeni satır açılır) |
+| 4 | `MEMBERS_ONLY` etkinlik ziyaretçiye görünür mü (PRD §8) | Proje yürütücüleri | **Karar (11 Aralık 2026):** Görünür, kayıt olamaz (`blockedReason: MEMBERS_ONLY`). Yer bilgisinin üye olmayana gösterilip gösterilmeyeceği açık (13.1) |
 | 5 | Bekleme listesi (PRD §8) | Proje yürütücüleri | v1'de yok |
 | 6 | Yöneticiye başvuranın e-posta/telefonu gösterilecek mi | Proje yürütücüleri | Yalnızca ad |
-| 7 | Topluluk yöneticisi başka üyeyi yönetici yapabilir mi | Proje yürütücüleri | v1'de yalnızca platform yöneticisi |
+| 7 | Topluluk yöneticisi başka üyeyi yönetici yapabilir mi | Proje yürütücüleri | **Karar (11 Aralık 2026):** Evet. Ayrıntılar 13.1'de |
 | 8 | Canlıda e-postalar hangi servisle ve hangi gönderen adresiyle gidecek (alan adı gerekir) | Backend + yürütücüler | Kod SMTP ile sağlayıcıdan bağımsız; karar yayından önce verilmeli |
 | 9 | Görsel yükleme: sunucu diski mi, harici depolama mı | Backend + yürütücüler | v1'de görselsiz; P1 |
 | 10 | Telefon zorunlu mu | Proje yürütücüleri | İsteğe bağlı |
-| 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | Evet. Artık e-posta gönderdiğimiz için, doğrulanmamış adrese bildirim gitmemeli; yoksa biri başkasının adresiyle kayıt olup ona e-posta gönderttirebilir |
+| 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | **Karar (11 Aralık 2026):** Evet. Ayrıntılar 13.1'de |
 | 12 | Etkinlik kaydında "kaydınız alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
 | 13 | Tarayıcı API'ye ileride doğrudan (Next.js olmadan, farklı alan adından) bağlanacak mı | Backend + yürütücüler | Hayır; frontend API'ye Next.js üzerinden gidiyor, cookie ve CSRF koruması buna göre tasarlandı (bkz. 7.2.2). Değişirse CSRF token'ı eklenmesi gerekir |
 | 14 | Bildirim ayarları sayfasının adresi | Frontend ekibi iletecek | Adres gelene kadar e-postalarda bu bağlantı yer almaz |
+
+### 13.1 Verilen kararların plana etkisi
+
+Aşağıdaki maddeler, kararların ilgili bölümlere (5, 7, 12) işlenmesi için backend ekibine yol gösterir. "Netleşecek" yazan alt sorular için backend bir öneri getirir, yürütücüler onaylar.
+
+**#1 · Başvuruda kulübe özel sorular**
+- Kulübün sorularını ve başvurudaki cevapları tutacak alanlar gerekir (ör. `communities` üzerinde soru listesi, `memberships` üzerinde cevaplar). Şemayı etkilediği için ilk migration'a dahil edilmesi önerilir.
+- Netleşecek: en fazla soru sayısı (frontend önerisi 1–3), soruların zorunlu olup olmadığı, cevap uzunluk sınırı, kulüp soruları değiştirdiğinde eski başvurulardaki cevapların korunması (cevap, sorunun o anki metniyle birlikte saklanmalı), mevcut `application_note` alanının kalıp kalmayacağı.
+- Cevaplar kişisel veri sayılır: yalnızca o kulübün yöneticilerine döner.
+
+**#3 · Reddedilen kullanıcı tekrar başvurabilir**
+- Plandaki tasarım değişmez. 12.2'ye "reddedilen kullanıcı tekrar başvurur → yeni `PENDING` satırı açılır" testi eklenir.
+
+**#4 · Üyelere özel etkinlik görünür, kayıt kapalı**
+- Plandaki tasarım değişmez (`blockedReason: MEMBERS_ONLY`, 12.2 #9).
+- Netleşecek: yer bilgisi (`location_text`) üye olmayana dönsün mü (frontend ekibinin önerisi: dönmesin).
+
+**#7 · Kulüp yöneticisi başka üyeyi yönetici yapabilir**
+- `memberships` modülüne yönetim uçları eklenir (ör. `POST /manage/:communitySlug/members/:id/admin` ve yetki geri alma). Yalnızca o kulübün onaylı üyesi yönetici yapılabilir.
+- "Son yönetici" kuralı bu uçlarda da geçerlidir (`LAST_ADMIN_CANNOT_BE_REMOVED`).
+- Netleşecek: bir yönetici diğer bir yöneticinin yetkisini alabilir mi, yoksa yalnızca kendi yetkisini mi bırakabilir; yönetici değişikliği diğer yöneticilere bildirim üretir mi.
+- 12.2'ye eklenecek testler: A'nın yöneticisi B'nin üyesini yönetici yapamaz (`404`), üye olmayanı yönetici yapamaz, son yöneticinin yetkisi alınamaz.
+
+**#11 · E-posta doğrulaması**
+- `users` tablosuna `email_verified_at` alanı ve doğrulama token'ları için bir yer gerekir (`password_reset_tokens` ile aynı yapıda: hash, süre, tek kullanım). Şemayı etkilediği için ilk migration'a dahil edilmesi önerilir.
+- `auth` modülüne `POST /auth/verify-email` ve `POST /auth/resend-verification` uçları eklenir; tekrar gönderme istek sınırına tabidir. Doğrulama sayfası frontend adresi frontend ekibiyle kesinleştirilir.
+- Doğrulanmamış adrese bildirim e-postası gitmez.
+- Netleşecek: doğrulanmamış kullanıcı başvuru ve etkinlik kaydı yapabilir mi; e-posta adresi değiştirilirse yeniden doğrulama istenir mi.
 
 ---
 
