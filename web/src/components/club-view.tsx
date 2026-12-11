@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react";
 import { EventRow } from "./event-row";
+import { AnswerField } from "./answer-field";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useDialogFocus, useEscape, useSession } from "./session";
-import { ClubMark, Icon, Pill, buttonClass, cx, tintBg } from "./ui";
-import type { Announcement, Club, Event, Membership } from "@/lib/types";
+import { ButtonLink, ClubMark, Icon, Pill, buttonClass, cx, tintBg } from "./ui";
+import type { Announcement, ApplicationQuestion, Club, Event, Membership } from "@/lib/types";
+import { validateAnswer } from "@/lib/applications";
 import { formatDate } from "@/lib/format";
-import { TODAY } from "@/mocks/data";
+import { TODAY, applicationsOfClub } from "@/mocks/data";
 
 type Tab = "events" | "news" | "about";
 
@@ -271,7 +273,7 @@ function JoinArea({
           Kulübe katıl
         </button>
         <p className="mt-2.5 text-center text-xs text-muted">
-          {club.questions > 0 && `Başvuruda ${club.questions} kısa soru var. `}Yönetim kurulu onaylayınca üye olursun.
+          {club.questions.length > 0 && `Başvuruda ${club.questions.length} kısa soru var. `}Yönetim kurulu onaylayınca üye olursun.
         </p>
       </>
     );
@@ -298,13 +300,16 @@ function JoinArea({
         </button>
       </div>
     );
+  const waiting = applicationsOfClub(club.slug).filter((a) => a.status === "pending").length;
   return (
     <div>
       <p className="font-semibold text-lead">Bu kulübün yöneticisisin</p>
-      <button type="button" disabled className={cx(buttonClass("dark", "sm"), "mt-3")}>
-        Yönetim paneli
-      </button>
-      <p className="mt-2 text-xs text-ink-2">Yönetim paneli sonraki adımda hazırlanacak.</p>
+      <p className="mt-1 text-sm text-ink-2">
+        {waiting ? `${waiting} başvuru kararını bekliyor.` : "Bekleyen başvuru yok."}
+      </p>
+      <ButtonLink href={`/yonetim/${club.slug}/basvurular`} variant="dark" size="sm" className="mt-3">
+        Başvurulara bak
+      </ButtonLink>
     </div>
   );
 }
@@ -348,16 +353,32 @@ function MemberBox({ onLeave }: { onLeave: () => void }) {
 function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => void; onSend: () => void }) {
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   useDialogFocus(box);
   // Kulübün sorusu yoksa yalnızca isteğe bağlı kısa bir not istenir.
-  const questions =
-    club.questions > 0
-      ? [
-          "Bölümün ve sınıfın?",
-          "Kulüpte en çok neyle ilgilenmek istersin?",
-          "Daha önce benzer bir kulüpte yer aldın mı?",
-        ].slice(0, club.questions)
-      : ["Kulübe kısa bir not (isteğe bağlı)"];
+  const questions: ApplicationQuestion[] = club.questions.length
+    ? club.questions
+    : [{ id: "not", text: "Kulübe kısa bir not", required: false }];
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+
+  const check = (q: ApplicationQuestion) =>
+    setErrors((e) => ({ ...e, [q.id]: validateAnswer(q, values[q.id] ?? "") }));
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next = Object.fromEntries(questions.map((q) => [q.id, validateAnswer(q, values[q.id] ?? "")]));
+    setErrors(next);
+    const firstBad = questions.find((q) => next[q.id]);
+    if (firstBad) {
+      form.current?.querySelector<HTMLTextAreaElement>(`#cevap-${firstBad.id}`)?.focus();
+      return;
+    }
+    setSending(true);
+    // Örnek gecikme: gerçek istek gelince kaldırılacak
+    setTimeout(onSend, 600);
+  };
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-ink/30 sm:place-items-center" onClick={onClose}>
@@ -366,7 +387,8 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
         role="dialog"
         aria-modal
         aria-labelledby="apply-title"
-        className="w-full max-w-lg rounded-t-3xl bg-surface p-6 sm:rounded-3xl sm:p-8"
+        aria-describedby="apply-lead"
+        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface p-6 sm:rounded-3xl sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
@@ -378,34 +400,34 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
             </h2>
           </div>
         </div>
-        <form
-          className="mt-6 space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSend();
-          }}
-        >
+        <p id="apply-lead" className="mt-4 text-sm text-ink-2">
+          {club.questions.length
+            ? "Yönetim kurulu cevaplarına bakıp başvurunu onaylar. Kısa cevaplar yeterli."
+            : "Bu kulüp başvuruda soru sormuyor. İstersen kendini kısaca tanıtabilirsin."}
+        </p>
+
+        <form ref={form} noValidate data-endpoint="" className="mt-6 space-y-5" onSubmit={onSubmit}>
           {questions.map((q, i) => (
-            <label key={q} className="block">
-              <span className="text-sm font-semibold">
-                {club.questions > 0 ? `${i + 1}. ${q}` : q}
-              </span>
-              <textarea
-                rows={2}
-                className="mt-1.5 w-full resize-none rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base"
-              />
-            </label>
+            <AnswerField
+              key={q.id}
+              question={q}
+              number={club.questions.length > 1 ? i + 1 : undefined}
+              value={values[q.id] ?? ""}
+              error={errors[q.id]}
+              onChange={(v) => setValues((s) => ({ ...s, [q.id]: v }))}
+              onBlur={() => check(q)}
+            />
           ))}
           <p className="text-xs text-muted">
-            Cevaplarını yalnızca bu kulübün yönetim kurulu görür. Önizleme: başvuru henüz bir sunucuya gönderilmez,
+            Cevaplarını yalnızca bu kulübün yöneticileri görür. Önizleme: başvuru henüz bir sunucuya gönderilmez,
             durum yalnızca bu sayfada değişir.
           </p>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className={buttonClass("ghost")}>
               Vazgeç
             </button>
-            <button type="submit" className={buttonClass("primary")}>
-              Başvuruyu gönder
+            <button type="submit" disabled={sending} aria-busy={sending} className={buttonClass("primary")}>
+              {sending ? "Gönderiliyor…" : "Başvuruyu gönder"}
             </button>
           </div>
         </form>

@@ -35,8 +35,34 @@ export type Club = {
   frequency: string;
   room: string;
   board: { name: string; role: string }[];
-  questions: number;
+  /** Kulübün başvuru soruları (en fazla MAX_QUESTIONS). Boşsa başvuruda yalnızca isteğe bağlı not istenir. */
+  questions: ApplicationQuestion[];
   membership: Membership;
+};
+
+export type ApplicationQuestion = {
+  id: string;
+  text: string;
+  required: boolean;
+};
+
+export type ApplicationStatus = "pending" | "approved" | "rejected";
+
+/** Yöneticinin gördüğü başvuru. Yalnızca ad gösterilir (backend planı, karar #6). */
+export type Application = {
+  id: string;
+  club: string;
+  applicant: string;
+  initials: string;
+  appliedAt: string; // YYYY-MM-DD
+  status: ApplicationStatus;
+  decidedAt?: string;
+  /**
+   * Cevap, sorunun başvuru anındaki metniyle birlikte saklanır; kulüp soruları
+   * sonradan değiştirse de eski başvuru okunur kalır.
+   */
+  answers: { question: string; answer: string }[];
+  note?: string;
 };
 
 export type Event = {

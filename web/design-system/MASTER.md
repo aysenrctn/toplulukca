@@ -116,6 +116,7 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - Doğrulanamayan söz yok ("Bir dakika sürer" gibi).
 - Yeni kodda boşluklar 4 px ızgarasında; küçük öğelerin içinde (rozet, takvim yaprağı, çip) 2 px oynama serbest. Mevcut `py-2.5` gibi değerler dokunulan yerde düzeltilir. Aynı listedeki satırlar aynı yükseklikte.
 - Tanımlı geçiş yazılır (`transition-colors`, `transition-[transform,opacity]`), `transition-all` yok.
+- Hizalamada `text-left` yazılmaz, `text-start` yazılır: temadaki `left` rengi ("yer kaldı" rozeti) yüzünden `text-left` metni turuncuya boyar.
 - Şablon testi: kulüp adı ve BANÜ çıkarılınca ekran başka bir ürüne de uyuyorsa metne ve imzaya (takvim yaprağı, kulüp işareti) dön.
 
 ## Kaçınılacaklar

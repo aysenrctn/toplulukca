@@ -6,7 +6,11 @@
   API bağlanınca bu klasör yalnızca testlerde ve geliştirmede kullanılacak.
 */
 
-import type { Announcement, Club, Event } from "@/lib/types";
+import type { Announcement, Application, ApplicationQuestion, Club, Event } from "@/lib/types";
+
+function ask(id: string, text: string, required = true): ApplicationQuestion {
+  return { id, text, required };
+}
 
 // Az ayrıntılı örnek kulüpler için kısayol
 function simpleClub(c: Pick<Club, "slug" | "name" | "short" | "initials" | "tint" | "category" | "members" | "summary"> & { president: string }): Club {
@@ -17,7 +21,7 @@ function simpleClub(c: Pick<Club, "slug" | "name" | "short" | "initials" | "tint
     frequency: "Haftada bir",
     room: "Öğrenci Merkezi",
     board: [{ name: c.president, role: "Başkan" }],
-    questions: 1,
+    questions: [ask(`${c.slug}-1`, "Kulüpte en çok neyle ilgilenmek istersin?")],
     membership: "none",
   };
 }
@@ -46,7 +50,10 @@ export const clubs: Club[] = [
       { name: "Zeynep T.", role: "Başkan yardımcısı" },
       { name: "Mert Ç.", role: "Etkinlik sorumlusu" },
     ],
-    questions: 2,
+    questions: [
+      ask("yb-1", "Kulüpte en çok hangi alanda çalışmak istersin? Web, mobil, oyun, yapay zekâ ya da başka bir şey olabilir."),
+      ask("yb-2", "Daha önce bir proje yaptıysan kısaca anlatır mısın?", false),
+    ],
     membership: "member",
   },
   {
@@ -68,7 +75,10 @@ export const clubs: Club[] = [
       { name: "Elif K.", role: "Başkan" },
       { name: "Kaan B.", role: "Takım kaptanı" },
     ],
-    questions: 1,
+    questions: [
+      ask("rb-1", "Takımda hangi tarafta yer almak istersin: mekanik, elektronik ya da yazılım?"),
+      ask("rb-2", "Daha önce lehim, Arduino ya da benzeri bir kartla çalıştın mı?", false),
+    ],
     membership: "admin",
   },
   {
@@ -91,7 +101,11 @@ export const clubs: Club[] = [
       { name: "Selin Y.", role: "Başkan" },
       { name: "Bora D.", role: "Sergi sorumlusu" },
     ],
-    questions: 3,
+    questions: [
+      ask("fk-1", "En çok neyi çekmeyi seviyorsun?"),
+      ask("fk-2", "Cumartesi çekim turlarına genelde katılabilir misin?"),
+      ask("fk-3", "Dönem sonu sergisinin hazırlığında görev almak ister misin?", false),
+    ],
     membership: "pending",
   },
   {
@@ -113,7 +127,10 @@ export const clubs: Club[] = [
       { name: "Ahmet S.", role: "Başkan" },
       { name: "İrem O.", role: "Rota sorumlusu" },
     ],
-    questions: 2,
+    questions: [
+      ask("dd-1", "Daha önce kamp ya da uzun yürüyüş deneyimin oldu mu?"),
+      ask("dd-2", "Seni en çok hangi etkinlik çekiyor: yürüyüş, kamp ya da tırmanış?", false),
+    ],
     membership: "none",
   },
   {
@@ -130,7 +147,7 @@ export const clubs: Club[] = [
     frequency: "Ayda iki etkinlik",
     room: "Denizcilik Fakültesi",
     board: [{ name: "Oğuz E.", role: "Başkan" }],
-    questions: 0,
+    questions: [],
     membership: "none",
   },
   {
@@ -147,7 +164,7 @@ export const clubs: Club[] = [
     frequency: "Kampanya dönemlerinde",
     room: "Öğrenci Merkezi",
     board: [{ name: "Ece N.", role: "Başkan" }],
-    questions: 1,
+    questions: [ask("tg-1", "Hangi çalışmalarda yer almak istersin: okul ziyaretleri, kermes ya da kampanyalar?")],
     membership: "none",
   },
   {
@@ -164,7 +181,10 @@ export const clubs: Club[] = [
     frequency: "Ayda bir söyleşi",
     room: "İİBF, B-104",
     board: [{ name: "Can P.", role: "Başkan" }],
-    questions: 2,
+    questions: [
+      ask("gk-1", "Üzerinde düşündüğün bir fikir ya da ilgilendiğin bir sektör var mı?"),
+      ask("gk-2", "Kulüpte hangi işlerde görev almak istersin?", false),
+    ],
     membership: "none",
   },
   {
@@ -181,7 +201,11 @@ export const clubs: Club[] = [
     frequency: "Her salı",
     room: "Amfi 2",
     board: [{ name: "Defne R.", role: "Başkan" }],
-    questions: 3,
+    questions: [
+      ask("mu-1", "Daha önce münazara ya da sunum deneyimin oldu mu?"),
+      ask("mu-2", "Türkçe takımda mı, İngilizce takımda mı yer almak istersin?"),
+      ask("mu-3", "Tartışmayı en çok sevdiğin bir konu var mı?", false),
+    ],
     membership: "rejected",
   },
   {
@@ -198,7 +222,7 @@ export const clubs: Club[] = [
     frequency: "Salı ve perşembe akşamları",
     room: "Kültür Merkezi sahnesi",
     board: [{ name: "Melis Ş.", role: "Başkan" }],
-    questions: 1,
+    questions: [ask("ty-1", "Sahnede mi, sahne arkasında mı (dekor, ışık, kostüm) yer almak istersin?")],
     membership: "none",
   },
   simpleClub({ slug: "siber-guvenlik", name: "Siber Güvenlik Kulübü", short: "Siber Güvenlik", initials: "SG", tint: "sand", category: "Teknoloji", members: 127, summary: "CTF yarışmaları ve güvenlik atölyeleri.", president: "Emre T." }),
@@ -395,6 +419,92 @@ export const announcements: Announcement[] = [
 ];
 
 export const currentUser = { name: "Elif K.", initials: "EK" };
+
+/*
+  Robotik Kulübü'ne gelen başvurular (örnek kullanıcı bu kulübün yöneticisi).
+  Cevaplar sorunun başvuru anındaki metniyle saklanır: "ap-6" kulüp soruyu
+  değiştirmeden önce gönderildiği için eski metni gösterir.
+*/
+const RB1 = "Takımda hangi tarafta yer almak istersin: mekanik, elektronik ya da yazılım?";
+const RB2 = "Daha önce lehim, Arduino ya da benzeri bir kartla çalıştın mı?";
+
+export const applications: Application[] = [
+  {
+    id: "ap-1",
+    club: "robotik",
+    applicant: "Yusuf D.",
+    initials: "YD",
+    appliedAt: "2026-12-09",
+    status: "pending",
+    answers: [
+      { question: RB1, answer: "Yazılım. Python biliyorum, ROS'u öğrenmek istiyorum." },
+      { question: RB2, answer: "Lisede bir çizgi izleyen robot yapmıştık, Arduino Uno ile." },
+    ],
+  },
+  {
+    id: "ap-2",
+    club: "robotik",
+    applicant: "Sena G.",
+    initials: "SG",
+    appliedAt: "2026-12-09",
+    status: "pending",
+    answers: [
+      { question: RB1, answer: "Elektronik. Devre kurmayı seviyorum ama lehim konusunda yeniyim." },
+      { question: RB2, answer: "" },
+    ],
+  },
+  {
+    id: "ap-3",
+    club: "robotik",
+    applicant: "Batuhan K.",
+    initials: "BK",
+    appliedAt: "2026-12-08",
+    status: "pending",
+    answers: [
+      { question: RB1, answer: "Mekanik. Makine mühendisliği 2. sınıftayım, SolidWorks kullanıyorum." },
+      { question: RB2, answer: "Hayır, ama atölyelere katılmak isterim." },
+    ],
+  },
+  {
+    id: "ap-4",
+    club: "robotik",
+    applicant: "Ilgın A.",
+    initials: "IA",
+    appliedAt: "2026-12-06",
+    status: "pending",
+    answers: [
+      { question: RB1, answer: "Henüz karar vermedim, önce temel elektronik atölyesini görmek istiyorum." },
+      { question: RB2, answer: "Bir kez sensör okuma denemesi yaptım." },
+    ],
+  },
+  {
+    id: "ap-5",
+    club: "robotik",
+    applicant: "Tuna Ö.",
+    initials: "TÖ",
+    appliedAt: "2026-12-04",
+    status: "approved",
+    decidedAt: "2026-12-05",
+    answers: [
+      { question: RB1, answer: "Yazılım, özellikle görüntü işleme." },
+      { question: RB2, answer: "Raspberry Pi ile kamera projesi yaptım." },
+    ],
+  },
+  {
+    id: "ap-6",
+    club: "robotik",
+    applicant: "Derin M.",
+    initials: "DM",
+    appliedAt: "2026-11-27",
+    status: "rejected",
+    decidedAt: "2026-11-29",
+    answers: [{ question: "Neden robotik kulübüne katılmak istiyorsun?", answer: "Arkadaşlarım burada." }],
+  },
+];
+
+export function applicationsOfClub(slug: string) {
+  return applications.filter((a) => a.club === slug);
+}
 
 export function getClub(slug: string) {
   return clubs.find((c) => c.slug === slug);

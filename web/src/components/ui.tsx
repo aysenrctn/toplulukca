@@ -161,6 +161,10 @@ const paths = {
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
   bag: "M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2",
   check: "m5 12.5 4.5 4.5L19 7",
+  up: "m6 15 6-6 6 6",
+  down: "m6 9 6 6 6-6",
+  plus: "M12 5v14M5 12h14",
+  inbox: "M4 13h4.5l1.5 2.5h4l1.5-2.5H20M4 13l2.5-8h11L20 13v6H4v-6Z",
 };
 
 export function Icon({ name, className = "size-4" }: { name: keyof typeof paths; className?: string }) {
