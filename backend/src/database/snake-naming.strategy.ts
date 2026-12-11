@@ -1,5 +1,5 @@
 import { DefaultNamingStrategy, type NamingStrategyInterface } from 'typeorm';
-import { snakeCase } from 'typeorm/util/StringUtils.js';
+import { snakeCase } from '../common/utils/snake-case.js';
 
 /**
  * Entity'de camelCase yazılan alanları veritabanında snake_case sütunlara çevirir.

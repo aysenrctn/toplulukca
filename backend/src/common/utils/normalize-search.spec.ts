@@ -26,6 +26,15 @@ describe('normalizeSearch', () => {
     );
   });
 
+  it('birleşik ve ayrık yazılmış harfleri aynı kabul eder (NFC)', () => {
+    const composed = 'G\u00f6lc\u00fck \u00c7i\u00e7ek \u015eile \u0130zmir';
+    const decomposed = composed.normalize('NFD');
+
+    expect(decomposed).not.toBe(composed);
+    expect(normalizeSearch(decomposed)).toBe(normalizeSearch(composed));
+    expect(normalizeSearch(decomposed)).toBe('golcuk cicek sile izmir');
+  });
+
   it('boş metni boş bırakır', () => {
     expect(normalizeSearch('   ')).toBe('');
   });
