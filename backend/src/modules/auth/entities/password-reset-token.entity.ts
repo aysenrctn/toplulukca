@@ -21,8 +21,11 @@ export class PasswordResetToken extends AppBaseEntity {
   @JoinColumn({ name: 'user_id' })
   user?: Relation<User>;
 
-  /** Token'ın kendisi değil, hash'i saklanır. */
-  @Column({ type: 'text' })
+  /**
+   * Token'ın kendisi değil, hash'i saklanır. `select: false`: normal sorgularda gelmez.
+   * Token aranırken hash `where` koşulunda kullanılır; okumak gerekmez.
+   */
+  @Column({ type: 'text', select: false })
   tokenHash: string;
 
   @Column({ type: 'timestamptz' })

@@ -10,8 +10,13 @@ export class User extends AppBaseEntity {
   @Column({ type: 'text' })
   email: string;
 
-  /** Düz şifre asla saklanmaz. Hesap silinince (P1) boşaltılır. */
-  @Column({ type: 'text', nullable: true })
+  /**
+   * Düz şifre asla saklanmaz. Hesap silinince (P1) boşaltılır.
+   * `select: false`: normal sorgularda gelmez; böylece kullanıcı başka bir kayıtla
+   * birlikte yüklendiğinde hash yanlışlıkla yanıta ya da loga düşmez. Yalnızca girişte,
+   * açıkça istenerek okunur: `.addSelect('user.passwordHash')`.
+   */
+  @Column({ type: 'text', nullable: true, select: false })
   passwordHash: string | null;
 
   @Column({ type: 'text' })

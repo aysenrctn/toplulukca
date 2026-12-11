@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { PasswordResetToken } from '../src/modules/auth/entities/password-reset-token.entity.js';
 import { Event } from '../src/modules/events/entities/event.entity.js';
 import {
   Membership,
@@ -163,6 +164,73 @@ describe('Veritabanı şeması ve kuralları', () => {
       expect(user.emailNotificationsEnabled).toBe(true);
       expect(user.tokenVersion).toBe(0);
       expect(user.deletedAt).toBeNull();
+    });
+  });
+
+  describe('hash alanları (select: false)', () => {
+    it('kullanıcı normal sorguda passwordHash olmadan gelir', async () => {
+      const created = await createUser(dataSource, {
+        passwordHash: 'gizli-hash',
+      });
+      const repo = dataSource.getRepository(User);
+
+      const user = await repo.findOneByOrFail({ id: created.id });
+      expect(user.passwordHash).toBeUndefined();
+
+      const viaQueryBuilder = await repo
+        .createQueryBuilder('user')
+        .where('user.id = :id', { id: created.id })
+        .getOneOrFail();
+      expect(viaQueryBuilder.passwordHash).toBeUndefined();
+    });
+
+    it('passwordHash yalnızca açıkça istenince gelir (giriş senaryosu)', async () => {
+      const created = await createUser(dataSource, {
+        passwordHash: 'gizli-hash',
+      });
+
+      const user = await dataSource
+        .getRepository(User)
+        .createQueryBuilder('user')
+        .addSelect('user.passwordHash')
+        .where('user.id = :id', { id: created.id })
+        .getOneOrFail();
+
+      expect(user.passwordHash).toBe('gizli-hash');
+    });
+
+    it('ilişkiyle yüklenen kullanıcıda da passwordHash gelmez', async () => {
+      const user = await createUser(dataSource, { passwordHash: 'gizli-hash' });
+      const community = await createCommunity(dataSource);
+      const repo = dataSource.getRepository(Membership);
+      const membership = await repo.save({
+        communityId: community.id,
+        userId: user.id,
+      });
+
+      const loaded = await repo.findOneOrFail({
+        where: { id: membership.id },
+        relations: { user: true },
+      });
+
+      expect(loaded.user?.email).toBe(user.email);
+      expect(loaded.user?.passwordHash).toBeUndefined();
+      expect(JSON.stringify(loaded)).not.toContain('gizli-hash');
+    });
+
+    it("sıfırlama token'ı hash ile bulunur ama tokenHash geri dönmez", async () => {
+      const user = await createUser(dataSource);
+      const repo = dataSource.getRepository(PasswordResetToken);
+      await repo.save({
+        userId: user.id,
+        tokenHash: 'token-hash-1',
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      const found = await repo.findOneByOrFail({ tokenHash: 'token-hash-1' });
+
+      expect(found.userId).toBe(user.id);
+      expect(found.tokenHash).toBeUndefined();
     });
   });
 
