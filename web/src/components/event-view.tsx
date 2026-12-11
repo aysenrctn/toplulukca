@@ -258,7 +258,7 @@ function MainAction({
         <button
           type="button"
           onClick={() => onChange("open")}
-          className="mt-2 text-sm font-semibold text-ink-2 underline underline-offset-2"
+          className="mt-2 text-sm font-medium text-ink-2 underline underline-offset-2"
         >
           Kaydımı iptal et
         </button>

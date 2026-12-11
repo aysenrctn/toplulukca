@@ -199,7 +199,7 @@ export function ClubView({
                   </article>
                 ),
               )}
-              {!news.length && <p className="text-muted">Henüz duyuru yok.</p>}
+              {!news.length && <p className="text-muted">Henüz duyuru yok</p>}
             </div>
           )}
 
@@ -280,7 +280,7 @@ function JoinArea({
       <div>
         <p className="font-semibold text-wait">Başvurun bekliyor</p>
         <p className="mt-1 text-sm text-ink-2">3 Aralık&apos;ta gönderdin. Sonuç çıkınca bildirim alacaksın.</p>
-        <button type="button" onClick={onWithdraw} className="mt-3 text-sm font-semibold text-ink-2 underline underline-offset-2">
+        <button type="button" onClick={onWithdraw} className="mt-3 text-sm font-medium text-ink-2 underline underline-offset-2">
           Başvuruyu geri çek
         </button>
       </div>
@@ -332,7 +332,7 @@ function MemberBox({ onLeave }: { onLeave: () => void }) {
       <button
         type="button"
         onClick={() => setConfirming(true)}
-        className="h-9 rounded-full px-3 text-sm font-semibold text-ink-2 underline underline-offset-2 hover:bg-line-2"
+        className="h-9 rounded-full px-3 text-sm font-medium text-ink-2 underline underline-offset-2 transition-colors hover:bg-line-2"
       >
         Ayrıl
       </button>

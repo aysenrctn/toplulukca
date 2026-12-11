@@ -121,7 +121,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
         </Link>
         <p className="mt-2.5 text-center text-xs text-ink-2">
           Hesabın var mı?{" "}
-          <Link href="/giris" className="font-semibold underline underline-offset-2">
+          <Link href="/giris" className="font-medium underline underline-offset-2">
             Giriş yap
           </Link>
         </p>
@@ -130,7 +130,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
       <section>
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-lg font-semibold">Kalabalık kulüpler</h2>
-          <Link href="/kulupler" className="text-sm font-semibold text-berry hover:underline">
+          <Link href="/kulupler" className="text-sm font-medium text-berry hover:underline">
             Tüm kulüpler
           </Link>
         </div>
@@ -178,7 +178,7 @@ function MemberAside({
             Sıradaki kaydın: {next.date === TODAY ? "bugün" : formatDate(next.date).weekday} {next.start},{" "}
             {next.place}.
           </p>
-          <p className="mt-4 text-sm font-semibold underline decoration-berry/40 decoration-2 underline-offset-2 transition-colors group-hover:decoration-berry">
+          <p className="mt-4 text-sm font-medium underline decoration-berry/40 decoration-2 underline-offset-2 transition-colors group-hover:decoration-berry">
             Ayrıntılar
           </p>
         </Link>
@@ -204,7 +204,7 @@ function MemberAside({
       <section>
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-lg font-semibold">Henüz tanışmadıkların</h2>
-          <Link href="/kulupler" className="text-sm font-semibold text-berry hover:underline">
+          <Link href="/kulupler" className="text-sm font-medium text-berry hover:underline">
             Tümü
           </Link>
         </div>

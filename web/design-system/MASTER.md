@@ -8,7 +8,7 @@ Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-ski
 ## Yön
 
 - **Sade, sıcak, öğrenci işi.** Kurumsal değil, "AI şablonu" gibi değil.
-- **Stil:** Yumuşatılmış "renk blokları" (Vibrant & Block-based) + hafif gölgeli kartlar (Soft UI) + kategori kutularında Bento ızgara.
+- **Stil:** Yumuşatılmış "renk blokları" (Vibrant & Block-based) + gölgesiz, ince kenarlıklı kartlar + kategori kutularında Bento ızgara.
 - **Desen:** Topluluk kanıtı önde (kaç öğrenci, kaç kulüp), tek ana aksiyon, durum her yerde görünür.
 
 ### unslop yönü (beş satır)
@@ -28,7 +28,7 @@ Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-ski
 | `ink` | `#2a1f24` | Metin, koyu düğme, "Bu hafta" bloğu |
 | `ink-2` | `#5a4950` | İkincil metin (pembe zeminde de bu) |
 | `muted` | `#75646b` | Açıklama, tarih. Beyazda 5.5:1. **Pembe zeminde kullanmayın** (4.1:1) |
-| `berry` | `#c4304f` | Yalnızca ana aksiyon ve küçük vurgular. Beyaz yazıyla 5.4:1 |
+| `berry` | `#c4304f` | Yalnızca ana aksiyon ve küçük vurgular. Beyaz yazıyla 5.4:1; yazı olarak beyazda 5.4:1, `soft` üstünde 5.05:1 (takvim yaprağının ay adı) |
 | `on-accent` | `#ffffff` | Ahududu ve koyu zemin üstündeki yazı. Bileşende `text-white` / `bg-white` yazmayın; `surface` ve `on-accent` kullanın |
 | `field` | `#958389` | Form alanı kenarı (beyazda 3.6:1). Pembe zeminde `muted` |
 | `pink`, `peach`, `sage`, `butter`, `lilac`, `coral`, `mint`, `sand` | pasteller | Kulüp ve kategori renkleri, renk blokları |
@@ -50,10 +50,10 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 
 ## Biçim
 
-- Köşe: kart ve açılır panel `rounded-2xl` (16 px), büyük renk bloğu ve pencere `rounded-3xl`, düğme ve çip `rounded-full`. İç içe köşe: iç köşe = dış köşe − aradaki boşluk, en az 4 px (16 px kart + 12 px boşluk içindeki satır `rounded-lg`).
-- Gölge: yalnızca iki seviye. `shadow-soft` (arama kutusu), `shadow-lift` (kart üzerine gelince). Rastgele gölge yok.
-- Kenarlık: `border-line` (#ece2de).
-- İkon: tek set, 1.6 çizgi kalınlığı (`Icon`), metinde 16 px (`size-4`), üst menüde 20 px. Rengi metninin rengi. Emoji ikon yok.
+- Köşe: kart ve açılır panel `rounded-2xl` (16 px), büyük renk bloğu ve pencere `rounded-3xl`, düğme ve çip `rounded-full`. İç içe köşe: iç köşe dış köşeden aradaki boşluk kadar küçük olur, en az 4 px; küçük köşe yuvarlanıp bir üst adıma çıkabilir (16 px kart + 12 px boşluk içindeki satır `rounded-lg`, 8 px).
+- Gölge: yalnızca iki seviye. `shadow-soft` (arama kutusu), `shadow-lift` (açılır panel). Kartlarda gölge yok. Rastgele gölge yok.
+- Kenarlık: kart ve ayraçlarda `border-line` (#ece2de). Çerçeveli düğmenin kenarı `field` (beyazda 3.6:1), üzerine gelince `ink-2`.
+- İkon: tek set, 1.6 çizgi kalınlığı (`Icon`), metin içinde 16 px (`size-4`); üst menüde, arama kutusunda ve kendi kutusunda tek başına duran ikonlarda 20 px (`size-5`). Rengi metninin rengi. Emoji ikon yok.
 - Kategori rengi kartın başlık bandına değil, başlığın yanındaki küçük kareye konur; pastel renk kulüp işaretlerinde ve renkli anlarda kalır.
 - Ahududu: ana aksiyon, seçili sekme çizgisi, takvim yaprağındaki ay adı. Liste satırlarındaki düğmeler `outline`; ekranda tek ahududu düğme.
 - Üst menü düz beyaz (`bg-surface`), bulanıklık (backdrop-blur) yok.
@@ -114,7 +114,7 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - Selamlama başlığı yok ("Tekrar hoş geldin" değil "Giriş yap").
 - Arama kutusunda kısa yer tutucu ("Kulüp adı ya da ilgi alanı"); tırnaklı örnek listesi yok.
 - Doğrulanamayan söz yok ("Bir dakika sürer" gibi).
-- Boşluklar 4 px ızgarasında; aynı listedeki satırlar aynı yükseklikte.
+- Yeni kodda boşluklar 4 px ızgarasında; küçük öğelerin içinde (rozet, takvim yaprağı, çip) 2 px oynama serbest. Mevcut `py-2.5` gibi değerler dokunulan yerde düzeltilir. Aynı listedeki satırlar aynı yükseklikte.
 - Tanımlı geçiş yazılır (`transition-colors`, `transition-[transform,opacity]`), `transition-all` yok.
 - Şablon testi: kulüp adı ve BANÜ çıkarılınca ekran başka bir ürüne de uyuyorsa metne ve imzaya (takvim yaprağı, kulüp işareti) dön.
 

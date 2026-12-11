@@ -125,7 +125,7 @@ type BtnVariant = "primary" | "dark" | "outline" | "ghost";
 const btnClass: Record<BtnVariant, string> = {
   primary: "bg-berry text-on-accent hover:bg-berry-dark",
   dark: "bg-ink text-on-accent hover:bg-ink-2",
-  outline: "border border-line bg-surface text-ink hover:border-ink-2",
+  outline: "border border-field bg-surface text-ink hover:border-ink-2",
   ghost: "text-ink-2 hover:bg-line-2",
 };
 

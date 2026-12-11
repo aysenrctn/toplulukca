@@ -36,7 +36,7 @@ export function WeekPlanner({ days, events, today }: { days: string[]; events: E
                 isPast && !isSel && "text-muted",
               )}
             >
-              <span className={cx("text-xs font-semibold", isSel ? "text-on-accent/80" : "text-muted")}>
+              <span className={cx("text-xs font-medium", isSel ? "text-on-accent/80" : "text-muted")}>
                 {isToday ? "Bugün" : f.weekdayShort}
               </span>
               <span className="font-display text-2xl leading-tight font-medium tabular-nums">{f.day}</span>

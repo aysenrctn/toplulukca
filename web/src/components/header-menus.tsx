@@ -82,7 +82,7 @@ export function NotificationsMenu() {
               <button
                 type="button"
                 onClick={() => setItems((all) => all.map((n) => ({ ...n, read: true })))}
-                className="rounded-full px-2.5 py-1.5 text-sm font-semibold text-ink-2 hover:bg-line-2"
+                className="rounded-full px-3 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-line-2"
               >
                 Hepsini okundu say
               </button>
@@ -137,7 +137,7 @@ export function AccountMenu() {
           </p>
           <div className="border-t border-line-2 pt-1">
             <span className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-muted" aria-disabled>
-              Hesabım <span className="rounded-full bg-line-2 px-2 py-0.5 text-xs font-semibold">yakında</span>
+              Hesabım <span className="rounded-full bg-line-2 px-2 py-0.5 text-xs font-medium">yakında</span>
             </span>
             <button
               type="button"
@@ -145,7 +145,7 @@ export function AccountMenu() {
                 close();
                 setLoggedIn(false);
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-[color,background-color,border-color] hover:bg-soft"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-[color,background-color,border-color] hover:bg-soft"
             >
               Çıkış yap
             </button>

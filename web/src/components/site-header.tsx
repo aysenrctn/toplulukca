@@ -35,10 +35,10 @@ export function SiteHeader() {
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
-    <header className="sticky border-b border-line bg-surface top-0 z-30">
+    <header className="sticky top-0 z-30 border-b border-line bg-surface">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:gap-6">
         <Logo />
-        <span className="hidden rounded-md border border-line px-2 py-0.5 text-xs font-semibold text-muted sm:inline">
+        <span className="hidden rounded-md border border-line px-2 py-0.5 text-xs font-medium text-muted sm:inline">
           BANÜ
         </span>
         <nav className="ml-2 hidden items-center gap-1 md:flex">
