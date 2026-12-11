@@ -22,6 +22,18 @@ export class InitialSchema1796991766504 implements MigrationInterface {
                 "meeting_frequency" text,
                 "is_active" boolean NOT NULL DEFAULT true,
                 "search_text" text NOT NULL,
+                CONSTRAINT "CHK_communities_brand_color" CHECK (
+                    "brand_color" IN (
+                        'pink',
+                        'peach',
+                        'sage',
+                        'butter',
+                        'lilac',
+                        'coral',
+                        'mint',
+                        'sand'
+                    )
+                ),
                 CONSTRAINT "PK_fea1fe83c86ccde9d0a089e7ea2" PRIMARY KEY ("id")
             )
         `);
@@ -163,6 +175,10 @@ export class InitialSchema1796991766504 implements MigrationInterface {
                 "application_note" text,
                 "decided_at" TIMESTAMP WITH TIME ZONE,
                 "decided_by" uuid,
+                CONSTRAINT "CHK_memberships_admin_is_approved" CHECK (
+                    "role" = 'MEMBER'
+                    OR "status" = 'APPROVED'
+                ),
                 CONSTRAINT "PK_25d28bd932097a9e90495ede7b4" PRIMARY KEY ("id")
             )
         `);

@@ -4,8 +4,10 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { PasswordResetToken } from '../src/modules/auth/entities/password-reset-token.entity.js';
 import { Event } from '../src/modules/events/entities/event.entity.js';
+import type { BrandColor } from '../src/modules/communities/brand-colors.js';
 import {
   Membership,
+  MembershipRole,
   MembershipStatus,
 } from '../src/modules/memberships/entities/membership.entity.js';
 import {
@@ -96,6 +98,73 @@ describe('Veritabanı şeması ve kuralları', () => {
         userId: user.id,
       });
       expect(rows).toBe(2);
+    });
+  });
+
+  describe('memberships: yöneticilik yalnızca onaylı üyelikte', () => {
+    it.each([
+      MembershipStatus.Left,
+      MembershipStatus.Rejected,
+      MembershipStatus.Pending,
+    ])('%s durumundaki satır ADMIN olamaz', async (status) => {
+      const user = await createUser(dataSource);
+      const community = await createCommunity(dataSource);
+
+      await expectDbError(
+        dataSource.getRepository(Membership).save({
+          communityId: community.id,
+          userId: user.id,
+          status,
+          role: MembershipRole.Admin,
+        }),
+        PgErrorCode.CheckViolation,
+        'CHK_memberships_admin_is_approved',
+      );
+    });
+
+    it('yönetici, rolü bırakmadan LEFT durumuna çekilemez', async () => {
+      const user = await createUser(dataSource);
+      const community = await createCommunity(dataSource);
+      const repo = dataSource.getRepository(Membership);
+      const admin = await repo.save({
+        communityId: community.id,
+        userId: user.id,
+        status: MembershipStatus.Approved,
+        role: MembershipRole.Admin,
+      });
+
+      await expectDbError(
+        repo.update({ id: admin.id }, { status: MembershipStatus.Left }),
+        PgErrorCode.CheckViolation,
+        'CHK_memberships_admin_is_approved',
+      );
+
+      await repo.update(
+        { id: admin.id },
+        { status: MembershipStatus.Left, role: MembershipRole.Member },
+      );
+      const left = await repo.findOneByOrFail({ id: admin.id });
+      expect(left.status).toBe(MembershipStatus.Left);
+    });
+  });
+
+  describe('communities', () => {
+    it('listede olmayan rengi reddeder', async () => {
+      await expectDbError(
+        createCommunity(dataSource, { brandColor: 'mor' as BrandColor }),
+        PgErrorCode.CheckViolation,
+        'CHK_communities_brand_color',
+      );
+    });
+
+    it('aynı slug ile ikinci topluluğu reddeder', async () => {
+      await createCommunity(dataSource, { slug: 'ayni-slug' });
+
+      await expectDbError(
+        createCommunity(dataSource, { slug: 'ayni-slug' }),
+        PgErrorCode.UniqueViolation,
+        'UQ_communities_slug',
+      );
     });
   });
 

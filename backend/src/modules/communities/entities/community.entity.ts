@@ -1,10 +1,14 @@
-import { Column, Entity, Index } from 'typeorm';
+import { Check, Column, Entity, Index } from 'typeorm';
 import { AppBaseEntity } from '../../../common/entities/app-base.entity.js';
+import { BRAND_COLORS, type BrandColor } from '../brand-colors.js';
+
+const brandColorList = BRAND_COLORS.map((color) => `'${color}'`).join(', ');
 
 /** Plan 5.3 */
 @Entity('communities')
 @Index('UQ_communities_slug', ['slug'], { unique: true })
 @Index('IDX_communities_active_category', ['isActive', 'category'])
+@Check('CHK_communities_brand_color', `"brand_color" IN (${brandColorList})`)
 export class Community extends AppBaseEntity {
   /** Adreste kullanılır (`/k/kordon-doga`); Türkçe karaktersiz. */
   @Column({ type: 'text' })
@@ -32,9 +36,9 @@ export class Community extends AppBaseEntity {
   @Column({ type: 'text', nullable: true })
   coverImageUrl: string | null;
 
-  /** Renk adı saklanır, hex değil: pink, peach, sage, butter, lilac, coral, mint, sand. */
+  /** Renk adı saklanır, hex değil; izinli değerler BRAND_COLORS listesindedir. */
   @Column({ type: 'text' })
-  brandColor: string;
+  brandColor: BrandColor;
 
   @Column({ type: 'text', nullable: true })
   audience: string | null;

@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   Entity,
   Index,
@@ -34,6 +35,12 @@ export enum MembershipRole {
 })
 @Index('IDX_memberships_community_status', ['communityId', 'status'])
 @Index('IDX_memberships_user', ['userId'])
+// Yöneticilik yalnızca onaylı üyelikte olabilir: ayrılan, reddedilen ya da bekleyen
+// bir satır ADMIN rolü taşıyamaz. Yönetici ayrılırken rolü MEMBER'a çekilir.
+@Check(
+  'CHK_memberships_admin_is_approved',
+  `"role" = 'MEMBER' OR "status" = 'APPROVED'`,
+)
 export class Membership extends AppBaseEntity {
   @Column({ type: 'uuid' })
   communityId: string;
