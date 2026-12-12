@@ -76,9 +76,37 @@ export class EnvironmentVariables {
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_REGISTER: number = 5;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_FORGOT_PASSWORD: number = 3;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_RESET_PASSWORD: number = 20;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_RESEND_VERIFICATION: number = 3;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_AUTH_IP: number = 300;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_USER: number = 120;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_IP: number = 600;
+
+  /**
+   * E-posta gönderimi (plan 7.13). SMTP_HOST boşsa e-posta gönderilmez, konsola yazılır;
+   * bu yalnızca geliştirmede kabul edilir, canlıda SMTP_HOST ve MAIL_FROM zorunludur.
+   */
+  @IsOptional()
+  @IsString()
+  SMTP_HOST?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  SMTP_PORT: number = 587;
+
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_PASS?: string;
+
+  /** Gönderen adresi; "Ad <adres>" biçiminde yazılabilir. */
+  @IsOptional()
+  @IsString()
+  MAIL_FROM: string = 'Toplulukça <bildirim@toplulukca.localhost>';
 }
 
 export function validateEnv(
@@ -98,6 +126,19 @@ export function validateEnv(
       .map((error) => Object.values(error.constraints ?? {}).join(', '))
       .join('; ');
     throw new Error(`Ortam değişkenleri geçersiz: ${details}`);
+  }
+
+  // Canlıda e-postalar gerçekten gönderilmeli: konsola yazan geçici sürüm,
+  // şifre sıfırlama bağlantılarını loglara düşürür.
+  if (env.NODE_ENV === NodeEnv.Production) {
+    const missing = (['SMTP_HOST', 'MAIL_FROM'] as const).filter(
+      (name) => provided[name] === undefined,
+    );
+    if (missing.length > 0) {
+      throw new Error(
+        `Ortam değişkenleri geçersiz: canlıda ${missing.join(' ve ')} zorunlu`,
+      );
+    }
   }
 
   return env;

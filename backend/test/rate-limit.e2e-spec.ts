@@ -9,6 +9,9 @@ import type { TestApp } from './utils/test-app.js';
 const LIMITS = {
   RATE_LIMIT_LOGIN: '3',
   RATE_LIMIT_REGISTER: '2',
+  RATE_LIMIT_FORGOT_PASSWORD: '2',
+  RATE_LIMIT_RESET_PASSWORD: '3',
+  RATE_LIMIT_RESEND_VERIFICATION: '2',
   RATE_LIMIT_AUTH_IP: '8',
   RATE_LIMIT_USER: '4',
   RATE_LIMIT_IP: '6',
@@ -83,6 +86,67 @@ describe('İstek sınırı', () => {
 
       const blocked = await register('ayni@example.com').expect(429);
       expect(blocked.body).toEqual(TOO_MANY);
+    });
+  });
+
+  describe('şifremi unuttum: IP + e-posta', () => {
+    const forgot = (email: string) =>
+      http().post('/api/v1/auth/forgot-password').send({ email });
+
+    it('aynı adres için sınır aşılınca 429 döner; başka adres engellenmez', async () => {
+      await forgot('hedef@example.com').expect(204);
+      await forgot('hedef@example.com').expect(204);
+
+      const blocked = await forgot('HEDEF@example.com').expect(429);
+      expect(blocked.body).toEqual(TOO_MANY);
+
+      await forgot('baskasi@example.com').expect(204);
+    });
+
+    it('sınır aşılınca kayıtlı adrese de e-posta gitmez', async () => {
+      await register('gercek@example.com').expect(201);
+      testApp.mail.reset();
+      await forgot('gercek@example.com').expect(204);
+      await forgot('gercek@example.com').expect(204);
+
+      await forgot('gercek@example.com').expect(429);
+
+      expect(testApp.mail.sentTo('gercek@example.com')).toHaveLength(2);
+    });
+  });
+
+  describe('şifre sıfırlama: IP', () => {
+    it("farklı token'larla da olsa tek IP sınırı aşamaz", async () => {
+      const reset = (token: string) =>
+        http()
+          .post('/api/v1/auth/reset-password')
+          .send({ token, password: 'yeni-guclu-sifre' });
+      for (let i = 0; i < 3; i++) {
+        await reset(`deneme-${i}`).expect(400);
+      }
+
+      const blocked = await reset('deneme-son').expect(429);
+      expect(blocked.body).toEqual(TOO_MANY);
+    });
+  });
+
+  describe('doğrulama e-postasını yeniden gönderme: kullanıcı', () => {
+    it('kullanıcı başına sayar; başka kullanıcı etkilenmez', async () => {
+      const resend = (cookie: string) =>
+        http().post('/api/v1/auth/resend-verification').set('Cookie', cookie);
+      const first = await createUser(testApp.dataSource);
+      const firstCookie = await sessionCookie(testApp.app, first);
+      const secondCookie = await sessionCookie(
+        testApp.app,
+        await createUser(testApp.dataSource),
+      );
+      await resend(firstCookie).expect(204);
+      await resend(firstCookie).expect(204);
+
+      await resend(firstCookie).expect(429);
+
+      expect(testApp.mail.sentTo(first.email)).toHaveLength(2);
+      await resend(secondCookie).expect(204);
     });
   });
 

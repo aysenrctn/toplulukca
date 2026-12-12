@@ -213,6 +213,7 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | is_platform_admin | boolean, varsayılan `false` | İlk platform yöneticisi seed ile oluşturulur |
 | email_notifications_enabled | boolean, varsayılan `true` | Kapalıysa bildirim e-postası gitmez; platform içi bildirim yine oluşur |
 | token_version | integer, varsayılan 0 | Artırılınca kullanıcının tüm eski oturumları geçersiz olur (bkz. 7.2.1) |
+| email_verified_at | timestamptz, boş olabilir | E-posta doğrulandığı an yazılır; boşsa adres doğrulanmamıştır (karar #11) |
 | deleted_at | timestamptz, boş olabilir | Hesap silme (P1) için; doluysa hesap anonimleştirilmiştir ve giriş yapılamaz (bkz. 7.3) |
 
 ### 5.2 `password_reset_tokens`
@@ -223,6 +224,8 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | token_hash | text | Token'ın kendisi değil, hash'i saklanır |
 | expires_at | timestamptz | 1 saat |
 | used_at | timestamptz, boş olabilir | Tek kullanımlık |
+
+`email_verification_tokens` tablosu aynı yapıdadır (karar #11); tek farkı sürenin 24 saat olmasıdır.
 
 ### 5.3 `communities`
 
@@ -363,6 +366,7 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `VALIDATION_ERROR` | 400 | DTO doğrulaması geçmedi (`details` ile birlikte) |
 | `INVALID_DATE_RANGE` | 400 | `from`/`to` hatalı, `ends_at <= starts_at` ya da son kayıt tarihi başlangıçtan sonra |
 | `RESET_TOKEN_INVALID` | 400 | Sıfırlama token'ı yanlış, süresi dolmuş ya da daha önce kullanılmış |
+| `VERIFICATION_TOKEN_INVALID` | 400 | E-posta doğrulama token'ı yanlış, süresi dolmuş ya da daha önce kullanılmış |
 | `WRONG_CURRENT_PASSWORD` | 400 | Şifre değiştirirken mevcut şifre yanlış |
 | `UNAUTHENTICATED` | 401 | Oturum yok, süresi dolmuş ya da geçersiz kılınmış |
 | `INVALID_CREDENTIALS` | 401 | Girişte e-posta ya da şifre hatalı |
@@ -420,6 +424,8 @@ Modül değil, herkesin kullandığı parçalar.
 | GET | `/auth/me` | Kullanıcı | Oturumdaki kullanıcı |
 | POST | `/auth/forgot-password` | Herkes | Sıfırlama bağlantısı üretir |
 | POST | `/auth/reset-password` | Herkes | Token + yeni şifre |
+| POST | `/auth/verify-email` | Herkes | E-postadaki token'la adresi doğrular |
+| POST | `/auth/resend-verification` | Kullanıcı | Doğrulama e-postasını yeniden gönderir |
 
 Kurallar:
 - Şifre en az 8 karakter. E-posta küçük harfe çevrilir.
@@ -427,9 +433,11 @@ Kurallar:
 - `forgot-password` e-posta kayıtlı olsun olmasın **aynı yanıtı** döner.
 - Sıfırlama token'ı tek kullanımlık, 1 saat geçerli. Kullanıldığı anda `used_at` yazılır (koşullu güncelleme: `WHERE used_at IS NULL`); aynı token ikinci kez gelirse `RESET_TOKEN_INVALID`. Yeni sıfırlama istenince kullanıcının önceki kullanılmamış token'ları da geçersiz olur.
 - İstek sınırı vardır; aşılırsa `429 TOO_MANY_REQUESTS` döner. Sayaçların neye göre tutulduğu ve sınırlar 7.2.3'te.
-- Sıfırlama e-postası `MailService` ile gönderilir (bkz. 7.13).
+- Sıfırlama e-postası `MailService` ile gönderilir (bkz. 7.13). Gönderim isteği bekletmez: posta sunucusu kapalıyken de yanıt aynıdır, hata loglanır.
+- `forgot-password`, `reset-password`, `verify-email` ve `resend-verification` başarılıysa gövdesiz `204` döner. `reset-password` oturum başlatmaz; kullanıcı yeni şifresiyle giriş yapar.
+- **E-posta doğrulama (karar #11):** kayıtta doğrulama e-postası gönderilir; posta sunucusu kapalı olsa da hesap açılır. Doğrulama token'ı tek kullanımlık, 24 saat geçerli; sıfırlama token'ıyla aynı kurallara uyar (hash saklanır, yeni bağlantı eskisini geçersiz kılar). Adres zaten doğrulanmışsa `resend-verification` e-posta göndermeden `204` döner. Doğrulanmamış kullanıcı giriş yapabilir; neleri yapamayacağı açık karardır (bkz. 13.1 #11).
 
-Hata kodları: `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `RESET_TOKEN_INVALID`, `UNAUTHENTICATED`, `CSRF_ORIGIN_MISMATCH`, `TOO_MANY_REQUESTS`.
+Hata kodları: `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `RESET_TOKEN_INVALID`, `VERIFICATION_TOKEN_INVALID`, `UNAUTHENTICATED`, `CSRF_ORIGIN_MISMATCH`, `TOO_MANY_REQUESTS`.
 
 #### 7.2.1 Oturum: süre ve eski oturumların geçersiz olması
 
@@ -479,8 +487,9 @@ Sayaçlar ve sınırlar:
 | `POST /auth/register` | IP + e-posta | dakikada 5 |
 | `POST /auth/forgot-password` | IP + e-posta | dakikada 3 |
 | `POST /auth/reset-password` | IP | dakikada 20 |
+| `POST /auth/resend-verification` | Kullanıcı | dakikada 3 |
 | `PATCH /me/password` | Kullanıcı | dakikada 10 (giriş sınırıyla aynı ayar: mevcut şifreyi deneme yanılmayla bulmak girişle aynı saldırıdır) |
-| Yukarıdaki beşi birlikte | IP | dakikada 300 |
+| Yukarıdaki altısı birlikte | IP | dakikada 300 |
 | Diğer endpoint'ler | Oturum varsa kullanıcı, yoksa IP | kullanıcı başına dakikada 120, IP başına dakikada 600 |
 
 - Giriş sınırı IP + e-posta ikilisine göre sayıldığı için aynı ağdaki farklı kişiler birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur. E-posta, sayaç anahtarında küçük harfe çevrilmiş hâliyle kullanılır.
@@ -503,7 +512,7 @@ Hata kodu: `WRONG_CURRENT_PASSWORD`.
 
 Ayrıntılar:
 - `GET /me` ve `PATCH /me` yanıtı `/auth/me` ile aynı biçimdedir. `PATCH /me` yalnızca gönderilen alanları değiştirir; `phone` ve `city` `null` ya da boş metinle silinir. E-posta bu uçtan değiştirilemez.
-- `PATCH /me/password` gövdesi `{ currentPassword, newPassword }`; başarılıysa gövdesiz `204` döner ve yanıtla birlikte yeni oturum cookie'si gelir.
+- `PATCH /me/password` gövdesi `{ currentPassword, newPassword }`; başarılıysa gövdesiz `204` döner ve yanıtla birlikte yeni oturum cookie'si gelir. Daha önce istenmiş şifre sıfırlama bağlantıları da geçersiz olur.
 - `GET /me/managed-communities` yanıtı `{ "items": [{ id, slug, name, brandColor }] }` biçimindedir, ada göre sıralıdır ve sayfalanmaz. Yöneticilik `CommunityAdminGuard` ile aynı koşulla aranır; pasif topluluklar da listede yer alır.
 
 Hesap silme (P1) nasıl çalışır:
@@ -768,12 +777,14 @@ MailService.send({ to, subject, template, data }): Promise<void>
 | Kulüp (topluluk) sayfası | `/k/:slug` | Üyelik kabul ve ret e-postaları |
 | Etkinlik sayfası | `/e/:slug` | Etkinlik iptal ve güncelleme e-postaları, `.ics` dosyasındaki `URL` |
 | Şifre sıfırlama | `/sifre-sifirla?token=...` | Şifre sıfırlama e-postası |
+| E-posta doğrulama | `/eposta-dogrula?token=...` (öneri; frontend ekibiyle kesinleşecek) | Doğrulama e-postası |
 | Bildirim ayarları | Adres bekleniyor (bkz. 13. bölüm, 14. madde) | Bildirim e-postalarının altı |
 
 - Yollar kodda tek bir dosyada sabit tutulur (`config/app-links.ts`); adres değişirse tek yerden düzeltilir.
+- `SMTP_HOST` boşsa e-posta gönderilmez, içeriği konsola yazılır; yalnızca geliştirmede kabul edilir. Canlıda `SMTP_HOST` ve `MAIL_FROM` yoksa uygulama açılmaz (aksi hâlde sıfırlama bağlantıları loglara düşerdi).
 - **Geliştirmede** `docker-compose.yml`'a Mailpit servisi eklenir (sahte posta kutusu): gönderilen e-postalar gerçek adrese gitmez, tarayıcıdan görüntülenir.
 - **Testlerde** gerçek gönderim yapılmaz; `MailService` sahte sürümle değiştirilir ve "şu adrese şu şablon gönderildi" diye kontrol edilir.
-- Şablonlar (Türkçe): `password-reset`, `membership-approved`, `membership-rejected`, `event-cancelled`, `event-updated`. Düz metin + sade HTML.
+- Şablonlar (Türkçe): `password-reset`, `email-verification`, `membership-approved`, `membership-rejected`, `event-cancelled`, `event-updated`. Düz metin + sade HTML.
 - SMTP parolası gibi gizli bilgiler yalnızca `.env`'de durur; `.env.example`'a yalnızca anahtar adları eklenir.
 
 ### 7.14 `uploads` · P1
@@ -810,7 +821,9 @@ Sefa bunları `MEMBERS_ONLY` etkinlik kaydında ve üyelere özel duyuru filtres
 
 ### 8.3 `MailService` (sahibi: Sefa, çağıran: Ahmet ve Sefa)
 
-İmzası 7.13'te. Ahmet şifre sıfırlamada kullanır; Sefa bitirene kadar bağlantıyı konsola yazan boş bir sürümle çalışır.
+İmzası 7.13'te. Ahmet şifre sıfırlamada ve e-posta doğrulamada kullanır.
+
+> **Not (12 Aralık 2026):** Şifre sıfırlama bu servise bağlı olduğu için `mail` modülünün ilk sürümünü (SMTP gönderimi, şablon altyapısı, `password-reset` ve `email-verification` şablonları) Ahmet, şifre sıfırlamayla aynı dalda yazdı. Bildirim şablonları (`membership-approved` vb.) ve Mailpit servisi Sefa'nın dallarında eklenecek.
 
 ### 8.4 Ortak kullanılan guard ve decorator'lar (sahibi: Ahmet)
 

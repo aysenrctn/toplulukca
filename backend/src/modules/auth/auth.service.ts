@@ -1,21 +1,46 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { DataSource, IsNull, QueryFailedError, Repository } from 'typeorm';
 import { AppException } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
+import {
+  emailVerificationLink,
+  passwordResetLink,
+} from '../../config/app-links.js';
+import type { EnvironmentVariables } from '../../config/env.validation.js';
+import { MailService, type SendMailOptions } from '../mail/mail.service.js';
+import type { MailTemplateName } from '../mail/templates/index.js';
 import { User } from '../users/entities/user.entity.js';
+import {
+  EMAIL_VERIFICATION_VALID_HOURS,
+  HOUR_MS,
+  PASSWORD_RESET_VALID_HOURS,
+} from './auth.constants.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
+import { EmailVerificationToken } from './entities/email-verification-token.entity.js';
+import { PasswordResetToken } from './entities/password-reset-token.entity.js';
+import { OneTimeTokenService } from './one-time-token.service.js';
 import { PasswordService } from './password.service.js';
 
 const PG_UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  private readonly appUrl: string;
+
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
     private readonly passwords: PasswordService,
-  ) {}
+    private readonly tokens: OneTimeTokenService,
+    private readonly mail: MailService,
+    config: ConfigService<EnvironmentVariables, true>,
+  ) {
+    this.appUrl = config.get('APP_URL', { infer: true });
+  }
 
   async register(dto: RegisterDto): Promise<User> {
     const passwordHash = await this.passwords.hash(dto.password);
@@ -31,7 +56,9 @@ export class AuthService {
         }),
       );
       // save() hash'i de taşıyan nesneyi döner; dışarıya temiz kayıt verilir.
-      return await this.users.findOneByOrFail({ id: saved.id });
+      const user = await this.users.findOneByOrFail({ id: saved.id });
+      await this.sendVerificationAfterRegister(user);
+      return user;
     } catch (error) {
       // Önce "var mı" diye sormak yerine veritabanı kısıtına güvenilir: aynı anda gelen
       // iki kayıt isteğinde de yalnızca biri başarılı olur (plan 5.9).
@@ -78,6 +105,152 @@ export class AuthService {
    */
   async invalidateSessions(userId: string): Promise<void> {
     await this.users.increment({ id: userId }, 'tokenVersion', 1);
+  }
+
+  /**
+   * Şifre sıfırlama bağlantısı gönderir. E-posta kayıtlı olsun olmasın aynı şekilde biter;
+   * böylece bu uçtan bir adresin kayıtlı olup olmadığı öğrenilemez (plan 7.2).
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    const user = await this.users.findOneBy({ email, deletedAt: IsNull() });
+    if (!user) return;
+
+    const token = await this.dataSource.transaction((manager) =>
+      this.tokens.issue(
+        manager,
+        PasswordResetToken,
+        user.id,
+        PASSWORD_RESET_VALID_HOURS * HOUR_MS,
+      ),
+    );
+
+    this.sendInBackground(user, {
+      to: user.email,
+      subject: 'Toplulukça şifre sıfırlama',
+      template: 'password-reset',
+      data: {
+        fullName: user.fullName,
+        link: passwordResetLink(this.appUrl, token),
+        validForHours: PASSWORD_RESET_VALID_HOURS,
+      },
+    });
+  }
+
+  /**
+   * Token'la yeni şifre belirler. Token tek kullanımlıktır; şifre değişince kullanıcının
+   * bütün oturumları düşer ve yeni şifreyle giriş yapması gerekir (plan 7.2.1).
+   */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const userId = await this.tokens.consume(
+        manager,
+        PasswordResetToken,
+        token,
+      );
+      const user = userId
+        ? await manager.findOneBy(User, { id: userId, deletedAt: IsNull() })
+        : null;
+      if (!user) {
+        throw new AppException(
+          ErrorCode.ResetTokenInvalid,
+          'Şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      await manager.update(
+        User,
+        { id: user.id },
+        {
+          passwordHash: await this.passwords.hash(newPassword),
+          tokenVersion: () => 'token_version + 1',
+        },
+      );
+      // Aynı kullanıcıya gönderilmiş başka sıfırlama bağlantısı kaldıysa o da kapanır.
+      await this.tokens.invalidateAll(manager, PasswordResetToken, user.id);
+    });
+  }
+
+  /** E-postadaki bağlantıyla adresi doğrular (plan 13.1, karar #11). */
+  async verifyEmail(token: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const userId = await this.tokens.consume(
+        manager,
+        EmailVerificationToken,
+        token,
+      );
+      if (!userId) {
+        throw new AppException(
+          ErrorCode.VerificationTokenInvalid,
+          'Doğrulama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      await manager.update(
+        User,
+        { id: userId, emailVerifiedAt: IsNull(), deletedAt: IsNull() },
+        { emailVerifiedAt: () => 'now()' },
+      );
+    });
+  }
+
+  /**
+   * Doğrulama e-postası gönderir; adres zaten doğrulanmışsa bir şey yapmaz.
+   * Yeni bağlantı üretilince önceki bağlantılar geçersiz olur.
+   */
+  async sendEmailVerification(user: User): Promise<void> {
+    if (user.emailVerifiedAt !== null) return;
+
+    const token = await this.dataSource.transaction((manager) =>
+      this.tokens.issue(
+        manager,
+        EmailVerificationToken,
+        user.id,
+        EMAIL_VERIFICATION_VALID_HOURS * HOUR_MS,
+      ),
+    );
+
+    this.sendInBackground(user, {
+      to: user.email,
+      subject: 'Toplulukça: e-posta adresinizi doğrulayın',
+      template: 'email-verification',
+      data: {
+        fullName: user.fullName,
+        link: emailVerificationLink(this.appUrl, token),
+        validForHours: EMAIL_VERIFICATION_VALID_HOURS,
+      },
+    });
+  }
+
+  /** Hesap açılmıştır; doğrulama e-postası hazırlanamazsa kayıt yine başarılı sayılır. */
+  private async sendVerificationAfterRegister(user: User): Promise<void> {
+    try {
+      await this.sendEmailVerification(user);
+    } catch (error) {
+      this.logger.error(
+        `Doğrulama bağlantısı üretilemedi (kullanıcı ${user.id})`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+
+  /**
+   * E-postayı isteği bekletmeden gönderir. Posta sunucusu yavaş ya da kapalıysa istek yine
+   * aynı sürede ve aynı yanıtla biter: hem kullanıcı beklemez hem de yanıttan adresin kayıtlı
+   * olup olmadığı anlaşılmaz. Hata loglanır; kullanıcı yeni bağlantı isteyebilir.
+   * Loga e-posta adresi ve bağlantı yazılmaz.
+   */
+  private sendInBackground<Name extends MailTemplateName>(
+    user: User,
+    options: SendMailOptions<Name>,
+  ): void {
+    this.mail.send(options).catch((error: unknown) => {
+      this.logger.error(
+        `E-posta gönderilemedi (şablon ${options.template}, kullanıcı ${user.id})`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    });
   }
 }
 
