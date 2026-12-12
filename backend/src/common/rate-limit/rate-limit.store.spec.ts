@@ -35,6 +35,15 @@ describe('RateLimitStore', () => {
     expect(store.hit('a', 1, start + RATE_LIMIT_WINDOW_MS)).toBe(0);
   });
 
+  it('daha uzun pencereyle de sayar (ör. saatlik sınır)', () => {
+    const store = new RateLimitStore();
+    const hour = 60 * 60 * 1000;
+    store.hit('a', 1, start, hour);
+
+    expect(store.hit('a', 1, start + 30 * 60 * 1000, hour)).toBe(30 * 60);
+    expect(store.hit('a', 1, start + hour, hour)).toBe(0);
+  });
+
   it('süresi dolan sayaçlar temizlenir', () => {
     const store = new RateLimitStore();
     for (let i = 0; i < 100; i++) store.hit(`k${i}`, 5, start);

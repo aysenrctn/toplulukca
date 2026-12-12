@@ -420,7 +420,7 @@ Modül değil, herkesin kullandığı parçalar.
 |---|---|---|---|
 | POST | `/auth/register` | Herkes | Hesap açar, oturum başlatır |
 | POST | `/auth/login` | Herkes | Oturum başlatır |
-| POST | `/auth/logout` | Kullanıcı | Cookie'yi siler ve kullanıcının tüm oturumlarını geçersiz kılar |
+| POST | `/auth/logout` | Herkes | Cookie'yi siler; oturum varsa kullanıcının tüm oturumlarını geçersiz kılar. Oturum yoksa (süresi dolmuş cookie) da `204` döner |
 | GET | `/auth/me` | Kullanıcı | Oturumdaki kullanıcı |
 | POST | `/auth/forgot-password` | Herkes | Sıfırlama bağlantısı üretir |
 | POST | `/auth/reset-password` | Herkes | Token + yeni şifre |
@@ -431,7 +431,7 @@ Kurallar:
 - Şifre en az 8 karakter. E-posta küçük harfe çevrilir.
 - Yanlış girişte "e-posta ya da şifre hatalı" denir; hangisinin yanlış olduğu söylenmez.
 - `forgot-password` e-posta kayıtlı olsun olmasın **aynı yanıtı** döner.
-- Sıfırlama token'ı tek kullanımlık, 1 saat geçerli. Kullanıldığı anda `used_at` yazılır (koşullu güncelleme: `WHERE used_at IS NULL`); aynı token ikinci kez gelirse `RESET_TOKEN_INVALID`. Yeni sıfırlama istenince kullanıcının önceki kullanılmamış token'ları da geçersiz olur.
+- Sıfırlama token'ı tek kullanımlık, 1 saat geçerli. Kullanıldığı anda `used_at` yazılır (koşullu güncelleme: `WHERE used_at IS NULL`); aynı token ikinci kez gelirse `RESET_TOKEN_INVALID`. Yeni sıfırlama istenince kullanıcının önceki kullanılmamış token'ları da geçersiz olur. Sıfırlama başarılı olunca e-posta adresi de doğrulanmış sayılır (`email_verified_at` boşsa yazılır), çünkü bağlantıyı açan kişi adresin sahibidir; bekleyen doğrulama bağlantıları kapanır.
 - İstek sınırı vardır; aşılırsa `429 TOO_MANY_REQUESTS` döner. Sayaçların neye göre tutulduğu ve sınırlar 7.2.3'te.
 - Sıfırlama e-postası `MailService` ile gönderilir (bkz. 7.13). Gönderim isteği bekletmez: posta sunucusu kapalıyken de yanıt aynıdır, hata loglanır.
 - `forgot-password`, `reset-password`, `verify-email` ve `resend-verification` başarılıysa gövdesiz `204` döner. `reset-password` oturum başlatmaz; kullanıcı yeni şifresiyle giriş yapar.
@@ -486,10 +486,12 @@ Sayaçlar ve sınırlar:
 | `POST /auth/login` | IP **+ e-posta** | dakikada 10 |
 | `POST /auth/register` | IP + e-posta | dakikada 5 |
 | `POST /auth/forgot-password` | IP + e-posta | dakikada 3 |
+| `POST /auth/forgot-password` | E-posta (IP'den bağımsız) | **saatte** 5: farklı IP'lerden tek adrese e-posta yağdırılmasın |
 | `POST /auth/reset-password` | IP | dakikada 20 |
 | `POST /auth/resend-verification` | Kullanıcı | dakikada 3 |
 | `PATCH /me/password` | Kullanıcı | dakikada 10 (giriş sınırıyla aynı ayar: mevcut şifreyi deneme yanılmayla bulmak girişle aynı saldırıdır) |
 | Yukarıdaki altısı birlikte | IP | dakikada 300 |
+| `POST /auth/verify-email` | Oturum varsa kullanıcı, yoksa IP | genel sınır (aşağıdaki satır) |
 | Diğer endpoint'ler | Oturum varsa kullanıcı, yoksa IP | kullanıcı başına dakikada 120, IP başına dakikada 600 |
 
 - Giriş sınırı IP + e-posta ikilisine göre sayıldığı için aynı ağdaki farklı kişiler birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur. E-posta, sayaç anahtarında küçük harfe çevrilmiş hâliyle kullanılır.
@@ -513,7 +515,7 @@ Hata kodu: `WRONG_CURRENT_PASSWORD`.
 Ayrıntılar:
 - `GET /me` ve `PATCH /me` yanıtı `/auth/me` ile aynı biçimdedir. `PATCH /me` yalnızca gönderilen alanları değiştirir; `phone` ve `city` `null` ya da boş metinle silinir. E-posta bu uçtan değiştirilemez.
 - `PATCH /me/password` gövdesi `{ currentPassword, newPassword }`; başarılıysa gövdesiz `204` döner ve yanıtla birlikte yeni oturum cookie'si gelir. Daha önce istenmiş şifre sıfırlama bağlantıları da geçersiz olur.
-- `GET /me/managed-communities` yanıtı `{ "items": [{ id, slug, name, brandColor }] }` biçimindedir, ada göre sıralıdır ve sayfalanmaz. Yöneticilik `CommunityAdminGuard` ile aynı koşulla aranır; pasif topluluklar da listede yer alır.
+- `GET /me/managed-communities` yanıtı `{ "items": [{ id, slug, name, brandColor, isActive }] }` biçimindedir, ada göre sıralıdır ve sayfalanmaz. Yöneticilik `CommunityAdminGuard` ile aynı koşulla aranır; pasif topluluklar da listede yer alır.
 
 Hesap silme (P1) nasıl çalışır:
 - Kullanıcı satırı **silinmez, anonimleştirilir**: `email` rastgele ve kullanılamaz bir değere, `full_name` "Silinmiş kullanıcı"ya çevrilir; `phone`, `city` ve `password_hash` boşaltılır; `deleted_at` yazılır; `token_version` artar.
@@ -781,7 +783,8 @@ MailService.send({ to, subject, template, data }): Promise<void>
 | Bildirim ayarları | Adres bekleniyor (bkz. 13. bölüm, 14. madde) | Bildirim e-postalarının altı |
 
 - Yollar kodda tek bir dosyada sabit tutulur (`config/app-links.ts`); adres değişirse tek yerden düzeltilir.
-- `SMTP_HOST` boşsa e-posta gönderilmez, içeriği konsola yazılır; yalnızca geliştirmede kabul edilir. Canlıda `SMTP_HOST` ve `MAIL_FROM` yoksa uygulama açılmaz (aksi hâlde sıfırlama bağlantıları loglara düşerdi).
+- E-postaların nasıl iletileceği `MAIL_TRANSPORT` ile seçilir: `smtp` (varsayılan; `SMTP_HOST` zorunlu) ya da `console` (e-posta gönderilmez, içeriği konsola yazılır; yalnızca geliştirme ve test). Konsol aktarımı kendiliğinden seçilmez: canlıda `NODE_ENV` unutulsa bile sıfırlama bağlantıları loga düşmez. Canlıda `console` seçilemez ve `MAIL_FROM` zorunludur.
+- Gönderim hatası loglanırken hatanın mesajı yazılmaz, yalnızca kodları yazılır: posta sunucusunun mesajı alıcı adresini içerebilir.
 - **Geliştirmede** `docker-compose.yml`'a Mailpit servisi eklenir (sahte posta kutusu): gönderilen e-postalar gerçek adrese gitmez, tarayıcıdan görüntülenir.
 - **Testlerde** gerçek gönderim yapılmaz; `MailService` sahte sürümle değiştirilir ve "şu adrese şu şablon gönderildi" diye kontrol edilir.
 - Şablonlar (Türkçe): `password-reset`, `email-verification`, `membership-approved`, `membership-rejected`, `event-cancelled`, `event-updated`. Düz metin + sade HTML.

@@ -92,11 +92,13 @@ describe('MailService', () => {
 });
 
 describe('createMailTransport', () => {
-  it('SMTP_HOST boşsa e-postayı göndermez, konsola yazar', async () => {
+  it('MAIL_TRANSPORT=console ise e-postayı göndermez, konsola yazar', async () => {
     const logged = jest
       .spyOn(Logger.prototype, 'log')
       .mockImplementation(() => undefined);
-    const transport = createMailTransport(configWith({ SMTP_PORT: 587 }));
+    const transport = createMailTransport(
+      configWith({ MAIL_TRANSPORT: 'console', SMTP_PORT: 587 }),
+    );
 
     expect(transport).toBeInstanceOf(ConsoleMailTransport);
     await transport.sendMail({
@@ -114,9 +116,10 @@ describe('createMailTransport', () => {
     logged.mockRestore();
   });
 
-  it('SMTP_HOST doluysa SMTP aktarımı kurar (bağlantı ilk gönderimde açılır)', () => {
+  it('MAIL_TRANSPORT=smtp ise SMTP aktarımı kurar (bağlantı ilk gönderimde açılır)', () => {
     const transport = createMailTransport(
       configWith({
+        MAIL_TRANSPORT: 'smtp',
         SMTP_HOST: 'smtp.example.com',
         SMTP_PORT: 465,
         SMTP_USER: 'kullanici',

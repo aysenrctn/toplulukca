@@ -13,6 +13,14 @@ import {
   validateSync,
 } from 'class-validator';
 
+/** E-postaların nasıl iletileceği (plan 7.13). */
+export enum MailTransportKind {
+  /** SMTP ile gerçekten gönderilir; SMTP_HOST zorunludur. */
+  Smtp = 'smtp',
+  /** Gönderilmez, içeriği konsola yazılır. Yalnızca geliştirme ve test içindir. */
+  Console = 'console',
+}
+
 export enum NodeEnv {
   Development = 'development',
   Test = 'test',
@@ -75,6 +83,11 @@ export class EnvironmentVariables {
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_LOGIN: number = 10;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_REGISTER: number = 5;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_FORGOT_PASSWORD: number = 3;
+  /** Saatte: bir adrese gönderilebilecek en fazla sıfırlama e-postası, IP'den bağımsız. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  RATE_LIMIT_FORGOT_PASSWORD_PER_EMAIL_HOURLY: number = 5;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_RESET_PASSWORD: number = 20;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_RESEND_VERIFICATION: number = 3;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_AUTH_IP: number = 300;
@@ -82,9 +95,16 @@ export class EnvironmentVariables {
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_IP: number = 600;
 
   /**
-   * E-posta gönderimi (plan 7.13). SMTP_HOST boşsa e-posta gönderilmez, konsola yazılır;
-   * bu yalnızca geliştirmede kabul edilir, canlıda SMTP_HOST ve MAIL_FROM zorunludur.
+   * E-posta gönderimi (plan 7.13). Varsayılan SMTP'dir ve SMTP_HOST ister. Konsol aktarımı
+   * (e-posta gönderilmez, bağlantılar konsola yazılır) yalnızca açıkça seçilirse kullanılır:
+   * canlıda NODE_ENV unutulsa bile sıfırlama bağlantıları loga düşmez.
    */
+  @IsOptional()
+  @IsEnum(MailTransportKind, {
+    message: 'MAIL_TRANSPORT smtp ya da console olmalı',
+  })
+  MAIL_TRANSPORT: MailTransportKind = MailTransportKind.Smtp;
+
   @IsOptional()
   @IsString()
   SMTP_HOST?: string;
@@ -128,16 +148,23 @@ export function validateEnv(
     throw new Error(`Ortam değişkenleri geçersiz: ${details}`);
   }
 
-  // Canlıda e-postalar gerçekten gönderilmeli: konsola yazan geçici sürüm,
-  // şifre sıfırlama bağlantılarını loglara düşürür.
-  if (env.NODE_ENV === NodeEnv.Production) {
-    const missing = (['SMTP_HOST', 'MAIL_FROM'] as const).filter(
-      (name) => provided[name] === undefined,
+  if (env.MAIL_TRANSPORT === MailTransportKind.Smtp && !env.SMTP_HOST) {
+    throw new Error(
+      'Ortam değişkenleri geçersiz: SMTP_HOST boş. E-postaları göndermek yerine konsola ' +
+        'yazmak için (yalnızca geliştirmede) MAIL_TRANSPORT=console yazın',
     );
-    if (missing.length > 0) {
+  }
+
+  // Canlıda e-postalar gerçekten gönderilmeli: konsol aktarımı şifre sıfırlama
+  // bağlantılarını loglara düşürür. Gönderen adresi de bilinçli seçilmeli.
+  if (env.NODE_ENV === NodeEnv.Production) {
+    if (env.MAIL_TRANSPORT === MailTransportKind.Console) {
       throw new Error(
-        `Ortam değişkenleri geçersiz: canlıda ${missing.join(' ve ')} zorunlu`,
+        'Ortam değişkenleri geçersiz: canlıda MAIL_TRANSPORT=console kullanılamaz',
       );
+    }
+    if (provided.MAIL_FROM === undefined) {
+      throw new Error('Ortam değişkenleri geçersiz: canlıda MAIL_FROM zorunlu');
     }
   }
 

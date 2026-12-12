@@ -88,17 +88,18 @@ Bütün uçlara kendiliğinden uygulanır; modül yazarken ayrıca bir şey yapm
 - **Güvenlik başlıkları:** `helmet`.
 - **CORS:** yalnızca `APP_URL` adresine, cookie ile izin verilir.
 - **CSRF:** durum değiştiren isteklerde (`POST`, `PUT`, `PATCH`, `DELETE`) `Origin` başlığı `APP_URL` değilse `403 CSRF_ORIGIN_MISMATCH`. Gövdeli isteklerde yalnızca `Content-Type: application/json` kabul edilir.
-- **İstek sınırı** (dakikada): giriş 10 ve kayıt 5 (IP + e-posta başına), bu uçların toplamı IP başına 300; diğer uçlar oturum varsa kullanıcı başına 120, yoksa IP başına 600. Aşılınca `429 TOO_MANY_REQUESTS` ve `Retry-After` döner. Sayılar `RATE_LIMIT_*` değişkenleriyle değiştirilebilir. Sayaçlar bellekte tutulur; uygulama yeniden başlayınca sıfırlanır.
+- **İstek sınırı** (dakikada): giriş 10 ve kayıt 5 (IP + e-posta başına), şifremi unuttum ayrıca adres başına saatte 5; bu uçların toplamı IP başına 300; diğer uçlar oturum varsa kullanıcı başına 120, yoksa IP başına 600. Aşılınca `429 TOO_MANY_REQUESTS` ve `Retry-After` döner. Sayılar `RATE_LIMIT_*` değişkenleriyle değiştirilebilir. Sayaçlar bellekte tutulur; uygulama yeniden başlayınca sıfırlanır.
 - **Gerçek IP:** uygulama bir ters vekilin (ya da Next.js sunucusunun) arkasındaysa `TRUST_PROXY` doldurulmalıdır; boş kalırsa bütün kullanıcılar tek IP gibi sayılır. Arkada değilse boş bırakılır; yoksa isteyen herkes `X-Forwarded-For` yazarak sınırı atlatabilir.
+- **`TRUST_PROXY` sayı olarak verildiyse backend'in portu dışarıya açık olmamalıdır.** Uygulama, isteğin aradaki sunucudan geldiğini varsayar ve `X-Forwarded-For` başlığına güvenir. Port dışarıya açıksa biri aradaki sunucuyu atlayıp doğrudan istek atar, başlığı kendisi yazar ve istek sınırlarını atlatır. Port kapatılamıyorsa sayı yerine aradaki sunucunun adresini yazın (ör. `TRUST_PROXY=10.0.0.5`).
 
 Geliştirirken frontend `APP_URL` adresinde açılmalıdır (örnekte `http://localhost:3001`; backend 3000'de çalıştığı için frontend `next dev -p 3001` ile başlatılır). Testlerde sınırlar yüksek tutulur (`test/setup/test-env.ts`); sınırı deneyen testler `createAppWithEnv` ile kendi değerlerini verir.
 
 ## E-posta
 
 - Gönderim SMTP ile yapılır (`nodemailer`); ayarlar `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` değişkenlerindedir.
-- **Geliştirirken `SMTP_HOST` boş bırakılabilir:** e-posta gönderilmez, içeriği konsola yazılır. Şifre sıfırlama ya da doğrulama bağlantısı oradan kopyalanır. Canlıda `SMTP_HOST` ve `MAIL_FROM` yoksa uygulama açılmaz.
+- **Geliştirirken `MAIL_TRANSPORT=console` yazın** (`.env.example`'da hazır): e-posta gönderilmez, içeriği konsola yazılır; şifre sıfırlama ya da doğrulama bağlantısı oradan kopyalanır. Bu ayar yoksa varsayılan SMTP'dir ve `SMTP_HOST` boşsa uygulama açılmaz. Canlıda `console` seçilemez ve `MAIL_FROM` zorunludur.
 - Yeni şablon `src/modules/mail/templates/index.ts` dosyasına eklenir: önce verisinin tipi (`MailTemplateData`), sonra metni (`mailTemplates`). Ortak görünüm `renderLayout` ile gelir; kullanıcıdan gelen metinler HTML'e kendiliğinden güvenli yazılır.
-- `mail.send` gönderim başarısız olursa hata fırlatır. İsteği bekletmemek gereken yerde (ör. şifre sıfırlama) beklenmeden çağrılır ve hata loglanır; loga e-posta adresi ya da bağlantı yazılmaz.
+- `mail.send` gönderim başarısız olursa hata fırlatır. İsteği bekletmemek gereken yerde (ör. şifre sıfırlama) beklenmeden çağrılır ve hata loglanır. Loga e-posta adresi ya da bağlantı yazılmaz: hatanın mesajı değil, `describeMailError(error)` ile yalnızca kodları yazılır (posta sunucusunun mesajı alıcı adresini içerebilir).
 
 ## Klasör yapısı
 

@@ -84,7 +84,9 @@ describe('e-posta doğrulama', () => {
 
       expect(await users().countBy({ email })).toBe(1);
       expect(await me(cookie)).toMatchObject({ emailVerified: false });
-      expect(JSON.stringify(logged.mock.calls)).not.toContain(email);
+      const output = JSON.stringify(logged.mock.calls);
+      expect(output).toContain('kod=EENVELOPE');
+      expect(output).not.toContain(email);
       logged.mockRestore();
     });
 
@@ -145,6 +147,18 @@ describe('e-posta doğrulama', () => {
 
       expect(response.body).toEqual(VERIFICATION_TOKEN_INVALID);
       expect(await me(cookie)).toMatchObject({ emailVerified: false });
+    });
+
+    it('hesap silinmişse token çalışmaz', async () => {
+      const { email } = await register();
+      const token = testApp.mail.lastTokenFor(email, 'email-verification');
+      await users().update({ email }, { deletedAt: new Date() });
+
+      const response = await verify(token).expect(400);
+
+      expect(response.body).toEqual(VERIFICATION_TOKEN_INVALID);
+      const user = await users().findOneByOrFail({ email });
+      expect(user.emailVerifiedAt).toBeNull();
     });
 
     it('uydurma token kabul edilmez', async () => {

@@ -1,4 +1,4 @@
-import { NodeEnv, validateEnv } from './env.validation.js';
+import { MailTransportKind, NodeEnv, validateEnv } from './env.validation.js';
 
 const validUrl = 'postgres://user:pass@localhost:5432/toplulukca';
 const secret = 'test-icin-en-az-otuz-iki-karakterlik-anahtar';
@@ -12,6 +12,7 @@ describe('validateEnv', () => {
       DATABASE_URL: validUrl,
       JWT_SECRET: secret,
       APP_URL: appUrl,
+      MAIL_TRANSPORT: 'console',
     });
 
     expect(env.NODE_ENV).toBe(NodeEnv.Test);
@@ -24,6 +25,7 @@ describe('validateEnv', () => {
       DATABASE_URL: validUrl,
       JWT_SECRET: secret,
       APP_URL: appUrl,
+      MAIL_TRANSPORT: 'console',
     });
 
     expect(env.NODE_ENV).toBe(NodeEnv.Development);
@@ -40,6 +42,7 @@ describe('validateEnv', () => {
         DATABASE_URL: 'mysql://localhost/toplulukca',
         JWT_SECRET: secret,
         APP_URL: appUrl,
+        MAIL_TRANSPORT: 'console',
       }),
     ).toThrow(/postgres/);
   });
@@ -84,6 +87,7 @@ describe('validateEnv', () => {
       DATABASE_URL: validUrl,
       JWT_SECRET: secret,
       APP_URL: appUrl,
+      MAIL_TRANSPORT: 'console',
     };
 
     expect(validateEnv({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe('1');
@@ -103,12 +107,14 @@ describe('validateEnv', () => {
       DATABASE_URL: validUrl,
       JWT_SECRET: secret,
       APP_URL: appUrl,
+      MAIL_TRANSPORT: 'console',
     };
 
     expect(validateEnv(base)).toMatchObject({
       RATE_LIMIT_LOGIN: 10,
       RATE_LIMIT_REGISTER: 5,
       RATE_LIMIT_FORGOT_PASSWORD: 3,
+      RATE_LIMIT_FORGOT_PASSWORD_PER_EMAIL_HOURLY: 5,
       RATE_LIMIT_RESET_PASSWORD: 20,
       RATE_LIMIT_AUTH_IP: 300,
       RATE_LIMIT_USER: 120,
@@ -127,34 +133,57 @@ describe('validateEnv', () => {
       APP_URL: appUrl,
     };
 
-    it('geliştirmede SMTP ayarı olmadan açılır', () => {
-      const env = validateEnv(base);
+    it('varsayılan SMTP: SMTP_HOST yoksa uygulama açılmaz ve ne yapılacağını söyler', () => {
+      expect(() => validateEnv(base)).toThrow(/SMTP_HOST boş/);
+      expect(() => validateEnv(base)).toThrow(/MAIL_TRANSPORT=console/);
+      // NODE_ENV unutulsa (varsayılan development) da konsola kendiliğinden geçilmez.
+      expect(() => validateEnv({ ...base, SMTP_HOST: '' })).toThrow(
+        /SMTP_HOST boş/,
+      );
+    });
 
+    it('konsol aktarımı yalnızca açıkça seçilirse kullanılır', () => {
+      const env = validateEnv({ ...base, MAIL_TRANSPORT: 'console' });
+
+      expect(env.MAIL_TRANSPORT).toBe(MailTransportKind.Console);
       expect(env.SMTP_HOST).toBeUndefined();
-      expect(env.SMTP_PORT).toBe(587);
       expect(env.MAIL_FROM).toContain('@');
     });
 
-    it('SMTP_PORT sayıya çevrilir', () => {
+    it('SMTP seçiliyken SMTP_PORT sayıya çevrilir', () => {
       expect(
         validateEnv({ ...base, SMTP_HOST: 'localhost', SMTP_PORT: '1025' }),
-      ).toMatchObject({ SMTP_HOST: 'localhost', SMTP_PORT: 1025 });
+      ).toMatchObject({
+        MAIL_TRANSPORT: MailTransportKind.Smtp,
+        SMTP_HOST: 'localhost',
+        SMTP_PORT: 1025,
+      });
     });
 
-    it('canlıda SMTP_HOST ya da MAIL_FROM yoksa uygulama açılmaz', () => {
-      const production = { ...base, NODE_ENV: 'production' };
+    it('bilinmeyen MAIL_TRANSPORT değerini reddeder', () => {
+      expect(() => validateEnv({ ...base, MAIL_TRANSPORT: 'dosya' })).toThrow(
+        /MAIL_TRANSPORT/,
+      );
+    });
 
-      expect(() => validateEnv(production)).toThrow(/SMTP_HOST ve MAIL_FROM/);
+    it('canlıda konsol aktarımı seçilemez, MAIL_FROM zorunludur', () => {
+      const production = {
+        ...base,
+        NODE_ENV: 'production',
+        SMTP_HOST: 'smtp.example.com',
+      };
+
       expect(() =>
-        validateEnv({ ...production, SMTP_HOST: 'smtp.example.com' }),
-      ).toThrow(/MAIL_FROM/);
-      expect(() =>
-        validateEnv({ ...production, SMTP_HOST: '', MAIL_FROM: 'a@b.co' }),
-      ).toThrow(/SMTP_HOST/);
+        validateEnv({
+          ...production,
+          MAIL_TRANSPORT: 'console',
+          MAIL_FROM: 'a@b.co',
+        }),
+      ).toThrow(/canlıda MAIL_TRANSPORT=console/);
+      expect(() => validateEnv(production)).toThrow(/canlıda MAIL_FROM/);
       expect(
         validateEnv({
           ...production,
-          SMTP_HOST: 'smtp.example.com',
           MAIL_FROM: 'Toplulukça <bildirim@example.com>',
         }).SMTP_HOST,
       ).toBe('smtp.example.com');
