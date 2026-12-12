@@ -1,0 +1,95 @@
+name: Web
+
+# Her PR'da ve main'e her push'ta çalışır; böylece bu kontrol "zorunlu" yapılabilir.
+# PR web'i ilgilendiren bir dosyaya dokunmuyorsa adımlar atlanır ve iş başarılı biter
+# (yol filtresi tetikleyicide olsaydı, web'e dokunmayan PR'larda kontrol hiç
+# çalışmaz ve zorunlu kontrol sonsuza kadar beklerdi). Ayrıntı: backend.yml.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web lint, tip ve derleme
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: web
+
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # PR'da checkout edilen commit, main ile PR dalının birleşimidir;
+          # ilk ebeveyni (HEAD^1) main'in ucudur. Karşılaştırma için 2 commit yeter.
+          fetch-depth: 2
+
+      - name: Web'i ilgilendiren değişiklik var mı?
+        id: degisiklik
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          # web/ henüz yoksa (frontend main'e girmeden önce) yapılacak bir şey yok.
+          if [ ! -f web/package.json ]; then
+            echo "web=false" >> "$GITHUB_OUTPUT"
+            echo "web/package.json yok; adımlar atlanıyor."
+            exit 0
+          fi
+
+          # main'e push'ta her zaman çalışır.
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          pattern='^(web/|\.github/workflows/web\.yml$)'
+          if echo "$changed" | grep -qE "$pattern"; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+            echo "Web'i ilgilendiren değişiklik yok; kalan adımlar atlanıyor."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.degisiklik.outputs.web == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Bağımlılıkları kur
+        if: steps.degisiklik.outputs.web == 'true'
+        run: npm ci
+
+      - name: Lint
+        if: steps.degisiklik.outputs.web == 'true'
+        run: npm run lint
+
+      # PageProps/LayoutProps gibi global tipler .next/types altında üretilir;
+      # temiz kopyada tsc'den önce üretilmezse tip kontrolü haksız yere düşer.
+      - name: Next tip tanımlarını üret
+        if: steps.degisiklik.outputs.web == 'true'
+        run: npx next typegen
+
+      - name: Tip kontrolü
+        if: steps.degisiklik.outputs.web == 'true'
+        run: npx tsc --noEmit
+
+      - name: Derleme
+        if: steps.degisiklik.outputs.web == 'true'
+        run: npm run build
