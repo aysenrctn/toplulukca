@@ -7,6 +7,7 @@ import {
   validateEnv,
 } from './config/env.validation.js';
 import { buildDataSourceOptions } from './database/typeorm.options.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -23,6 +24,7 @@ import { HealthModule } from './modules/health/health.module.js';
     }),
     CommonModule,
     // Her modül yalnızca kendi satırını ekler (plan 11.5).
+    AuthModule,
     HealthModule,
   ],
 })
