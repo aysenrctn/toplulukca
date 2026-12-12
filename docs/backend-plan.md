@@ -384,6 +384,8 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `EVENT_FULL` | 409 | Kapasite dolu |
 | `REGISTRATION_NOT_ACTIVE` | 409 | İptal edilmiş kayıtta katılım işaretlenmek istendi |
 | `TOO_MANY_REQUESTS` | 429 | İstek sınırı aşıldı |
+| `INTERNAL_ERROR` | 500 | Beklenmeyen hata; ayrıntı yanıta yazılmaz, yalnızca loglanır |
+| `SERVICE_UNAVAILABLE` | 503 | Uygulama ayakta ama veritabanına ulaşamıyor (`/health`) |
 
 `viewer.blockedReason` değerleri (bkz. 14.2) ayrı bir listedir; onlar hata değil, bilgidir.
 
