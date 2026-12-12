@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "./session";
 import { buttonClass, cx } from "./ui";
 
@@ -61,7 +61,7 @@ const copy = {
   },
 };
 
-export function AuthForm({ mode }: { mode: Mode }) {
+export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const router = useRouter();
   const { setLoggedIn } = useSession();
   const fields: FieldName[] =
@@ -79,6 +79,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
   // Form henüz bir sunucuya bağlı değil (Hallmark 70: sahte "gönderildi" yok)
   const [notSent, setNotSent] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  // Sıfırlama token'ı bellekte tutulur; API gelince yeni şifreyle birlikte gönderilecek.
+  const resetToken = useRef(token);
+
+  // Plan 7.13: token tarayıcı geçmişinde kalmasın diye adres çubuğundan hemen silinir.
+  useEffect(() => {
+    if (token && window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  }, [token]);
 
   const check = (f: FieldName) => setErrors((e) => ({ ...e, [f]: validate(f, values[f], mode, values.password) }));
 
@@ -91,6 +98,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
       form.current?.querySelector<HTMLInputElement>(`#${firstBad}`)?.focus();
       return;
     }
+    // Yeni şifre isteği token olmadan gönderilmez (API gelince body'ye eklenecek).
+    if (mode === "newPassword" && !resetToken.current) return;
     setSending(true);
     // Örnek gecikme: gerçek istek gelince kaldırılacak
     setTimeout(() => {

@@ -1,12 +1,15 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthForm } from "@/components/auth-form";
 import { Skeleton } from "@/components/ui";
 
-export const metadata = { title: "Şifreni sıfırla" };
+export const metadata: Metadata = { title: "Şifreni sıfırla", referrer: "no-referrer" };
 
 /*
   E-postadaki bağlantı /sifre-sifirla?token=... adresine gelir (backend config/app-links.ts).
   token varsa yeni şifre formu, yoksa bağlantı isteme formu gösterilir.
+  Plan 7.13: token okunduktan hemen sonra adres çubuğundan silinir (AuthForm),
+  Referrer-Policy: no-referrer gönderilir (next.config.ts), sayfada dış kaynak yoktur.
 */
 export default function ResetPasswordPage({ searchParams }: PageProps<"/sifre-sifirla">) {
   return (
@@ -18,7 +21,7 @@ export default function ResetPasswordPage({ searchParams }: PageProps<"/sifre-si
 
 async function ResetForm({ searchParams }: Pick<PageProps<"/sifre-sifirla">, "searchParams">) {
   const { token } = await searchParams;
-  return typeof token === "string" && token ? <AuthForm mode="newPassword" /> : <AuthForm mode="reset" />;
+  return typeof token === "string" && token ? <AuthForm mode="newPassword" token={token} /> : <AuthForm mode="reset" />;
 }
 
 function FormSkeleton() {
