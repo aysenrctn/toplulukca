@@ -1,8 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { AppException } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
+import { PasswordResetToken } from '../auth/entities/password-reset-token.entity.js';
+import { OneTimeTokenService } from '../auth/one-time-token.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import { Community } from '../communities/entities/community.entity.js';
 import {
@@ -20,7 +22,9 @@ export class UsersService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Community)
     private readonly communities: Repository<Community>,
+    private readonly dataSource: DataSource,
     private readonly passwords: PasswordService,
+    private readonly tokens: OneTimeTokenService,
   ) {}
 
   /** Yalnızca gönderilen alanları değiştirir ve güncel kaydı döner. */
@@ -63,13 +67,16 @@ export class UsersService {
       );
     }
 
-    await this.users.update(
-      { id: userId },
-      {
-        passwordHash: await this.passwords.hash(dto.newPassword),
-        tokenVersion: () => 'token_version + 1',
-      },
-    );
+    const passwordHash = await this.passwords.hash(dto.newPassword);
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        User,
+        { id: userId },
+        { passwordHash, tokenVersion: () => 'token_version + 1' },
+      );
+      // Daha önce istenmiş bir şifre sıfırlama bağlantısı varsa artık kullanılamaz.
+      await this.tokens.invalidateAll(manager, PasswordResetToken, userId);
+    });
 
     return this.users.findOneByOrFail({ id: userId });
   }

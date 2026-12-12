@@ -8,6 +8,7 @@ export type RateLimitKind =
   | 'register'
   | 'forgot-password'
   | 'reset-password'
+  | 'resend-verification'
   | 'change-password';
 
 /**

@@ -19,8 +19,11 @@ import {
 } from '../users/dto/user-response.dto.js';
 import { User } from '../users/entities/user.entity.js';
 import { AuthService } from './auth.service.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { VerifyEmailDto } from './dto/verify-email.dto.js';
 
 /** Plan 7.2. Oturum cookie ile taşınır; yanıt gövdesinde token dönmez. */
 @Controller('auth')
@@ -30,7 +33,7 @@ export class AuthController {
     private readonly session: SessionService,
   ) {}
 
-  /** Hesap açar ve oturum başlatır. */
+  /** Hesap açar, oturum başlatır ve doğrulama e-postası gönderir. */
   @Post('register')
   @RateLimit('register')
   async register(
@@ -71,5 +74,37 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   me(@CurrentUser() user: User): UserResponse {
     return toUserResponse(user);
+  }
+
+  /** Sıfırlama bağlantısı gönderir. E-posta kayıtlı olsun olmasın yanıt aynıdır. */
+  @Post('forgot-password')
+  @RateLimit('forgot-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<void> {
+    await this.auth.requestPasswordReset(dto.email);
+  }
+
+  /** Token + yeni şifre. Oturum başlatmaz; kullanıcı yeni şifresiyle giriş yapar. */
+  @Post('reset-password')
+  @RateLimit('reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
+    await this.auth.resetPassword(dto.token, dto.password);
+  }
+
+  /** E-postadaki bağlantıyla adresi doğrular. Giriş gerekmez: bağlantı başka cihazda açılabilir. */
+  @Post('verify-email')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async verifyEmail(@Body() dto: VerifyEmailDto): Promise<void> {
+    await this.auth.verifyEmail(dto.token);
+  }
+
+  /** Oturumdaki kullanıcıya doğrulama e-postasını yeniden gönderir. */
+  @Post('resend-verification')
+  @UseGuards(JwtAuthGuard)
+  @RateLimit('resend-verification')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resendVerification(@CurrentUser() user: User): Promise<void> {
+    await this.auth.sendEmailVerification(user);
   }
 }

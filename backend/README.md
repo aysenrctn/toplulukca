@@ -71,12 +71,15 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
 | Slug | `slugify('Kordon Doğa')` → `kordon-doga` |
+| E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
+| E-postaya site bağlantısı koymak | `src/config/app-links.ts` (`communityLink`, `eventLink`, ...) |
 | Uca özel istek sınırı (giriş, kayıt, şifre sıfırlama) | `@RateLimit('login')`; işaretsiz uçlara genel sınır kendiliğinden uygulanır |
 
 - Hata kodları `src/common/errors/error-codes.ts` dosyasındadır ve plandaki tabloyla (6.1) aynıdır. Yeni kod eklenirse ikisi birlikte güncellenir.
 - DTO'daki her doğrulama kuralına Türkçe `message` yazılır; kullanıcı o metni görür. DTO'da olmayan alan kendiliğinden reddedilir.
 - Yönetim uçlarında alt kaynak her zaman topluluğuyla birlikte aranır: `where: { id, communityId: community.id }` (plan 3.3).
 - e2e testinde giriş yapmış gibi istek atmak için: `.set('Cookie', await sessionCookie(app, user))` (`test/utils/auth.ts`).
+- e2e testlerinde e-posta gönderilmez; gönderilenler `testApp.mail.sent` içinde durur: `expect(testApp.mail.sentTo(user.email, 'password-reset')).toHaveLength(1)`. Posta sunucusu kapalıymış gibi denemek için `testApp.mail.failing = true`.
 
 ## Güvenlik ayarları
 
@@ -89,6 +92,13 @@ Bütün uçlara kendiliğinden uygulanır; modül yazarken ayrıca bir şey yapm
 - **Gerçek IP:** uygulama bir ters vekilin (ya da Next.js sunucusunun) arkasındaysa `TRUST_PROXY` doldurulmalıdır; boş kalırsa bütün kullanıcılar tek IP gibi sayılır. Arkada değilse boş bırakılır; yoksa isteyen herkes `X-Forwarded-For` yazarak sınırı atlatabilir.
 
 Geliştirirken frontend `APP_URL` adresinde açılmalıdır (örnekte `http://localhost:3001`; backend 3000'de çalıştığı için frontend `next dev -p 3001` ile başlatılır). Testlerde sınırlar yüksek tutulur (`test/setup/test-env.ts`); sınırı deneyen testler `createAppWithEnv` ile kendi değerlerini verir.
+
+## E-posta
+
+- Gönderim SMTP ile yapılır (`nodemailer`); ayarlar `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` değişkenlerindedir.
+- **Geliştirirken `SMTP_HOST` boş bırakılabilir:** e-posta gönderilmez, içeriği konsola yazılır. Şifre sıfırlama ya da doğrulama bağlantısı oradan kopyalanır. Canlıda `SMTP_HOST` ve `MAIL_FROM` yoksa uygulama açılmaz.
+- Yeni şablon `src/modules/mail/templates/index.ts` dosyasına eklenir: önce verisinin tipi (`MailTemplateData`), sonra metni (`mailTemplates`). Ortak görünüm `renderLayout` ile gelir; kullanıcıdan gelen metinler HTML'e kendiliğinden güvenli yazılır.
+- `mail.send` gönderim başarısız olursa hata fırlatır. İsteği bekletmemek gereken yerde (ör. şifre sıfırlama) beklenmeden çağrılır ve hata loglanır; loga e-posta adresi ya da bağlantı yazılmaz.
 
 ## Klasör yapısı
 

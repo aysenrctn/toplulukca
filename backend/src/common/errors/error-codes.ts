@@ -9,6 +9,7 @@ export const ErrorCode = {
   ValidationError: 'VALIDATION_ERROR',
   InvalidDateRange: 'INVALID_DATE_RANGE',
   ResetTokenInvalid: 'RESET_TOKEN_INVALID',
+  VerificationTokenInvalid: 'VERIFICATION_TOKEN_INVALID',
   WrongCurrentPassword: 'WRONG_CURRENT_PASSWORD',
   // 401
   Unauthenticated: 'UNAUTHENTICATED',
