@@ -7,6 +7,11 @@ import {
   EventLocationType,
   EventStatus,
 } from '../../src/modules/events/entities/event.entity.js';
+import {
+  Membership,
+  MembershipRole,
+  MembershipStatus,
+} from '../../src/modules/memberships/entities/membership.entity.js';
 import { User } from '../../src/modules/users/entities/user.entity.js';
 
 /**
@@ -70,6 +75,22 @@ export function createEvent(
     locationText: 'Test salonu',
     status: EventStatus.Published,
     searchText: normalizeSearch(title),
+    ...overrides,
+  });
+}
+
+/** Varsayılan: onaylı, sıradan üye. Yönetici için `role: MembershipRole.Admin` verilir. */
+export function createMembership(
+  dataSource: DataSource,
+  communityId: string,
+  userId: string,
+  overrides: Partial<Membership> = {},
+): Promise<Membership> {
+  return dataSource.getRepository(Membership).save({
+    communityId,
+    userId,
+    status: MembershipStatus.Approved,
+    role: MembershipRole.Member,
     ...overrides,
   });
 }

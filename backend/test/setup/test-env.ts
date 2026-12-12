@@ -22,6 +22,9 @@ export function loadTestEnv(): string {
   const url = assertTestDatabaseUrl(process.env.DATABASE_URL_TEST);
 
   process.env.NODE_ENV = 'test';
+  // Testlere özel sabit anahtar; gerçek ortamların anahtarıyla ilgisi yoktur.
+  process.env.JWT_SECRET ??=
+    'yalnizca-testler-icin-otuz-iki-karakterden-uzun-anahtar';
   process.env.DATABASE_URL = url;
   return url;
 }

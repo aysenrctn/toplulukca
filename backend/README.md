@@ -56,6 +56,25 @@ npm run start:dev         # http://localhost:3000/api/v1/health
 - Her test dosyası kendi verisini kurar (`test/utils/factories.ts`) ve başında tabloları boşaltır (`truncateAllTables`). Gerçek kişisel veri kullanılmaz.
 - Proje ESM (`"type": "module"`) olduğu için Jest `--experimental-vm-modules` ile çalışır. Bağımlılıkları sahte sürümle değiştirmek için `jest.mock` yerine NestJS'in `Test.createTestingModule(...).overrideProvider(...)` yöntemi kullanılır.
 
+## Ortak parçalar (`src/common`)
+
+Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu için ayrıca içe aktarmak gerekmez.
+
+| İhtiyaç | Kullanılacak şey |
+|---|---|
+| Giriş şart | `@UseGuards(JwtAuthGuard)` + `@CurrentUser() user: User` |
+| Giriş isteğe bağlı (`viewer` bloğu) | `@UseGuards(OptionalJwtAuthGuard)` + `@CurrentUser() user: User \| null` |
+| Topluluk yönetimi (`/manage/:communitySlug/...`) | Controller'ın üstüne `@UseGuards(CommunityAdminGuard)` + `@CurrentCommunity() community: Community` |
+| Platform yönetimi (`/platform/...`) | Controller'ın üstüne `@UseGuards(PlatformAdminGuard)` |
+| İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
+| Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
+| Slug | `slugify('Kordon Doğa')` → `kordon-doga` |
+
+- Hata kodları `src/common/errors/error-codes.ts` dosyasındadır ve plandaki tabloyla (6.1) aynıdır. Yeni kod eklenirse ikisi birlikte güncellenir.
+- DTO'daki her doğrulama kuralına Türkçe `message` yazılır; kullanıcı o metni görür. DTO'da olmayan alan kendiliğinden reddedilir.
+- Yönetim uçlarında alt kaynak her zaman topluluğuyla birlikte aranır: `where: { id, communityId: community.id }` (plan 3.3).
+- e2e testinde giriş yapmış gibi istek atmak için: `.set('Cookie', await sessionCookie(app, user))` (`test/utils/auth.ts`).
+
 ## Klasör yapısı
 
 ```
@@ -64,6 +83,6 @@ src/
 ├─ app.setup.ts          # /api/v1 ön eki ve genel ayarlar (main.ts ve testler ortak kullanır)
 ├─ config/               # ortam değişkenleri ve doğrulaması
 ├─ database/             # TypeORM ayarı, data-source (komut satırı), migrations/
-├─ common/               # ortak entity tabanı, yardımcılar (ileride guard, filter ...)
+├─ common/               # guard'lar, decorator'lar, hata biçimi, oturum, doğrulama, yardımcılar
 └─ modules/<modül>/      # her modül kendi klasöründe; entity'ler entities/ altında
 ```

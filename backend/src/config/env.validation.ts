@@ -7,6 +7,7 @@ import {
   Matches,
   Max,
   Min,
+  MinLength,
   validateSync,
 } from 'class-validator';
 
@@ -36,6 +37,11 @@ export class EnvironmentVariables {
     message: 'DATABASE_URL postgres:// ile başlamalı',
   })
   DATABASE_URL: string;
+
+  /** Oturum JWT'lerinin imza anahtarı (plan 7.2.1). Uzun ve rastgele olmalı; asla commit'lenmez. */
+  @IsString()
+  @MinLength(32, { message: 'JWT_SECRET en az 32 karakter olmalı' })
+  JWT_SECRET: string;
 }
 
 export function validateEnv(
@@ -51,6 +57,16 @@ export function validateEnv(
       .map((error) => Object.values(error.constraints ?? {}).join(', '))
       .join('; ');
     throw new Error(`Ortam değişkenleri geçersiz: ${details}`);
+  }
+
+  // .env.example'daki yer tutucu anahtarla canlıya çıkılmasın.
+  if (
+    env.NODE_ENV === NodeEnv.Production &&
+    env.JWT_SECRET.includes('degistir-beni')
+  ) {
+    throw new Error(
+      'Ortam değişkenleri geçersiz: JWT_SECRET canlıda örnek değerle bırakılamaz',
+    );
   }
 
   return env;

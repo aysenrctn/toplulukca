@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CommonModule } from './common/common.module.js';
 import {
   type EnvironmentVariables,
   validateEnv,
@@ -20,6 +21,7 @@ import { HealthModule } from './modules/health/health.module.js';
       useFactory: (config: ConfigService<EnvironmentVariables, true>) =>
         buildDataSourceOptions(config.get('DATABASE_URL', { infer: true })),
     }),
+    CommonModule,
     // Her modül yalnızca kendi satırını ekler (plan 11.5).
     HealthModule,
   ],
