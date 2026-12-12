@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
@@ -10,10 +10,18 @@ export interface TestApp {
   dataSource: DataSource;
 }
 
+export interface TestAppOptions {
+  /** Yalnızca teste özel ek controller'lar (ör. guard'ları sınamak için). */
+  controllers?: Type<unknown>[];
+}
+
 /** Gerçek AppModule'ü, main.ts ile aynı ayarlarla (setupApp) test veritabanına bağlar. */
-export async function createTestApp(): Promise<TestApp> {
+export async function createTestApp(
+  options: TestAppOptions = {},
+): Promise<TestApp> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
+    controllers: options.controllers ?? [],
   }).compile();
 
   const app = moduleRef.createNestApplication<INestApplication<App>>();
