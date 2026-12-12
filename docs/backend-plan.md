@@ -479,7 +479,8 @@ Sayaçlar ve sınırlar:
 | `POST /auth/register` | IP + e-posta | dakikada 5 |
 | `POST /auth/forgot-password` | IP + e-posta | dakikada 3 |
 | `POST /auth/reset-password` | IP | dakikada 20 |
-| Yukarıdaki dördü birlikte | IP | dakikada 300 |
+| `PATCH /me/password` | Kullanıcı | dakikada 10 (giriş sınırıyla aynı ayar: mevcut şifreyi deneme yanılmayla bulmak girişle aynı saldırıdır) |
+| Yukarıdaki beşi birlikte | IP | dakikada 300 |
 | Diğer endpoint'ler | Oturum varsa kullanıcı, yoksa IP | kullanıcı başına dakikada 120, IP başına dakikada 600 |
 
 - Giriş sınırı IP + e-posta ikilisine göre sayıldığı için aynı ağdaki farklı kişiler birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur. E-posta, sayaç anahtarında küçük harfe çevrilmiş hâliyle kullanılır.
@@ -499,6 +500,11 @@ Sayaçlar ve sınırlar:
 Kural: Başka kullanıcının profilini düzenleyen ya da e-postasını gösteren endpoint **yoktur**.
 
 Hata kodu: `WRONG_CURRENT_PASSWORD`.
+
+Ayrıntılar:
+- `GET /me` ve `PATCH /me` yanıtı `/auth/me` ile aynı biçimdedir. `PATCH /me` yalnızca gönderilen alanları değiştirir; `phone` ve `city` `null` ya da boş metinle silinir. E-posta bu uçtan değiştirilemez.
+- `PATCH /me/password` gövdesi `{ currentPassword, newPassword }`; başarılıysa gövdesiz `204` döner ve yanıtla birlikte yeni oturum cookie'si gelir.
+- `GET /me/managed-communities` yanıtı `{ "items": [{ id, slug, name, brandColor }] }` biçimindedir, ada göre sıralıdır ve sayfalanmaz. Yöneticilik `CommunityAdminGuard` ile aynı koşulla aranır; pasif topluluklar da listede yer alır.
 
 Hesap silme (P1) nasıl çalışır:
 - Kullanıcı satırı **silinmez, anonimleştirilir**: `email` rastgele ve kullanılamaz bir değere, `full_name` "Silinmiş kullanıcı"ya çevrilir; `phone`, `city` ve `password_hash` boşaltılır; `deleted_at` yazılır; `token_version` artar.

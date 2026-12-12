@@ -9,6 +9,7 @@ import {
 import { buildDataSourceOptions } from './database/typeorm.options.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { HealthModule } from './modules/health/health.module.js';
     // Her modül yalnızca kendi satırını ekler (plan 11.5).
     AuthModule,
     HealthModule,
+    UsersModule,
   ],
 })
 export class AppModule {}

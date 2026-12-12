@@ -41,7 +41,7 @@ export class EnvironmentVariables {
   DATABASE_URL: string;
 
   /** Oturum JWT'lerinin imza anahtarı (plan 7.2.1). Uzun ve rastgele olmalı; asla commit'lenmez. */
-  @IsString()
+  @IsString({ message: 'JWT_SECRET boş bırakılamaz' })
   @MinLength(32, { message: 'JWT_SECRET en az 32 karakter olmalı' })
   JWT_SECRET: string;
 

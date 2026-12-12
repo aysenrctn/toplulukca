@@ -20,7 +20,7 @@ import { RateLimitStore } from './rate-limit.store.js';
  *
  * | Uç                                  | Sayaç neye göre                 |
  * |-------------------------------------|---------------------------------|
- * | @RateLimit işaretli uçlar           | IP + e-posta (reset: yalnız IP) |
+ * | @RateLimit işaretli uçlar           | IP + e-posta (bkz. subjectOf)   |
  * | @RateLimit işaretli uçların toplamı | IP                              |
  * | diğer uçlar, oturum varsa           | kullanıcı                       |
  * | diğer uçlar, oturum yoksa           | IP                              |
@@ -51,6 +51,8 @@ export class RateLimitGuard implements CanActivate {
       'reset-password': config.get('RATE_LIMIT_RESET_PASSWORD', {
         infer: true,
       }),
+      // Mevcut şifreyi deneme yanılmayla bulmak, girişle aynı saldırıdır; sınırı da aynıdır.
+      'change-password': config.get('RATE_LIMIT_LOGIN', { infer: true }),
       authIp: config.get('RATE_LIMIT_AUTH_IP', { infer: true }),
       user: config.get('RATE_LIMIT_USER', { infer: true }),
       ip: config.get('RATE_LIMIT_IP', { infer: true }),
@@ -92,10 +94,7 @@ export class RateLimitGuard implements CanActivate {
     const ip = request.ip ?? 'bilinmeyen';
 
     if (kind) {
-      const own =
-        kind === 'reset-password'
-          ? `${kind}:${ip}`
-          : `${kind}:${ip}:${this.emailOf(request)}`;
+      const own = `${kind}:${this.subjectOf(kind, request, ip)}`;
       return [
         [`auth-ip:${ip}`, this.limits.authIp],
         [own, this.limits[kind]],
@@ -106,6 +105,19 @@ export class RateLimitGuard implements CanActivate {
     return userId
       ? [[`user:${userId}`, this.limits.user]]
       : [[`ip:${ip}`, this.limits.ip]];
+  }
+
+  /** Uca özel sayacın neye göre tutulduğu (plan 7.2.3). */
+  private subjectOf(kind: RateLimitKind, request: Request, ip: string): string {
+    switch (kind) {
+      case 'reset-password':
+        return ip;
+      case 'change-password':
+        // Gövdede e-posta yoktur; oturumdaki kullanıcıya göre sayılır.
+        return this.userIdOf(request) ?? ip;
+      default:
+        return `${ip}:${this.emailOf(request)}`;
+    }
   }
 
   /** Sayaç anahtarı için e-posta: küçük harf, boşluksuz (plan 7.2.3). */

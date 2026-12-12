@@ -86,6 +86,31 @@ describe('İstek sınırı', () => {
     });
   });
 
+  describe('şifre değiştirme: kullanıcı', () => {
+    it('mevcut şifre deneme yanılmayla bulunamaz; başka kullanıcı etkilenmez', async () => {
+      const change = (cookie: string) =>
+        http()
+          .patch('/api/v1/me/password')
+          .set('Cookie', cookie)
+          .send({ currentPassword: 'tahmin', newPassword: 'yeni-guclu-sifre' });
+      const first = await sessionCookie(
+        testApp.app,
+        await createUser(testApp.dataSource),
+      );
+      const second = await sessionCookie(
+        testApp.app,
+        await createUser(testApp.dataSource),
+      );
+      for (let i = 0; i < 3; i++) {
+        await change(first).expect(400);
+      }
+
+      const blocked = await change(first).expect(429);
+      expect(blocked.body).toEqual(TOO_MANY);
+      await change(second).expect(400);
+    });
+  });
+
   describe('giriş ve kayıt uçlarının toplamı: IP', () => {
     it('farklı e-postalarla da olsa tek IP toplam sınırı aşamaz', async () => {
       for (let i = 0; i < 4; i++) {
