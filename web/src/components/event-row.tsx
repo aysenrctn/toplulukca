@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useSession } from "./session";
 import { ClubMark, EventPill, Icon, buttonClass, cx } from "./ui";
-import type { Event } from "@/lib/types";
+import type { Club, Event } from "@/lib/types";
 import { spotsLeft } from "@/lib/format";
-import { getClub } from "@/mocks/data";
 
 function duration(e: Event) {
   const [sh, sm] = e.start.split(":").map(Number);
@@ -16,10 +15,11 @@ function duration(e: Event) {
   return [h && `${h} sa`, m && `${m} dk`].filter(Boolean).join(" ");
 }
 
-export function EventRow({ event }: { event: Event }) {
-  const club = getClub(event.club)!;
+export function EventRow({ event, club }: { event: Event; club: Club }) {
   const { loggedIn } = useSession();
-  const placeVisible = !event.membersOnly || (loggedIn && (club.membership === "member" || club.membership === "admin"));
+  // Konum üye olmayana sunucudan hiç gelmez (place yok); ziyaretçi önizlemesinde de gizlenir.
+  const placeVisible =
+    event.place !== undefined && (!event.membersOnly || (loggedIn && (club.membership === "member" || club.membership === "admin")));
   const left = spotsLeft(event);
   const canRegister = !event.cancelled && event.registration === "none" && left !== 0;
 

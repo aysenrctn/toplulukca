@@ -8,7 +8,7 @@ import { WeekPlanner } from "./week-planner";
 import { ClubBoard } from "./club-board";
 import type { Announcement, Club, Event } from "@/lib/types";
 import { addDays, formatDate, formatRange, weekOf } from "@/lib/format";
-import { TODAY, getClub } from "@/mocks/data";
+import { TODAY } from "@/mocks/today";
 
 type Props = {
   days: string[];
@@ -84,7 +84,7 @@ export function AgendaView({
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0">
-          <WeekPlanner key={week[0]} days={week} events={shown} today={TODAY} />
+          <WeekPlanner key={week[0]} days={week} events={shown} clubs={clubs} today={TODAY} />
         </div>
         <aside className="flex min-w-0 flex-col gap-6">
           {loggedIn ? (
@@ -147,7 +147,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
         </ul>
       </section>
 
-      <NewsList title="Son duyurular" items={news} />
+      <NewsList title="Son duyurular" items={news} clubs={clubs} />
     </>
   );
 }
@@ -175,8 +175,8 @@ function MemberAside({
         <Link href={`/e/${next.slug}`} className="group block rounded-2xl bg-pink p-5">
           <p className="font-display text-2xl leading-tight font-semibold">{next.title}</p>
           <p className="mt-2 text-sm text-ink-2">
-            Sıradaki kaydın: {next.date === TODAY ? "bugün" : formatDate(next.date).weekday} {next.start},{" "}
-            {next.place}.
+            Sıradaki kaydın: {next.date === TODAY ? "bugün" : formatDate(next.date).weekday} {next.start}
+            {next.place && `, ${next.place}`}.
           </p>
           <p className="mt-4 text-sm font-medium underline decoration-berry/40 decoration-2 underline-offset-2 transition-colors group-hover:decoration-berry">
             Ayrıntılar
@@ -199,7 +199,7 @@ function MemberAside({
         </ul>
       </section>
 
-      <NewsList title="Kulüplerinden duyurular" items={news} />
+      <NewsList title="Kulüplerinden duyurular" items={news} clubs={clubs} />
 
       <section>
         <div className="flex items-baseline justify-between">
@@ -222,7 +222,7 @@ function MemberAside({
   );
 }
 
-function NewsList({ title, items }: { title: string; items: Announcement[] }) {
+function NewsList({ title, items, clubs }: { title: string; items: Announcement[]; clubs: Club[] }) {
   if (!items.length) return null;
   return (
     <section>
@@ -233,10 +233,10 @@ function NewsList({ title, items }: { title: string; items: Announcement[] }) {
           return (
             <article key={a.title} className="py-3">
               <p className="text-xs text-muted">
-                {getClub(a.club)!.short}, <time dateTime={a.date}>{d.day} {d.month}</time>
+                {clubs.find((c) => c.slug === a.club)!.short}, <time dateTime={a.date}>{d.day} {d.month}</time>
               </p>
               <p className="mt-0.5 text-sm font-semibold">{a.title}</p>
-              <p className="mt-0.5 text-sm text-ink-2">{a.body}</p>
+              {a.body && <p className="mt-0.5 text-sm text-ink-2">{a.body}</p>}
             </article>
           );
         })}

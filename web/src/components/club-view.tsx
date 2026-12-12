@@ -7,7 +7,7 @@ import { AuthPrompt, useDialogFocus, useEscape, useSession } from "./session";
 import { ClubMark, Icon, Pill, buttonClass, cx, tintBg } from "./ui";
 import type { Announcement, Club, Event, Membership } from "@/lib/types";
 import { formatDate } from "@/lib/format";
-import { TODAY } from "@/mocks/data";
+import { TODAY } from "@/mocks/today";
 
 type Tab = "events" | "news" | "about";
 
@@ -142,7 +142,7 @@ export function ClubView({
                 {upcoming.map((e) => (
                   <div key={e.slug}>
                     <p className="mb-2 text-sm font-semibold text-ink-2">{formatDate(e.date).long}</p>
-                    <EventRow event={e} />
+                    <EventRow event={e} club={club} />
                   </div>
                 ))}
                 {!upcoming.length && (
@@ -175,7 +175,7 @@ export function ClubView({
           {tab === "news" && (
             <div className="mt-6 flex flex-col gap-3">
               {news.map((a) =>
-                a.membersOnly && !isMember ? (
+                a.membersOnly && (!isMember || a.body === undefined) ? (
                   <div
                     key={a.title}
                     className="flex items-center gap-4 rounded-2xl border border-dashed border-line bg-soft p-5"

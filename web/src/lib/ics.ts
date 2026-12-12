@@ -33,6 +33,7 @@ function fold(line: string) {
 
 /* placeVisible: üyelere özel etkinlikte konum yalnızca üyeye yazılır */
 export function buildIcs(event: Event, clubName: string, pageUrl: string, placeVisible = !event.membersOnly) {
+  const place = placeVisible ? event.place : undefined;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -45,7 +46,7 @@ export function buildIcs(event: Event, clubName: string, pageUrl: string, placeV
     `DTEND:${toUtcStamp(event.date, event.end)}`,
     `SUMMARY:${escapeText(event.title)}`,
     `DESCRIPTION:${escapeText(`${clubName}\n${event.description.join("\n")}\n${pageUrl}`)}`,
-    `LOCATION:${escapeText(placeVisible ? event.place : "Konum üyelere açık")}`,
+    `LOCATION:${escapeText(place ?? "Konum üyelere açık")}`,
     `URL:${pageUrl}`,
     ...(event.cancelled ? ["STATUS:CANCELLED"] : []),
     "END:VEVENT",

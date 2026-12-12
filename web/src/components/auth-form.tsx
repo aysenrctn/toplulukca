@@ -10,20 +10,31 @@ import { buttonClass, cx } from "./ui";
   Tasarım örneği: gönderince sahte oturum açılır. API gelince gerçek istek atılacak.
   Doğrulama alan terk edilince yapılır; hata alanın altında görünür.
 */
-type Mode = "login" | "signup" | "reset";
-type FieldName = "name" | "email" | "password";
+type Mode = "login" | "signup" | "reset" | "newPassword";
+type FieldName = "name" | "email" | "password" | "confirm";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validate(field: FieldName, value: string, mode: Mode) {
+// Backend sınırı: şifre 8–128 karakter.
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 128;
+
+function validate(field: FieldName, value: string, mode: Mode, password = "") {
   const v = value.trim();
+  if (field === "confirm") {
+    if (!value) return "Şifreni bir kez daha yaz.";
+    return value === password ? "" : "İki şifre aynı değil.";
+  }
   if (field === "name") return v.length < 2 ? "Adını ve soyadını yaz." : "";
   if (field === "email") {
     if (!v) return "E-posta adresini yaz.";
     return EMAIL.test(v) ? "" : "Bu e-posta adresi eksik görünüyor. Örnek: ad@ornek.com";
   }
   if (!value) return "Şifreni yaz.";
-  if (mode === "signup" && value.length < 8) return "Şifre en az 8 karakter olmalı.";
+  if (mode === "signup" || mode === "newPassword") {
+    if (value.length < PASSWORD_MIN) return `Şifre en az ${PASSWORD_MIN} karakter olmalı.`;
+    if (value.length > PASSWORD_MAX) return `Şifre en fazla ${PASSWORD_MAX} karakter olabilir.`;
+  }
   return "";
 }
 
@@ -43,25 +54,37 @@ const copy = {
     lead: "Hesabının e-posta adresini yaz, sana yeni şifre belirleme bağlantısı gönderelim.",
     submit: "Bağlantı gönder",
   },
+  newPassword: {
+    title: "Yeni şifre belirle",
+    lead: "Bu bağlantı bir kez kullanılabilir. Yeni şifreni kaydedince giriş yapabilirsin.",
+    submit: "Şifremi kaydet",
+  },
 };
 
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const { setLoggedIn } = useSession();
-  const fields: FieldName[] = mode === "signup" ? ["name", "email", "password"] : mode === "login" ? ["email", "password"] : ["email"];
+  const fields: FieldName[] =
+    mode === "signup"
+      ? ["name", "email", "password"]
+      : mode === "login"
+        ? ["email", "password"]
+        : mode === "newPassword"
+          ? ["password", "confirm"]
+          : ["email"];
 
-  const [values, setValues] = useState<Record<FieldName, string>>({ name: "", email: "", password: "" });
+  const [values, setValues] = useState<Record<FieldName, string>>({ name: "", email: "", password: "", confirm: "" });
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [sending, setSending] = useState(false);
   // Form henüz bir sunucuya bağlı değil (Hallmark 70: sahte "gönderildi" yok)
   const [notSent, setNotSent] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
-  const check = (f: FieldName) => setErrors((e) => ({ ...e, [f]: validate(f, values[f], mode) }));
+  const check = (f: FieldName) => setErrors((e) => ({ ...e, [f]: validate(f, values[f], mode, values.password) }));
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const next = Object.fromEntries(fields.map((f) => [f, validate(f, values[f], mode)]));
+    const next = Object.fromEntries(fields.map((f) => [f, validate(f, values[f], mode, values.password)]));
     setErrors(next);
     const firstBad = fields.find((f) => next[f]);
     if (firstBad) {
@@ -72,7 +95,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     // Örnek gecikme: gerçek istek gelince kaldırılacak
     setTimeout(() => {
       setSending(false);
-      if (mode === "reset") {
+      if (mode === "reset" || mode === "newPassword") {
         setNotSent(true);
         return;
       }
@@ -100,32 +123,46 @@ export function AuthForm({ mode }: { mode: Mode }) {
             onBlur={() => check("name")}
           />
         )}
-        <Field
-          name="email"
-          label="E-posta"
-          type="email"
-          autoComplete="email"
-          value={values.email}
-          error={errors.email}
-          hint={mode === "signup" ? "Okul e-postan olması gerekmez." : undefined}
-          onChange={(v) => setValues((s) => ({ ...s, email: v }))}
-          onBlur={() => check("email")}
-        />
+        {fields.includes("email") && (
+          <Field
+            name="email"
+            label="E-posta"
+            type="email"
+            autoComplete="email"
+            value={values.email}
+            error={errors.email}
+            hint={mode === "signup" ? "Okul e-postan olması gerekmez." : undefined}
+            onChange={(v) => setValues((s) => ({ ...s, email: v }))}
+            onBlur={() => check("email")}
+          />
+        )}
         {fields.includes("password") && (
           <Field
             name="password"
-            label="Şifre"
+            label={mode === "newPassword" ? "Yeni şifre" : "Şifre"}
             type="password"
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
             value={values.password}
             error={errors.password}
-            hint={mode === "signup" ? "En az 8 karakter." : undefined}
+            hint={mode === "login" ? undefined : `En az ${PASSWORD_MIN} karakter.`}
             onChange={(v) => setValues((s) => ({ ...s, password: v }))}
             onBlur={() => check("password")}
           />
         )}
+        {fields.includes("confirm") && (
+          <Field
+            name="confirm"
+            label="Yeni şifre (tekrar)"
+            type="password"
+            autoComplete="new-password"
+            value={values.confirm}
+            error={errors.confirm}
+            onChange={(v) => setValues((s) => ({ ...s, confirm: v }))}
+            onBlur={() => check("confirm")}
+          />
+        )}
         {mode === "login" && (
-          <p className="-mt-2 text-right text-sm">
+          <p className="-mt-2 text-end text-sm">
             <Link href="/sifre-sifirla" className="font-semibold text-ink-2 underline underline-offset-2">
               Şifremi unuttum
             </Link>
@@ -141,8 +178,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </button>
         <p role="status" className="text-xs text-muted">
           {notSent
-            ? "Gönderilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca bu adrese yeni şifre bağlantısı gidecek."
-            : mode === "reset"
+            ? mode === "newPassword"
+              ? "Kaydedilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca yeni şifren bu bağlantıyla kaydedilecek."
+              : "Gönderilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca bu adrese yeni şifre bağlantısı gidecek."
+            : mode === "reset" || mode === "newPassword"
               ? "Önizleme: bu form henüz sunucuya bağlı değil."
               : "Önizleme: bu form henüz sunucuya bağlı değil; giriş yalnızca bu tarayıcıda taklit edilir."}
         </p>

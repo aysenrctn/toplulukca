@@ -22,7 +22,7 @@ function simpleClub(c: Pick<Club, "slug" | "name" | "short" | "initials" | "tint
   };
 }
 
-export const TODAY = "2026-12-10";
+export { TODAY } from "./today";
 
 export const clubs: Club[] = [
   {

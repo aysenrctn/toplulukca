@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Category, Club, Event } from "@/lib/types";
-import { TODAY } from "@/mocks/data";
+import { TODAY } from "@/mocks/today";
 import { useSession } from "./session";
 import {
   ClubMark,

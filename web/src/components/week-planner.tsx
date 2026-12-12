@@ -3,10 +3,21 @@
 import { useState } from "react";
 import { EventRow } from "./event-row";
 import { cx } from "./ui";
-import type { Event } from "@/lib/types";
+import type { Club, Event } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 
-export function WeekPlanner({ days, events, today }: { days: string[]; events: Event[]; today: string }) {
+export function WeekPlanner({
+  days,
+  events,
+  clubs,
+  today,
+}: {
+  days: string[];
+  events: Event[];
+  clubs: Club[];
+  today: string;
+}) {
+  const clubOf = (slug: string) => clubs.find((c) => c.slug === slug)!;
   // Bugün bu haftadaysa bugün, değilse haftanın ilk etkinlikli günü (yoksa pazartesi) seçili başlar.
   const [selected, setSelected] = useState(
     () => (days.includes(today) ? today : (days.find((d) => events.some((e) => e.date === d)) ?? days[0])),
@@ -71,7 +82,7 @@ export function WeekPlanner({ days, events, today }: { days: string[]; events: E
       <div className="mt-4 flex flex-col gap-3">
         {list.map((e, i) => (
           <div key={e.slug} className="stagger" style={{ "--i": i } as React.CSSProperties}>
-            <EventRow event={e} />
+            <EventRow event={e} club={clubOf(e.club)} />
           </div>
         ))}
         {!list.length && (

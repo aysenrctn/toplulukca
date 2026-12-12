@@ -46,7 +46,8 @@ export type Event = {
   date: string; // YYYY-MM-DD
   start: string;
   end: string;
-  place: string;
+  // Üyelere özel etkinlikte üye olmayana gönderilmez.
+  place?: string;
   capacity?: number;
   registered: number;
   membersOnly?: boolean;
@@ -60,7 +61,19 @@ export type Event = {
 export type Announcement = {
   club: string;
   title: string;
-  body: string;
+  // Üyelere özel duyuruda üye olmayana gönderilmez.
+  body?: string;
   date: string;
   membersOnly?: boolean;
 };
+
+export type Notification = {
+  id: string;
+  text: string;
+  club: Pick<Club, "initials" | "tint">;
+  href: string;
+  date: string;
+  read: boolean;
+};
+
+export type CurrentUser = { name: string; initials: string };

@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { SessionProvider, SessionSwitch } from "@/components/session";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { currentUser, getClub, notifications } from "@/mocks/data";
 import "./globals.css";
 
 const heading = Bricolage_Grotesque({
@@ -31,6 +32,12 @@ export const metadata: Metadata = {
   },
 };
 
+// Bildirimler kulüp bilgisiyle sunucuda birleştirilir; istemciye yalnızca gereken alanlar gider.
+const headerNotifications = notifications.map((n) => {
+  const { initials, tint } = getClub(n.club)!;
+  return { ...n, club: { initials, tint } };
+});
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="tr" className={`${heading.variable} ${body.variable}`}>
@@ -42,7 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           İçeriğe atla
         </a>
         <SessionProvider>
-          <SiteHeader />
+          <SiteHeader user={currentUser} notifications={headerNotifications} />
           <div id="icerik" tabIndex={-1} className="outline-none">
             {children}
           </div>

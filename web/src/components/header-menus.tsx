@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { formatDate } from "@/lib/format";
-import { currentUser, getClub, notifications as initial } from "@/mocks/data";
+import type { CurrentUser, Notification } from "@/lib/types";
 import { useEscape, useSession } from "./session";
 import { ClubMark, Icon, cx } from "./ui";
 
@@ -59,7 +59,7 @@ function Popover({
   );
 }
 
-export function NotificationsMenu() {
+export function NotificationsMenu({ initial }: { initial: Notification[] }) {
   const [items, setItems] = useState(initial);
   const unread = items.filter((n) => !n.read).length;
 
@@ -90,7 +90,6 @@ export function NotificationsMenu() {
           </div>
           <ul>
             {items.map((n) => {
-              const club = getClub(n.club)!;
               const d = formatDate(n.date);
               return (
                 <li key={n.id}>
@@ -102,7 +101,7 @@ export function NotificationsMenu() {
                     }}
                     className="flex gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-soft"
                   >
-                    <ClubMark club={club} size="sm" />
+                    <ClubMark club={n.club} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className={cx("block text-sm", !n.read && "font-semibold")}>{n.text}</span>
                       <span className="text-xs text-muted">
@@ -121,18 +120,18 @@ export function NotificationsMenu() {
   );
 }
 
-export function AccountMenu() {
+export function AccountMenu({ user }: { user: CurrentUser }) {
   const { setLoggedIn } = useSession();
   return (
     <Popover
       label="Hesap menüsü"
       triggerClass="grid size-11 place-items-center rounded-full bg-lilac text-sm font-semibold text-ink transition-transform active:scale-[0.97]"
-      trigger={currentUser.initials}
+      trigger={user.initials}
     >
       {(close) => (
         <div className="p-1">
           <p className="px-3 pt-2 pb-3">
-            <span className="block font-semibold">{currentUser.name}</span>
+            <span className="block font-semibold">{user.name}</span>
             <span className="text-sm text-muted">BANÜ öğrencisi</span>
           </p>
           <div className="border-t border-line-2 pt-1">
@@ -145,7 +144,7 @@ export function AccountMenu() {
                 close();
                 setLoggedIn(false);
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-[color,background-color,border-color] hover:bg-soft"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start text-sm font-medium transition-[color,background-color,border-color] hover:bg-soft"
             >
               Çıkış yap
             </button>

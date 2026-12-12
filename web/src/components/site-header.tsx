@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AccountMenu, NotificationsMenu } from "./header-menus";
 import { useSession } from "./session";
 import { Icon, buttonClass, cx } from "./ui";
+import type { CurrentUser, Notification } from "@/lib/types";
 
 // Ana sayfa ziyaretçide kulüp panosu, giriş yapmış öğrencide haftalık ajanda.
 const visitorNav = [
@@ -28,7 +29,7 @@ export function Logo() {
   );
 }
 
-export function SiteHeader() {
+export function SiteHeader({ user, notifications }: { user: CurrentUser; notifications: Notification[] }) {
   const path = usePathname();
   const { loggedIn } = useSession();
   const nav = loggedIn ? memberNav : visitorNav;
@@ -65,8 +66,8 @@ export function SiteHeader() {
         </Link>
         {loggedIn ? (
           <div className="flex items-center gap-1">
-            <NotificationsMenu />
-            <AccountMenu />
+            <NotificationsMenu initial={notifications} />
+            <AccountMenu user={user} />
           </div>
         ) : (
           <div className="flex items-center gap-1">

@@ -5,7 +5,7 @@ Next.js (App Router) + TypeScript + Tailwind CSS 4.
 ```bash
 cd web
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3001 (backend 3000'de çalışır, APP_URL 3001 bekler)
 npm run build
 npm run lint
 ```
@@ -21,7 +21,7 @@ Kulüpler, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştı
 | `src/lib/format.ts` | Tarih ve kapasite yardımcıları |
 | `src/mocks/data.ts` | Örnek veri |
 
-**API bağlanınca dikkat:** Üyelere özel duyuru içeriği ve üyelere özel etkinliğin konumu şu an örnek veride tam duruyor ve yalnızca tarayıcıda gizleniyor. API gelince bu filtreyi backend yapar (ziyaretçiye içerik hiç gönderilmez, yalnızca `membersOnlyCount` gelir); istemcideki `loggedIn` / üyelik kontrolleri yalnızca görünüm içindir, asıl yetki kontrolü NestJS'tedir.
+**Üyelere özel içerik:** Üyelere özel duyurunun gövdesi (`body`) ve üyelere özel etkinliğin yeri (`place`) üye olmayana gönderilmez. Bu süzme sunucu bileşenlerinde yapılır (`src/mocks/viewer.ts`, backend'in yapacağı işi taklit eder); istemci bileşenleri `@/mocks/data`'yı import etmez, yalnızca `@/mocks/today`'i kullanır. API bağlanınca süzmeyi NestJS yapar; istemcideki `loggedIn` / üyelik kontrolleri yalnızca görünüm içindir.
 
 Giriş yapma şimdilik sahtedir: sağ alttaki "Ziyaretçi / Giriş yapmış" düğmesi ve sayfaların altındaki
 "Önizleme" çubuğu yalnızca tasarım incelemesi içindir.

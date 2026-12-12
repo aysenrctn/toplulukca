@@ -27,7 +27,8 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
   const isMember = loggedIn && (club.membership === "member" || club.membership === "admin");
   const blocked = Boolean(event.membersOnly) && loggedIn && !isMember && raw === "open";
   const state: State = blocked ? "membersOnly" : !loggedIn && raw === "registered" ? "open" : raw;
-  const placeVisible = !event.membersOnly || isMember;
+  // Konum üye olmayana sunucudan hiç gelmez (place yok); ziyaretçi önizlemesinde de gizlenir.
+  const placeVisible = event.place !== undefined && (!event.membersOnly || isMember);
   const change = (s: State) => (!loggedIn && s === "registered" ? setPrompt(true) : setState(s));
   const f = formatDate(event.date);
 
@@ -71,7 +72,6 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
             {state === "cancelled" && (
               <div className="mt-6 rounded-2xl bg-no-soft p-4 text-sm">
                 <p className="font-semibold text-no">Bu etkinlik iptal edildi</p>
-                <p className="mt-0.5 text-ink-2">Kaydın varsa otomatik olarak düştü. Yeni tarih kulüp duyurularında paylaşılacak.</p>
               </div>
             )}
 
