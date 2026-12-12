@@ -80,6 +80,12 @@ jobs:
         if: steps.degisiklik.outputs.web == 'true'
         run: npm run lint
 
+      # PageProps/LayoutProps gibi global tipler .next/types altında üretilir;
+      # temiz kopyada tsc'den önce üretilmezse tip kontrolü haksız yere düşer.
+      - name: Next tip tanımlarını üret
+        if: steps.degisiklik.outputs.web == 'true'
+        run: npx next typegen
+
       - name: Tip kontrolü
         if: steps.degisiklik.outputs.web == 'true'
         run: npx tsc --noEmit
