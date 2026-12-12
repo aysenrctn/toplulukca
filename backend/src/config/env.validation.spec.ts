@@ -2,6 +2,7 @@ import { NodeEnv, validateEnv } from './env.validation.js';
 
 const validUrl = 'postgres://user:pass@localhost:5432/toplulukca';
 const secret = 'test-icin-en-az-otuz-iki-karakterlik-anahtar';
+const appUrl = 'http://localhost:3001';
 
 describe('validateEnv', () => {
   it('geçerli değerleri kabul eder ve sayıları dönüştürür', () => {
@@ -10,6 +11,7 @@ describe('validateEnv', () => {
       PORT: '4000',
       DATABASE_URL: validUrl,
       JWT_SECRET: secret,
+      APP_URL: appUrl,
     });
 
     expect(env.NODE_ENV).toBe(NodeEnv.Test);
@@ -18,7 +20,11 @@ describe('validateEnv', () => {
   });
 
   it('verilmeyen NODE_ENV ve PORT için varsayılanı kullanır', () => {
-    const env = validateEnv({ DATABASE_URL: validUrl, JWT_SECRET: secret });
+    const env = validateEnv({
+      DATABASE_URL: validUrl,
+      JWT_SECRET: secret,
+      APP_URL: appUrl,
+    });
 
     expect(env.NODE_ENV).toBe(NodeEnv.Development);
     expect(env.PORT).toBe(3000);
@@ -33,6 +39,7 @@ describe('validateEnv', () => {
       validateEnv({
         DATABASE_URL: 'mysql://localhost/toplulukca',
         JWT_SECRET: secret,
+        APP_URL: appUrl,
       }),
     ).toThrow(/postgres/);
   });
@@ -43,6 +50,7 @@ describe('validateEnv', () => {
         NODE_ENV: 'staging',
         DATABASE_URL: validUrl,
         JWT_SECRET: secret,
+        APP_URL: appUrl,
       }),
     ).toThrow();
   });
@@ -56,5 +64,59 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({ DATABASE_URL: validUrl, JWT_SECRET: '' }),
     ).toThrow(/JWT_SECRET/);
+  });
+
+  it('APP_URL yoksa ya da adres değilse hata verir', () => {
+    expect(() =>
+      validateEnv({ DATABASE_URL: validUrl, JWT_SECRET: secret }),
+    ).toThrow(/APP_URL/);
+    expect(() =>
+      validateEnv({
+        DATABASE_URL: validUrl,
+        JWT_SECRET: secret,
+        APP_URL: 'localhost:3001',
+      }),
+    ).toThrow(/APP_URL/);
+  });
+
+  it('TRUST_PROXY: sayı ve adres listesi kabul edilir, "true" reddedilir', () => {
+    const base = {
+      DATABASE_URL: validUrl,
+      JWT_SECRET: secret,
+      APP_URL: appUrl,
+    };
+
+    expect(validateEnv({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe('1');
+    expect(
+      validateEnv({ ...base, TRUST_PROXY: '10.0.0.5, 10.0.0.0/8' }).TRUST_PROXY,
+    ).toBe('10.0.0.5, 10.0.0.0/8');
+    expect(
+      validateEnv({ ...base, TRUST_PROXY: '' }).TRUST_PROXY,
+    ).toBeUndefined();
+    expect(() => validateEnv({ ...base, TRUST_PROXY: 'true' })).toThrow(
+      /TRUST_PROXY/,
+    );
+  });
+
+  it('istek sınırları: verilmezse plandaki varsayılanlar, verilirse sayıya çevrilir', () => {
+    const base = {
+      DATABASE_URL: validUrl,
+      JWT_SECRET: secret,
+      APP_URL: appUrl,
+    };
+
+    expect(validateEnv(base)).toMatchObject({
+      RATE_LIMIT_LOGIN: 10,
+      RATE_LIMIT_REGISTER: 5,
+      RATE_LIMIT_FORGOT_PASSWORD: 3,
+      RATE_LIMIT_RESET_PASSWORD: 20,
+      RATE_LIMIT_AUTH_IP: 300,
+      RATE_LIMIT_USER: 120,
+      RATE_LIMIT_IP: 600,
+    });
+    expect(
+      validateEnv({ ...base, RATE_LIMIT_LOGIN: '50' }).RATE_LIMIT_LOGIN,
+    ).toBe(50);
+    expect(() => validateEnv({ ...base, RATE_LIMIT_LOGIN: '0' })).toThrow();
   });
 });

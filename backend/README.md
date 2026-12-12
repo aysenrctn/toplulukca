@@ -71,11 +71,24 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
 | Slug | `slugify('Kordon Doğa')` → `kordon-doga` |
+| Uca özel istek sınırı (giriş, kayıt, şifre sıfırlama) | `@RateLimit('login')`; işaretsiz uçlara genel sınır kendiliğinden uygulanır |
 
 - Hata kodları `src/common/errors/error-codes.ts` dosyasındadır ve plandaki tabloyla (6.1) aynıdır. Yeni kod eklenirse ikisi birlikte güncellenir.
 - DTO'daki her doğrulama kuralına Türkçe `message` yazılır; kullanıcı o metni görür. DTO'da olmayan alan kendiliğinden reddedilir.
 - Yönetim uçlarında alt kaynak her zaman topluluğuyla birlikte aranır: `where: { id, communityId: community.id }` (plan 3.3).
 - e2e testinde giriş yapmış gibi istek atmak için: `.set('Cookie', await sessionCookie(app, user))` (`test/utils/auth.ts`).
+
+## Güvenlik ayarları
+
+Bütün uçlara kendiliğinden uygulanır; modül yazarken ayrıca bir şey yapmak gerekmez (plan 7.2.2, 7.2.3).
+
+- **Güvenlik başlıkları:** `helmet`.
+- **CORS:** yalnızca `APP_URL` adresine, cookie ile izin verilir.
+- **CSRF:** durum değiştiren isteklerde (`POST`, `PUT`, `PATCH`, `DELETE`) `Origin` başlığı `APP_URL` değilse `403 CSRF_ORIGIN_MISMATCH`. Gövdeli isteklerde yalnızca `Content-Type: application/json` kabul edilir.
+- **İstek sınırı** (dakikada): giriş 10 ve kayıt 5 (IP + e-posta başına), bu uçların toplamı IP başına 300; diğer uçlar oturum varsa kullanıcı başına 120, yoksa IP başına 600. Aşılınca `429 TOO_MANY_REQUESTS` ve `Retry-After` döner. Sayılar `RATE_LIMIT_*` değişkenleriyle değiştirilebilir. Sayaçlar bellekte tutulur; uygulama yeniden başlayınca sıfırlanır.
+- **Gerçek IP:** uygulama bir ters vekilin (ya da Next.js sunucusunun) arkasındaysa `TRUST_PROXY` doldurulmalıdır; boş kalırsa bütün kullanıcılar tek IP gibi sayılır. Arkada değilse boş bırakılır; yoksa isteyen herkes `X-Forwarded-For` yazarak sınırı atlatabilir.
+
+Geliştirirken frontend `APP_URL` adresinde açılmalıdır (örnekte `http://localhost:3001`; backend 3000'de çalıştığı için frontend `next dev -p 3001` ile başlatılır). Testlerde sınırlar yüksek tutulur (`test/setup/test-env.ts`); sınırı deneyen testler `createAppWithEnv` ile kendi değerlerini verir.
 
 ## Klasör yapısı
 

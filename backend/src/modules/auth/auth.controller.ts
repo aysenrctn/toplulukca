@@ -11,6 +11,7 @@ import {
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator.js';
 import { SessionService } from '../../common/session/session.service.js';
 import {
   type UserResponse,
@@ -31,6 +32,7 @@ export class AuthController {
 
   /** Hesap açar ve oturum başlatır. */
   @Post('register')
+  @RateLimit('register')
   async register(
     @Body() dto: RegisterDto,
     @Res({ passthrough: true }) response: Response,
@@ -41,6 +43,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @RateLimit('login')
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: LoginDto,

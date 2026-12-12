@@ -25,6 +25,19 @@ export function loadTestEnv(): string {
   process.env.NODE_ENV = 'test';
   // Tanımlı değilse (ör. CI) her çalıştırmada rastgele bir anahtar üretilir; koda anahtar yazılmaz.
   process.env.JWT_SECRET ||= randomBytes(48).toString('base64url');
+  process.env.APP_URL ||= 'http://localhost:3001';
+  // İstek sınırı testi dışındaki testlerde sınırlar yüksek tutulur (plan 12.3).
+  for (const name of [
+    'RATE_LIMIT_LOGIN',
+    'RATE_LIMIT_REGISTER',
+    'RATE_LIMIT_FORGOT_PASSWORD',
+    'RATE_LIMIT_RESET_PASSWORD',
+    'RATE_LIMIT_AUTH_IP',
+    'RATE_LIMIT_USER',
+    'RATE_LIMIT_IP',
+  ]) {
+    process.env[name] = '100000';
+  }
   process.env.DATABASE_URL = url;
   return url;
 }

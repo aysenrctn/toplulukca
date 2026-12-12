@@ -83,7 +83,9 @@ Bu bölümdeki seçimlerin hepsi kesinleşti (10 Aralık 2026). İleride sorun �
 | Test | Jest (birim) + Supertest (e2e); e2e testleri gerçek PostgreSQL üzerinde çalışır (bkz. 12.3) | **Kesin** |
 | E-posta | SMTP üzerinden, `nodemailer` ile; geliştirmede Docker'da Mailpit (sahte posta kutusu) | **Kesin** |
 | Zamanlanmış iş | `@nestjs/schedule` (bekleyen e-postaları gönderen iş) | **Kesin** |
-| Güvenlik | `helmet`, CORS (yalnızca frontend adresi), `@nestjs/throttler`, CSRF koruması (bkz. 7.2.2) | **Kesin** |
+| Güvenlik | `helmet`, CORS (yalnızca frontend adresi), istek sınırı (kendi guard'ımız, bkz. 7.2.3 ve aşağıdaki not), CSRF koruması (bkz. 7.2.2) | **Kesin** |
+
+> **Not (12 Aralık 2026), istek sınırı:** İlk seçim `@nestjs/throttler` idi. Paketin güncel sürümü (6.8) yalnızca CommonJS olarak yayımlanıyor; NestJS 12 ise ESM. Bu yüzden paket, testlerde (Jest, Node 22) yüklenemiyor. İstek sınırı, 7.2.3'teki kurallarla küçük bir guard ve bellek içi sayaç olarak kendi kodumuzda yazıldı (`backend/src/common/rate-limit/`). Paketin ESM sürümü çıkarsa geri dönülebilir; kurallar ve testler aynı kalır.
 
 ### 2.1 Neden TypeORM
 
