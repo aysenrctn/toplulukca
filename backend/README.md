@@ -17,6 +17,8 @@ docker compose up -d db
 # backend klasöründe
 cd backend
 cp .env.example .env      # kullanıcı adı/parola kökteki .env ile aynı olmalı
+# .env içindeki JWT_SECRET satırını doldur (her geliştirici kendi anahtarını üretir):
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 npm install
 npm run migration:run     # tabloları oluşturur
 npm run start:dev         # http://localhost:3000/api/v1/health

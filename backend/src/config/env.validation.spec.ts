@@ -52,24 +52,9 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({ DATABASE_URL: validUrl, JWT_SECRET: 'kisa' }),
     ).toThrow(/en az 32/);
-  });
-
-  it('canlıda örnek JWT_SECRET değerini reddeder', () => {
-    const example = 'degistir-beni-en-az-32-karakter-uzunlugunda';
-
+    // .env.example'da anahtar boş durur; boş değerle uygulama açılmamalı.
     expect(() =>
-      validateEnv({
-        NODE_ENV: 'production',
-        DATABASE_URL: validUrl,
-        JWT_SECRET: example,
-      }),
-    ).toThrow(/örnek değerle/);
-    expect(
-      validateEnv({
-        NODE_ENV: 'development',
-        DATABASE_URL: validUrl,
-        JWT_SECRET: example,
-      }).JWT_SECRET,
-    ).toBe(example);
+      validateEnv({ DATABASE_URL: validUrl, JWT_SECRET: '' }),
+    ).toThrow(/JWT_SECRET/);
   });
 });

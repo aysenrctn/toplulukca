@@ -131,6 +131,23 @@ describe("Guard'lar", () => {
         .expect(401);
     });
 
+    it('token yalnızca sub, tv, iat ve exp taşır; 7 gün geçerlidir', async () => {
+      const user = await createUser(testApp.dataSource, {
+        isPlatformAdmin: true,
+      });
+      const token = (await cookie(user)).split('=')[1];
+
+      const payload: Record<string, unknown> = testApp.app
+        .get(JwtService)
+        .decode(token);
+
+      expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'sub', 'tv']);
+      expect(payload.sub).toBe(user.id);
+      expect((payload.exp as number) - (payload.iat as number)).toBe(
+        7 * 24 * 60 * 60,
+      );
+    });
+
     it('token_version artınca eski oturum düşer', async () => {
       const user = await createUser(testApp.dataSource);
       const oldCookie = await cookie(user);

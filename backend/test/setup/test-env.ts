@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 
@@ -22,9 +23,8 @@ export function loadTestEnv(): string {
   const url = assertTestDatabaseUrl(process.env.DATABASE_URL_TEST);
 
   process.env.NODE_ENV = 'test';
-  // Testlere özel sabit anahtar; gerçek ortamların anahtarıyla ilgisi yoktur.
-  process.env.JWT_SECRET ??=
-    'yalnizca-testler-icin-otuz-iki-karakterden-uzun-anahtar';
+  // Tanımlı değilse (ör. CI) her çalıştırmada rastgele bir anahtar üretilir; koda anahtar yazılmaz.
+  process.env.JWT_SECRET ||= randomBytes(48).toString('base64url');
   process.env.DATABASE_URL = url;
   return url;
 }

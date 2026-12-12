@@ -59,15 +59,5 @@ export function validateEnv(
     throw new Error(`Ortam değişkenleri geçersiz: ${details}`);
   }
 
-  // .env.example'daki yer tutucu anahtarla canlıya çıkılmasın.
-  if (
-    env.NODE_ENV === NodeEnv.Production &&
-    env.JWT_SECRET.includes('degistir-beni')
-  ) {
-    throw new Error(
-      'Ortam değişkenleri geçersiz: JWT_SECRET canlıda örnek değerle bırakılamaz',
-    );
-  }
-
   return env;
 }

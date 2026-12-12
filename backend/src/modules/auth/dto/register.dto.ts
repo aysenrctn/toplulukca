@@ -6,6 +6,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { NoControlChars } from '../../../common/validation/text.js';
 
 export const PASSWORD_MIN_LENGTH = 8;
 /** Üst sınır: çok uzun girdilerle hash işlemini yormayı engeller. */
@@ -35,6 +36,7 @@ export class RegisterDto {
 
   @Transform(trim)
   @IsString({ message: 'Ad soyad metin olmalı.' })
+  @NoControlChars('Ad soyad')
   @MinLength(2, { message: 'Adınızı ve soyadınızı yazın.' })
   @MaxLength(100, { message: 'Ad soyad en fazla 100 karakter olabilir.' })
   fullName: string;
@@ -43,12 +45,14 @@ export class RegisterDto {
   @IsOptional()
   @Transform(trim)
   @IsString({ message: 'Telefon metin olmalı.' })
+  @NoControlChars('Telefon')
   @MaxLength(20, { message: 'Telefon en fazla 20 karakter olabilir.' })
   phone?: string;
 
   @IsOptional()
   @Transform(trim)
   @IsString({ message: 'Şehir metin olmalı.' })
+  @NoControlChars('Şehir')
   @MaxLength(50, { message: 'Şehir en fazla 50 karakter olabilir.' })
   city?: string;
 }

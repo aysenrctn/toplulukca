@@ -156,6 +156,8 @@ describe('auth', () => {
       ['geçersiz e-posta', { email: 'e-posta-degil' }, 'email'],
       ['tek harfli ad', { fullName: 'A' }, 'fullName'],
       ['çok uzun şifre', { password: 'x'.repeat(129) }, 'password'],
+      ['adda kontrol karakteri', { fullName: 'Test\u0000Kişi' }, 'fullName'],
+      ['boş e-posta', { email: '' }, 'email'],
     ])('%s: 400 VALIDATION_ERROR', async (_label, overrides, field) => {
       const response = await http()
         .post('/api/v1/auth/register')
