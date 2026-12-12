@@ -1,5 +1,7 @@
-import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, HttpStatus } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { AppException } from '../../common/errors/app.exception.js';
+import { ErrorCode } from '../../common/errors/error-codes.js';
 
 export interface HealthResponse {
   status: 'ok';
@@ -16,10 +18,11 @@ export class HealthController {
     try {
       await this.dataSource.query('SELECT 1');
     } catch {
-      throw new ServiceUnavailableException({
-        status: 'error',
-        database: 'down',
-      });
+      throw new AppException(
+        ErrorCode.ServiceUnavailable,
+        'Veritabanına ulaşılamıyor.',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
     }
     return { status: 'ok', database: 'up' };
   }

@@ -83,7 +83,9 @@ Bu bölümdeki seçimlerin hepsi kesinleşti (10 Aralık 2026). İleride sorun �
 | Test | Jest (birim) + Supertest (e2e); e2e testleri gerçek PostgreSQL üzerinde çalışır (bkz. 12.3) | **Kesin** |
 | E-posta | SMTP üzerinden, `nodemailer` ile; geliştirmede Docker'da Mailpit (sahte posta kutusu) | **Kesin** |
 | Zamanlanmış iş | `@nestjs/schedule` (bekleyen e-postaları gönderen iş) | **Kesin** |
-| Güvenlik | `helmet`, CORS (yalnızca frontend adresi), `@nestjs/throttler`, CSRF koruması (bkz. 7.2.2) | **Kesin** |
+| Güvenlik | `helmet`, CORS (yalnızca frontend adresi), istek sınırı (kendi guard'ımız, bkz. 7.2.3 ve aşağıdaki not), CSRF koruması (bkz. 7.2.2) | **Kesin** |
+
+> **Not (12 Aralık 2026), istek sınırı:** İlk seçim `@nestjs/throttler` idi. Paketin güncel sürümü (6.8) yalnızca CommonJS olarak yayımlanıyor; NestJS 12 ise ESM. Bu yüzden paket, testlerde (Jest, Node 22) yüklenemiyor. İstek sınırı, 7.2.3'teki kurallarla küçük bir guard ve bellek içi sayaç olarak kendi kodumuzda yazıldı (`backend/src/common/rate-limit/`). Paketin ESM sürümü çıkarsa geri dönülebilir; kurallar ve testler aynı kalır.
 
 ### 2.1 Neden TypeORM
 
@@ -384,6 +386,8 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `EVENT_FULL` | 409 | Kapasite dolu |
 | `REGISTRATION_NOT_ACTIVE` | 409 | İptal edilmiş kayıtta katılım işaretlenmek istendi |
 | `TOO_MANY_REQUESTS` | 429 | İstek sınırı aşıldı |
+| `INTERNAL_ERROR` | 500 | Beklenmeyen hata; ayrıntı yanıta yazılmaz, yalnızca loglanır |
+| `SERVICE_UNAVAILABLE` | 503 | Uygulama ayakta ama veritabanına ulaşamıyor (`/health`) |
 
 `viewer.blockedReason` değerleri (bkz. 14.2) ayrı bir listedir; onlar hata değil, bilgidir.
 
@@ -475,7 +479,8 @@ Sayaçlar ve sınırlar:
 | `POST /auth/register` | IP + e-posta | dakikada 5 |
 | `POST /auth/forgot-password` | IP + e-posta | dakikada 3 |
 | `POST /auth/reset-password` | IP | dakikada 20 |
-| Yukarıdaki dördü birlikte | IP | dakikada 300 |
+| `PATCH /me/password` | Kullanıcı | dakikada 10 (giriş sınırıyla aynı ayar: mevcut şifreyi deneme yanılmayla bulmak girişle aynı saldırıdır) |
+| Yukarıdaki beşi birlikte | IP | dakikada 300 |
 | Diğer endpoint'ler | Oturum varsa kullanıcı, yoksa IP | kullanıcı başına dakikada 120, IP başına dakikada 600 |
 
 - Giriş sınırı IP + e-posta ikilisine göre sayıldığı için aynı ağdaki farklı kişiler birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur. E-posta, sayaç anahtarında küçük harfe çevrilmiş hâliyle kullanılır.
@@ -495,6 +500,11 @@ Sayaçlar ve sınırlar:
 Kural: Başka kullanıcının profilini düzenleyen ya da e-postasını gösteren endpoint **yoktur**.
 
 Hata kodu: `WRONG_CURRENT_PASSWORD`.
+
+Ayrıntılar:
+- `GET /me` ve `PATCH /me` yanıtı `/auth/me` ile aynı biçimdedir. `PATCH /me` yalnızca gönderilen alanları değiştirir; `phone` ve `city` `null` ya da boş metinle silinir. E-posta bu uçtan değiştirilemez.
+- `PATCH /me/password` gövdesi `{ currentPassword, newPassword }`; başarılıysa gövdesiz `204` döner ve yanıtla birlikte yeni oturum cookie'si gelir.
+- `GET /me/managed-communities` yanıtı `{ "items": [{ id, slug, name, brandColor }] }` biçimindedir, ada göre sıralıdır ve sayfalanmaz. Yöneticilik `CommunityAdminGuard` ile aynı koşulla aranır; pasif topluluklar da listede yer alır.
 
 Hesap silme (P1) nasıl çalışır:
 - Kullanıcı satırı **silinmez, anonimleştirilir**: `email` rastgele ve kullanılamaz bir değere, `full_name` "Silinmiş kullanıcı"ya çevrilir; `phone`, `city` ve `password_hash` boşaltılır; `deleted_at` yazılır; `token_version` artar.

@@ -3,10 +3,13 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
+  IsUrl,
   Matches,
   Max,
   Min,
+  MinLength,
   validateSync,
 } from 'class-validator';
 
@@ -36,12 +39,56 @@ export class EnvironmentVariables {
     message: 'DATABASE_URL postgres:// ile başlamalı',
   })
   DATABASE_URL: string;
+
+  /** Oturum JWT'lerinin imza anahtarı (plan 7.2.1). Uzun ve rastgele olmalı; asla commit'lenmez. */
+  @IsString({ message: 'JWT_SECRET boş bırakılamaz' })
+  @MinLength(32, { message: 'JWT_SECRET en az 32 karakter olmalı' })
+  JWT_SECRET: string;
+
+  /**
+   * Sitenin tarayıcıda açıldığı adres (frontend), sonunda eğik çizgi olmadan.
+   * CORS ve CSRF `Origin` kontrolü yalnızca bu adrese izin verir (plan 7.2.2);
+   * e-postalardaki bağlantılar da bununla üretilir (plan 7.13).
+   */
+  @IsUrl(
+    {
+      require_tld: false,
+      require_protocol: true,
+      protocols: ['http', 'https'],
+    },
+    { message: 'APP_URL http:// ya da https:// ile başlayan bir adres olmalı' },
+  )
+  APP_URL: string;
+
+  /**
+   * Uygulamanın önündeki güvenilen sunucular (plan 7.2.3): sayı (kaç sunucu var) ya da
+   * virgülle ayrılmış adresler. Boşsa `X-Forwarded-For` başlığına güvenilmez.
+   * `true` kabul edilmez; yoksa isteyen herkes başlığı elle yazıp istek sınırını atlatabilir.
+   */
+  @IsOptional()
+  @Matches(/^(\d+|[0-9a-fA-F:./]+(,\s*[0-9a-fA-F:./]+)*)$/, {
+    message: 'TRUST_PROXY bir sayı ya da virgülle ayrılmış adresler olmalı',
+  })
+  TRUST_PROXY?: string;
+
+  // İstek sınırları: dakikadaki istek sayısı (plan 7.2.3). Kod değişmeden yükseltilebilir.
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_LOGIN: number = 10;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_REGISTER: number = 5;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_FORGOT_PASSWORD: number = 3;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_RESET_PASSWORD: number = 20;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_AUTH_IP: number = 300;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_USER: number = 120;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_IP: number = 600;
 }
 
 export function validateEnv(
   config: Record<string, unknown>,
 ): EnvironmentVariables {
-  const env = plainToInstance(EnvironmentVariables, config, {
+  // .env'de boş bırakılan değer ("TRUST_PROXY=") hiç yazılmamış gibi ele alınır.
+  const provided = Object.fromEntries(
+    Object.entries(config).filter(([, value]) => value !== ''),
+  );
+  const env = plainToInstance(EnvironmentVariables, provided, {
     enableImplicitConversion: true,
   });
   const errors = validateSync(env, { skipMissingProperties: false });
