@@ -120,7 +120,7 @@ Projenin en kritik kısmı burası. PRD §6: *"Yetki kontrolleri yalnızca ekran
 | Ziyaretçi | Oturum yok | Herkese açık topluluk, etkinlik ve duyuruları okur |
 | Kullanıcı | `users` kaydı, geçerli oturum | Başvurur, kayıt olur, profilini yönetir |
 | Üye | `memberships`: `status = APPROVED`, `role = MEMBER` | Üyelere özel içeriği görür |
-| Topluluk yöneticisi | `memberships`: `status = APPROVED`, `role = ADMIN` | **Yalnızca o topluluğu** yönetir |
+| Topluluk yöneticisi | `memberships`: `status = APPROVED`, `role = ADMIN` + `admin_permissions` satırları | **Yalnızca o topluluğu**, yalnızca sahip olduğu izinler ölçüsünde yönetir (bkz. 3.4) |
 | Platform yöneticisi | `users.is_platform_admin = true` | Topluluk açar, yönetici atar |
 
 Yöneticilik kullanıcının hesabına değil, **topluluk üyeliğine** bağlıdır. Platform yöneticisi olmak, toplulukların özel verisine erişim hakkı vermez; o iş topluluk yöneticisinindir (PRD §2).
@@ -132,6 +132,7 @@ Yöneticilik kullanıcının hesabına değil, **topluluk üyeliğine** bağlıd
 | `JwtAuthGuard` | Geçerli oturum var mı | Giriş gerektiren her endpoint |
 | `OptionalJwtAuthGuard` | Oturum varsa kullanıcıyı ekler, yoksa hata vermez | Herkese açık ama kişiye göre değişen yanıtlar (bkz. 14) |
 | `CommunityAdminGuard` | URL'deki `:communitySlug` topluluğunda `ADMIN` mi | `/manage/:communitySlug/...` altındaki **her şey** |
+| `@RequireCommunityPermission(...)` | Yöneticinin o topluluktaki izinleri arasında istenen izin var mı; yoksa `403 COMMUNITY_PERMISSION_REQUIRED` | `/manage/:communitySlug/...` altındaki her endpoint (hangi izin, 3.4'teki tabloda) |
 | `PlatformAdminGuard` | `is_platform_admin` mi | `/platform/...` altındaki her şey |
 
 Üyelik kontrolü (ör. "yalnızca üyeler kayıt olabilir") guard ile değil, ilgili servisin içinde yapılır; çünkü kural kaynağa (etkinliğe, duyuruya) göre değişir.
@@ -141,6 +142,30 @@ Yöneticilik kullanıcının hesabına değil, **topluluk üyeliğine** bağlıd
 1. **Yönetim endpoint'lerinin hepsi `/manage/:communitySlug/` altında durur** ve `CommunityAdminGuard` controller seviyesinde uygulanır. Tek tek endpoint'e eklemek unutulur.
 2. **Alt kaynak her zaman topluluğuyla birlikte sorgulanır.** `/manage/a-toplulugu/events/42` isteğinde etkinlik `id = 42 AND community_id = (a-toplulugu)` diye aranır. Sadece `id` ile aranırsa A'nın yöneticisi B'nin etkinliğini değiştirebilir. Bulunamazsa `404` dönülür.
 3. **Kullanıcı kimliği asla istek gövdesinden alınmaz.** "Kim başvuruyor, kim kayıt oluyor" bilgisi her zaman oturumdaki kullanıcıdan (`@CurrentUser()`) gelir.
+
+### 3.4 Yönetici izinleri (karar #7, 13 Aralık 2026)
+
+Bir toplulukta birden çok yönetici olabilir ve her yöneticinin izinleri ayrı tutulur. Bir yönetici, **kendisinde olan** izinleri başka bir yöneticiye kendi onayıyla verebilir. Örnek: Yönetici 1 bütün izinlere sahiptir; Yönetici 2'ye yalnızca etkinlik ve duyuru izinlerini verir.
+
+| İzin | Ne yaptırır | Kapsadığı endpoint'ler |
+|---|---|---|
+| `MEMBERS` | Başvuruları ve başvuru cevaplarını görme, başvuruya karar verme, üye listesi, üye çıkarma | `/manage/:communitySlug/applications/...`, `/manage/:communitySlug/members/...` (yönetici işlemleri hariç) |
+| `EVENTS` | Etkinlik oluşturma, düzenleme, yayımlama, iptal; kayıt listesi ve katılım işaretleme | `/manage/:communitySlug/events/...` |
+| `ANNOUNCEMENTS` | Duyuru yazma, düzenleme, silme | `/manage/:communitySlug/announcements/...` |
+| `COMMUNITY` | Topluluk sayfası bilgileri ve başvuru soruları | `PATCH /manage/:communitySlug/community` |
+| `ADMINS` | Üyeyi yönetici yapma ve yöneticilere izin verme | `/manage/:communitySlug/admins/...`, `POST /manage/:communitySlug/members/:id/admin` |
+
+`GET /manage/:communitySlug/overview` ve `GET /manage/:communitySlug/admins` her yöneticiye açıktır; özet, yöneticinin izni olmayan bölümlerin sayılarını içermez.
+
+Kurallar:
+- **Kimse sahip olmadığı izni veremez.** Verilmek istenen izinler, verenin izinlerinin alt kümesi olmalıdır; değilse `403 PERMISSION_NOT_GRANTABLE`. Böylece hiçbir yönetici izin vererek kendi yetkisini dolaylı yoldan artıramaz.
+- **Üyeyi yönetici yapmak** `ADMINS` izni ister ve aynı istekte en az bir izin verilir. Yalnızca o topluluğun onaylı (`APPROVED`) ve e-postası doğrulanmış üyesi yönetici yapılabilir.
+- **İzni yalnızca veren geri alabilir.** Her izin satırı onu verenin kimliğini (`granted_by`) taşır. Yönetici 1, Yönetici 2'ye verdiği izni geri alabilir; Yönetici 2'nin başkasından aldığı izne dokunamaz (`403 PERMISSION_NOT_GRANTABLE`). Platform yöneticisinin verdiği izinleri (`granted_by` boş) yalnızca platform yöneticisi geri alır.
+- **Bir yönetici başka bir yöneticinin yöneticiliğini alamaz.** Bu, tek bir kötü niyetli ya da hesabı çalınmış yöneticinin diğerlerini çıkarıp topluluğu ele geçirmesini önler. Bir yönetici kendi izinlerini ya da yöneticiliğini bırakabilir. Bir yöneticinin elindeki bütün izinleri onu veren kişi geri aldıysa, o kişi yöneticilikten üyeliğe döner (izni olmayan yönetici kalmaz).
+- **Topluluğun her zaman `ADMINS` iznine sahip en az bir yöneticisi olur.** Bu iznin son sahibi onu bırakamaz, yöneticilikten ayrılamaz ve topluluktan çıkamaz (`409 LAST_ADMIN_MANAGER`). Aksi hâlde kimse yönetici atayamazdı.
+- **İzin değişikliği bildirim üretir.** Biri yönetici yapıldığında, izni verildiğinde ya da geri alındığında ya da yöneticiliği bıraktığında, ilgili kişiye ve topluluğun diğer bütün yöneticilerine `ADMIN_PERMISSIONS_CHANGED` bildirimi oluşturulur. Bildirim metni hangi iznin değiştiğini taşımaz; ayrıntı yönetici listesinde görülür.
+- **İzinler her istekte veritabanından okunur**, oturum token'ına yazılmaz. Geri alınan izin bir sonraki istekte geçersizdir (12.2 #35 ile aynı ilke).
+- Platform yöneticisinin atadığı yönetici bütün izinlerle başlar (bkz. 7.10).
 
 ---
 
@@ -241,6 +266,7 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | brand_color | text | 8 sabit değerden biri: `pink`, `peach`, `sage`, `butter`, `lilac`, `coral`, `mint`, `sand`. Hex kodu değil, renk adı saklanır ve döner. Topluluk açılırken seçilmezse sunucu listeden birini atar |
 | audience, join_condition, meeting_frequency | text, boş olabilir | Topluluğun "Kimler için / Katılım koşulu / Sıklık" bilgileri |
 | is_active | boolean | Pasif topluluk keşifte görünmez |
+| application_questions | jsonb, varsayılan `[]` | Başvuru soruları: `[{ id, text }]`. Topluluk 0 ile 5 arasında soru seçer; soru metni en fazla 200 karakter (karar #1) |
 | search_text | text | Ad, şehir ve kategori adının arama için normalize edilmiş hâli (bkz. 7.4); her kayıt/güncellemede yeniden üretilir |
 
 ### 5.4 `memberships` (başvuru ve üyelik tek tabloda)
@@ -251,11 +277,22 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | user_id | FK → users | |
 | status | enum | `PENDING`, `APPROVED`, `REJECTED`, `LEFT` |
 | role | enum | `MEMBER`, `ADMIN` |
-| application_note | text, boş olabilir | Başvuruda istenecek bilgi açık (PRD §8) |
+| application_answers | jsonb, varsayılan `[]` | Başvurudaki cevaplar: `[{ questionId, question, answer }]`. Sorunun **o anki metni** cevapla birlikte saklanır; topluluk soruları sonradan değiştirse de eski başvurular doğru okunur. Cevap en fazla 1000 karakter (karar #1). `application_note` alanı kaldırıldı; yerini sorular aldı |
 | decided_at | timestamptz, boş olabilir | |
 | decided_by | FK → users, boş olabilir | Kararı veren yönetici |
 
 "Başvuru yok" durumu = kullanıcının o toplulukta `PENDING` ya da `APPROVED` satırı olmaması. Reddedilen kullanıcı tekrar başvurursa **yeni satır** açılır; eski satır geçmiş olarak kalır. Başvuru tarihi ayrı bir alan değildir; satırın `created_at` değeridir (API'de `appliedAt`).
+
+#### `admin_permissions` (yönetici izinleri, bkz. 3.4)
+
+| Alan | Tip | Not |
+|---|---|---|
+| membership_id | FK → memberships | `role = ADMIN` olan üyelik |
+| permission | enum | `MEMBERS`, `EVENTS`, `ANNOUNCEMENTS`, `COMMUNITY`, `ADMINS` |
+| granted_by | FK → users, boş olabilir | İzni veren yönetici; boşsa platform yöneticisi verdi |
+| granted_at | timestamptz | |
+
+`(membership_id, permission)` benzersizdir: aynı izin iki kez verilmez. Geri alınan izin satırı silinir.
 
 ### 5.5 `announcements`
 
@@ -304,7 +341,7 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | Alan | Tip | Not |
 |---|---|---|
 | user_id | FK | Bildirimin sahibi |
-| type | enum | `MEMBERSHIP_APPROVED`, `MEMBERSHIP_REJECTED`, `EVENT_CANCELLED`, `EVENT_UPDATED` |
+| type | enum | `MEMBERSHIP_APPROVED`, `MEMBERSHIP_REJECTED`, `EVENT_CANCELLED`, `EVENT_UPDATED`, `ADMIN_PERMISSIONS_CHANGED` (bkz. 3.4) |
 | community_id | FK | Tıklanınca gidilecek topluluk |
 | event_id | FK, boş olabilir | Tıklanınca gidilecek etkinlik |
 | read_at | timestamptz, boş olabilir | |
@@ -325,6 +362,7 @@ Bildirim metni saklanmaz; `type` + ilişkili kayıtlardan üretilir. Böylece bi
 | Karar tekrar işlenemez (US-05) | Koşullu güncelleme: `UPDATE ... WHERE id = ? AND status = 'PENDING'`; etkilenen satır 0 ise `409` |
 | Topluluk kimliği karışmaz (US-03) | `communities.slug` benzersiz |
 | E-posta tekildir | `users.email` benzersiz (küçük harf) |
+| Aynı izin bir yöneticiye iki kez verilmez (karar #7) | `admin_permissions (membership_id, permission)` benzersiz |
 
 > TypeORM'de kısmi indeks entity üzerinde `@Index([...], { unique: true, where: "..." })` ile tanımlanır ve migration'a yansır. Satır kilidi için sorguda `setLock('pessimistic_write')` kullanılır.
 
@@ -372,6 +410,9 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `INVALID_CREDENTIALS` | 401 | Girişte e-posta ya da şifre hatalı |
 | `FORBIDDEN` | 403 | Oturum var ama bu işlem için yetki yok |
 | `CSRF_ORIGIN_MISMATCH` | 403 | İstek izinli olmayan bir adresten geldi (bkz. 7.2.2) |
+| `EMAIL_NOT_VERIFIED` | 403 | E-postasını doğrulamamış kullanıcı başvuru ya da etkinlik kaydı yapmak istedi (karar #11) |
+| `COMMUNITY_PERMISSION_REQUIRED` | 403 | Yönetici, sahip olmadığı bir izin gerektiren yönetim işlemini yapmak istedi (bkz. 3.4) |
+| `PERMISSION_NOT_GRANTABLE` | 403 | Yönetici sahip olmadığı bir izni vermek ya da kendisinin vermediği bir izni geri almak istedi (bkz. 3.4) |
 | `MEMBERS_ONLY_EVENT` | 403 | Yalnızca üyelere açık etkinliğe üye olmayan kayıt olmak istedi |
 | `NOT_FOUND` | 404 | Kaynak yok ya da bu kullanıcıya görünür değil |
 | `USER_NOT_FOUND` | 404 | Yönetici atanırken verilen e-postayla kullanıcı yok |
@@ -382,6 +423,7 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `APPLICATION_ALREADY_DECIDED` | 409 | Karar verilmiş başvuruya yeniden karar |
 | `LAST_ADMIN_CANNOT_LEAVE` | 409 | Topluluğun son yöneticisi ayrılmak ya da hesabını silmek istedi |
 | `LAST_ADMIN_CANNOT_BE_REMOVED` | 409 | Platform yöneticisi son yöneticinin yetkisini almak istedi |
+| `LAST_ADMIN_MANAGER` | 409 | `ADMINS` iznine sahip son yönetici bu izni bırakmak, yöneticilikten ayrılmak ya da topluluktan çıkmak istedi (bkz. 3.4) |
 | `EVENT_NOT_EDITABLE` | 409 | Başlamış ya da iptal edilmiş etkinlik güncellenmek istendi |
 | `CAPACITY_BELOW_REGISTRATIONS` | 409 | Kapasite mevcut kayıt sayısının altına düşürülmek istendi |
 | `EVENT_NOT_OPEN` | 409 | Yayımlanmamış ya da iptal edilmiş etkinliğe kayıt |
@@ -405,7 +447,7 @@ Her modülde: sorumluluk, endpoint'ler, iş kuralları, hata kodları. Endpoint'
 
 Modül değil, herkesin kullandığı parçalar.
 
-- Guard'lar: `JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `PlatformAdminGuard`
+- Guard'lar: `JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `PlatformAdminGuard`; izin kontrolü için `@RequireCommunityPermission(...)` (bkz. 3.4)
 - Decorator'lar: `@CurrentUser()`, `@CurrentCommunity()` (guard'ın bulduğu topluluğu verir, ikinci sorgu gerekmez)
 - `HttpExceptionFilter`: bölüm 6'daki tek tip hata biçimi
 - `AppException(code, message, status)`: iş kuralı hataları için
@@ -511,9 +553,9 @@ Kural: Başka kullanıcının profilini düzenleyen ya da e-postasını göstere
 Hata kodu: `WRONG_CURRENT_PASSWORD`.
 
 Ayrıntılar:
-- `GET /me` ve `PATCH /me` yanıtı `/auth/me` ile aynı biçimdedir. `PATCH /me` yalnızca gönderilen alanları değiştirir; `phone` ve `city` `null` ya da boş metinle silinir. E-posta bu uçtan değiştirilemez.
+- `GET /me` ve `PATCH /me` yanıtı `/auth/me` ile aynı biçimdedir. `PATCH /me` yalnızca gönderilen alanları değiştirir; `phone` ve `city` `null` ya da boş metinle silinir. E-posta bu uçtan değiştirilemez. v1'de e-posta değiştirme yoktur; eklenirse kurallar 13.1 #11'de.
 - `PATCH /me/password` gövdesi `{ currentPassword, newPassword }`; başarılıysa gövdesiz `204` döner ve yanıtla birlikte yeni oturum cookie'si gelir. Daha önce istenmiş şifre sıfırlama bağlantıları da geçersiz olur.
-- `GET /me/managed-communities` yanıtı `{ "items": [{ id, slug, name, brandColor }] }` biçimindedir, ada göre sıralıdır ve sayfalanmaz. Yöneticilik `CommunityAdminGuard` ile aynı koşulla aranır; pasif topluluklar da listede yer alır.
+- `GET /me/managed-communities` yanıtı `{ "items": [{ id, slug, name, brandColor, permissions }] }` biçimindedir (`permissions`: kullanıcının o topluluktaki izinleri; panel yalnızca bunlara ait bölümleri gösterir, kontrol yine sunucudadır), ada göre sıralıdır ve sayfalanmaz. Yöneticilik `CommunityAdminGuard` ile aynı koşulla aranır; pasif topluluklar da listede yer alır.
 
 Hesap silme (P1) nasıl çalışır:
 - Kullanıcı satırı **silinmez, anonimleştirilir**: `email` rastgele ve kullanılamaz bir değere, `full_name` "Silinmiş kullanıcı"ya çevrilir; `phone`, `city` ve `password_hash` boşaltılır; `deleted_at` yazılır; `token_version` artar.
@@ -535,7 +577,7 @@ Yönetim (`CommunityAdminGuard`):
 | Metot | Yol | Açıklama |
 |---|---|---|
 | GET | `/manage/:communitySlug/overview` | Panel özeti: bekleyen başvuru sayısı, en eski başvurunun tarihi, üye sayısı, yaklaşan etkinlikler |
-| PATCH | `/manage/:communitySlug/community` | Sayfa bilgilerini günceller |
+| PATCH | `/manage/:communitySlug/community` | Sayfa bilgilerini ve başvuru sorularını (`applicationQuestions`) günceller; `COMMUNITY` izni gerekir |
 
 Kurallar:
 - Arama ad, şehir ve kategoriye göre yapılır (US-02).
@@ -545,6 +587,7 @@ Kurallar:
 - **Liste öğeleri.** Her öğede `name`, `slug`, `shortDescription`, `city`, `category`, `brandColor`, `memberCount` ve oturum varsa `viewer: { membershipStatus }` bulunur. `viewer` sayfadaki tüm topluluklar için **tek toplu sorguyla** hesaplanır; öğe başına ayrı sorgu atılmaz (bkz. 14.3).
 - `slug` ve `name` yönetici tarafından değiştirilemez; yalnızca platform yöneticisi değiştirir.
 - Yanıtta üye **sayısı** döner, üye listesi dönmez.
+- **Başvuru soruları** (karar #1): `applicationQuestions` 0 ile 5 arasında sorudan oluşur; 0 soru seçen topluluk başvuruda hiçbir şey sormaz. Soru metni boş olamaz, en fazla 200 karakterdir. Sorular herkese açık topluluk yanıtında döner (başvuru formu için). Soru değiştirmek, bekleyen başvuruların cevaplarına dokunmaz.
 
 ### 7.5 `memberships` · P0 · US-04, US-05, US-11
 
@@ -552,7 +595,7 @@ Kullanıcı:
 
 | Metot | Yol | Açıklama |
 |---|---|---|
-| POST | `/communities/:slug/applications` | Başvuru yapar (`PENDING`) |
+| POST | `/communities/:slug/applications` | Başvuru yapar (`PENDING`); gövde `{ answers: [{ questionId, answer }] }` |
 | DELETE | `/communities/:slug/applications/mine` | Bekleyen başvurusunu geri çeker |
 | DELETE | `/communities/:slug/membership` | Topluluktan ayrılır (`LEFT`) |
 | GET | `/me/memberships` | Tüm topluluklardaki durumları (Hesabım); her öğede topluluğun adı, slug'ı, rengi, `status`, `role`, `appliedAt` |
@@ -566,15 +609,22 @@ Yönetim:
 | POST | `/manage/:communitySlug/applications/:id/reject` | Ret |
 | GET | `/manage/:communitySlug/members` | Üye listesi |
 | DELETE | `/manage/:communitySlug/members/:id` | **P1.** Üyeyi çıkarma |
+| GET | `/manage/:communitySlug/admins` | Yöneticiler, izinleri ve her izni kimin verdiği (her yöneticiye açık) |
+| POST | `/manage/:communitySlug/members/:id/admin` | Üyeyi yönetici yapar; gövde `{ permissions: [...] }` (`ADMINS` izni) |
+| POST | `/manage/:communitySlug/admins/:id/permissions` | Yöneticiye izin verir; gövde `{ permissions: [...] }` (`ADMINS` izni) |
+| DELETE | `/manage/:communitySlug/admins/:id/permissions/:permission` | Kendi verdiği izni geri alır; kendi iznini bırakmak için `:id` kendi kimliğidir |
+| DELETE | `/manage/:communitySlug/admins/me` | Kendi yöneticiliğini bırakır (üye olarak kalır) |
 
 Kurallar:
-- Başvuru için giriş gerekir. Zaten `PENDING` ya da `APPROVED` kaydı varsa `409`.
+- Başvuru için giriş ve **doğrulanmış e-posta** gerekir; doğrulanmamışsa `403 EMAIL_NOT_VERIFIED` (karar #11). Zaten `PENDING` ya da `APPROVED` kaydı varsa `409`.
+- Topluluğun sorusu varsa hepsi cevaplanır (karar #1: sorular zorunlu). Cevap sayısı ve `questionId` değerleri topluluğun **o anki** sorularıyla birebir eşleşmeli, her cevap 1–1000 karakter olmalı; değilse `400 VALIDATION_ERROR`. Sorusu olmayan toplulukta `answers` boş dizidir.
 - Karar yalnızca `PENDING` başvuruya verilir; ikinci kez işlenemez (koşullu güncelleme).
 - Karar verildiğinde **aynı transaction içinde** bildirim oluşturulur.
 - Topluluğun **son yöneticisi** ayrılamaz.
-- Yöneticiye başvuranın adı ve başvuru notu gösterilir. E-posta/telefon gösterilip gösterilmeyeceği açık.
+- Yöneticiye başvuranın adı ve başvuru cevapları gösterilir; e-posta ve telefon gösterilmez (karar #6). Cevaplar kişisel veridir: yalnızca o topluluğun `MEMBERS` iznine sahip yöneticilerine ve başvuran kişinin kendisine döner.
+- Yönetici işlemlerinin kuralları 3.4'te.
 
-Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLICATION_ALREADY_DECIDED`, `LAST_ADMIN_CANNOT_LEAVE`.
+Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLICATION_ALREADY_DECIDED`, `LAST_ADMIN_CANNOT_LEAVE`, `EMAIL_NOT_VERIFIED`, `COMMUNITY_PERMISSION_REQUIRED`, `PERMISSION_NOT_GRANTABLE`, `LAST_ADMIN_MANAGER`.
 
 ### 7.6 `announcements` · P0 · US-06
 
@@ -620,6 +670,7 @@ Kurallar:
 - Kapasite, mevcut aktif kayıt sayısının altına düşürülemez (`CAPACITY_BELOW_REGISTRATIONS`); kayıt sayısına **eşit** bir değere düşürülebilir. Kontrol, kayıtla aynı satır kilidi altında yapılır; böylece aynı anda gelen bir kayıt kuralı bozamaz.
 - Başlamış ya da iptal edilmiş etkinlik güncellenemez (`EVENT_NOT_EDITABLE`).
 - `onlineUrl` yalnızca kayıtlı kullanıcıya ve yöneticiye döner.
+- **`MEMBERS_ONLY` etkinliğin yeri** (`locationText`) yalnızca o topluluğun onaylı üyelerine ve yöneticilerine döner (karar #4). Üye olmayana ve ziyaretçiye alan `null` döner; tekil yanıt, bütün listeler ve `.ics` dosyası için aynıdır. Gizleme frontend'e bırakılmaz: alan yanıta hiç yazılmaz.
 
 Tarih aralığıyla listeleme (ajanda):
 - `from` ve `to` **birlikte** verilir; ikisi de UTC zaman damgasıdır (`2026-12-14T00:00:00Z`). Hafta ya da günün nerede başladığına API karışmaz; yalnızca verilen aralığa bakar.
@@ -643,6 +694,7 @@ Takvime ekleme (.ics) kuralları:
 - Yalnızca `PUBLISHED` ve `CANCELLED` etkinlikler için döner; `DRAFT` için `404`.
 - Yanıt `Content-Type: text/calendar; charset=utf-8` ve `Content-Disposition: attachment; filename="<slug>.ics"` başlıklarıyla döner.
 - Dosyada tek bir `VEVENT` bulunur: `UID` (etkinlik kimliğinden üretilir, hiç değişmez), `DTSTAMP`, `DTSTART` ve `DTEND` (**UTC**, `Z` ile), `SUMMARY`, `DESCRIPTION`, `LOCATION`, `URL` (etkinlik sayfası: `APP_URL` + `/e/:slug`). İptal edilmiş etkinlikte `STATUS:CANCELLED`.
+- `MEMBERS_ONLY` etkinlikte `LOCATION` satırına yer yazılmaz; dosya herkese açıktır.
 - **`onlineUrl` dosyaya yazılmaz.** Dosya herkese açık olduğu için çevrim içi etkinlikte konum olarak "Çevrim içi" ve etkinlik sayfasının adresi yer alır; bağlantıyı kayıtlı kullanıcı sayfadan görür.
 - Metin alanları iCalendar kurallarına göre kaçışlanır (virgül, noktalı virgül, satır sonu), satırlar `CRLF` ile biter ve uzun satırlar katlanır. Bunu elle yazmak yerine küçük bir yardımcı fonksiyonda toplayın ya da hazır bir kütüphane kullanın; Türkçe karakterler bozulmamalı.
 - "Google Takvim'e ekle" bağlantısı backend gerektirmez; API'de bunun için ayrı bir endpoint yoktur.
@@ -669,11 +721,12 @@ Yönetim:
 
 Kayıt olurken sırayla kontrol edilenler (hepsi tek transaction içinde):
 
-1. Etkinlik `PUBLISHED` mi? → değilse `EVENT_NOT_OPEN`
-2. Etkinlik başlamış mı, son kayıt tarihi geçmiş mi? → `REGISTRATION_CLOSED`
-3. `MEMBERS_ONLY` ise kullanıcı o topluluğun onaylı üyesi mi? → `MEMBERS_ONLY_EVENT`
-4. Zaten aktif kaydı var mı? → `ALREADY_REGISTERED`
-5. Kapasite dolu mu? (etkinlik satırı kilitlenerek sayılır) → `EVENT_FULL`
+1. Kullanıcının e-postası doğrulanmış mı? → değilse `EMAIL_NOT_VERIFIED` (karar #11)
+2. Etkinlik `PUBLISHED` mi? → değilse `EVENT_NOT_OPEN`
+3. Etkinlik başlamış mı, son kayıt tarihi geçmiş mi? → `REGISTRATION_CLOSED`
+4. `MEMBERS_ONLY` ise kullanıcı o topluluğun onaylı üyesi mi? → `MEMBERS_ONLY_EVENT`
+5. Zaten aktif kaydı var mı? → `ALREADY_REGISTERED`
+6. Kapasite dolu mu? (etkinlik satırı kilitlenerek sayılır) → `EVENT_FULL`
 
 İç içe kimlik kontrolü (yönetim endpoint'leri):
 - Adreste üç kimlik vardır: `:communitySlug`, etkinlik `:id` ve kayıt `:regId`. Guard yalnızca ilkini doğrular; diğer ikisinin **zincirin devamı** olduğu serviste kontrol edilir.
@@ -687,7 +740,7 @@ Diğer kurallar:
 - Katılım, etkinlik sırasında ya da sonrasında işaretlenir ve düzeltilebilir. İptal edilmiş kayıtta katılım işaretlenemez (`REGISTRATION_NOT_ACTIVE`).
 - Etkinlik iptal edilince kayıt satırlarına dokunulmaz; `/me/registrations` yanıtı etkinliğin `CANCELLED` durumunu da taşır, böylece durum belirsiz kalmaz (US-08).
 
-Hata kodları: `EVENT_NOT_OPEN`, `REGISTRATION_CLOSED`, `MEMBERS_ONLY_EVENT`, `ALREADY_REGISTERED`, `EVENT_FULL`, `REGISTRATION_NOT_ACTIVE`.
+Hata kodları: `EMAIL_NOT_VERIFIED`, `EVENT_NOT_OPEN`, `REGISTRATION_CLOSED`, `MEMBERS_ONLY_EVENT`, `ALREADY_REGISTERED`, `EVENT_FULL`, `REGISTRATION_NOT_ACTIVE`.
 
 ### 7.9 `notifications` (platform içi + e-posta) · P0 · US-10
 
@@ -728,6 +781,7 @@ Kurallar:
 - Topluluk açma ve ilk yöneticinin `memberships` kaydı (`APPROVED`, `ADMIN`) **tek transaction** içinde oluşturulur. Yöneticisiz topluluk oluşamaz.
 - İlk yönetici, kayıtlı bir kullanıcının e-postasıyla seçilir. Kullanıcı yoksa `USER_NOT_FOUND`.
 - Topluluğun son yöneticisinin yetkisi alınamaz (`LAST_ADMIN_CANNOT_BE_REMOVED`).
+- Platform yöneticisinin atadığı yönetici **bütün izinlerle** başlar; bu izinlerin `granted_by` alanı boştur ve yalnızca platform yöneticisi geri alabilir (bkz. 3.4). Platform yöneticisi bir yöneticinin yöneticiliğini aldığında, `ADMINS` iznine sahip başka yönetici kalmıyorsa istek `409 LAST_ADMIN_MANAGER` döner.
 - Slug başka toplulukta kullanılıyorsa `COMMUNITY_SLUG_TAKEN`.
 - İlk platform yöneticisi seed komutuyla, ortam değişkenindeki e-postadan oluşturulur.
 
@@ -777,10 +831,11 @@ MailService.send({ to, subject, template, data }): Promise<void>
 | Kulüp (topluluk) sayfası | `/k/:slug` | Üyelik kabul ve ret e-postaları |
 | Etkinlik sayfası | `/e/:slug` | Etkinlik iptal ve güncelleme e-postaları, `.ics` dosyasındaki `URL` |
 | Şifre sıfırlama | `/sifre-sifirla?token=...` | Şifre sıfırlama e-postası |
-| E-posta doğrulama | `/eposta-dogrula?token=...` (öneri; frontend ekibiyle kesinleşecek) | Doğrulama e-postası |
+| E-posta doğrulama | `/eposta-dogrula?token=...` (kesin, 13 Aralık 2026) | Doğrulama e-postası |
 | Bildirim ayarları | Adres bekleniyor (bkz. 13. bölüm, 14. madde) | Bildirim e-postalarının altı |
 
 - Yollar kodda tek bir dosyada sabit tutulur (`config/app-links.ts`); adres değişirse tek yerden düzeltilir.
+- **Token taşıyan sayfalar** (`/sifre-sifirla`, `/eposta-dogrula`) için frontend kuralları: sayfa token'ı okuduktan hemen sonra adres çubuğundan siler (tarayıcı geçmişinde kalmasın); bu sayfalarda dış kaynak (analitik, dış font, harici script) yüklenmez ve `Referrer-Policy: no-referrer` gönderilir, böylece token `Referer` başlığıyla üçüncü taraflara sızmaz.
 - `SMTP_HOST` boşsa e-posta gönderilmez, içeriği konsola yazılır; yalnızca geliştirmede kabul edilir. Canlıda `SMTP_HOST` ve `MAIL_FROM` yoksa uygulama açılmaz (aksi hâlde sıfırlama bağlantıları loglara düşerdi).
 - **Geliştirmede** `docker-compose.yml`'a Mailpit servisi eklenir (sahte posta kutusu): gönderilen e-postalar gerçek adrese gitmez, tarayıcıdan görüntülenir.
 - **Testlerde** gerçek gönderim yapılmaz; `MailService` sahte sürümle değiştirilir ve "şu adrese şu şablon gönderildi" diye kontrol edilir.
@@ -827,7 +882,7 @@ Sefa bunları `MEMBERS_ONLY` etkinlik kaydında ve üyelere özel duyuru filtres
 
 ### 8.4 Ortak kullanılan guard ve decorator'lar (sahibi: Ahmet)
 
-`JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `@CurrentUser()`, `@CurrentCommunity()`. Bunlar Aşama 1'in **ilk işi**dir, çünkü Sefa'nın yönetim endpoint'leri bunlara bağlı.
+`JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `@RequireCommunityPermission(...)`, `@CurrentUser()`, `@CurrentCommunity()`. Bunlar Aşama 1'in **ilk işi**dir, çünkü Sefa'nın yönetim endpoint'leri bunlara bağlı.
 
 ---
 
@@ -1069,6 +1124,18 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 | 35 | Yöneticiliği alınan kullanıcı, eski oturumuyla yönetim endpoint'i çağırır | `404` (yetki token'dan değil veritabanından okunur) |
 | 36 | Güvenilen aradaki sunucudan, farklı `X-Forwarded-For` değerleriyle istek gelir | Sayaçlar başlıktaki IP'ye göre ayrı tutulur |
 | 37 | Güvenilmeyen bir kaynaktan elle yazılmış `X-Forwarded-For` ile istek gelir | Başlık yok sayılır; sayaç bağlantının gerçek IP'sine göre tutulur |
+| 38 | E-postası doğrulanmamış kullanıcı başvurur ve etkinliğe kayıt olur | İkisi de `403 EMAIL_NOT_VERIFIED`, satır oluşmaz |
+| 39 | Reddedilen kullanıcı tekrar başvurur | Yeni `PENDING` satırı açılır, eski `REJECTED` satırı kalır (karar #3) |
+| 40 | Ziyaretçi ve üye olmayan kullanıcı `MEMBERS_ONLY` etkinliği tekil, liste ve `.ics` olarak ister | `locationText` dönmez, `.ics` içinde yer yok; üye aynı istekte yeri görür |
+| 41 | 2 soru soran topluluğa eksik, fazla ya da başka topluluğun `questionId`'siyle cevap gönderilir | `400 VALIDATION_ERROR` |
+| 42 | Topluluk soruları değiştirir, yönetici eski başvuruyu açar | Eski başvuru, başvuru anındaki soru metniyle döner |
+| 43 | `MEMBERS` izni olmayan yönetici başvuru listesini ister | `403 COMMUNITY_PERMISSION_REQUIRED`, cevaplar dönmez |
+| 44 | Yalnızca `EVENTS` iznine sahip yönetici başkasına `MEMBERS` izni vermek ister | `403 PERMISSION_NOT_GRANTABLE` |
+| 45 | Yönetici 1, Yönetici 2'nin başkasından aldığı izni geri almak ister; Yönetici 2'nin yöneticiliğini almak ister | İkisi de reddedilir, izinler değişmez |
+| 46 | A'nın `ADMINS` iznine sahip yöneticisi B'nin üyesini yönetici yapmak ister; A'da üye olmayan birini yönetici yapmak ister | `404` |
+| 47 | `ADMINS` iznine sahip son yönetici bu izni bırakmak ya da ayrılmak ister | `409 LAST_ADMIN_MANAGER` |
+| 48 | İzni geri alınan yönetici, eski oturumuyla o izni gerektiren endpoint'i çağırır | `403 COMMUNITY_PERMISSION_REQUIRED` |
+| 49 | Bir yöneticiye izin verilir | İlgili kişiye ve diğer bütün yöneticilere `ADMIN_PERMISSIONS_CHANGED` bildirimi oluşur |
 
 ### 12.3 Test veritabanı
 
@@ -1089,20 +1156,24 @@ Karara bağlanan maddelerde son sütun **Karar** ile başlar. Madde numaraları 
 
 | # | Konu | Kim karar verir | Varsayılan önerimiz / karar |
 |---|---|---|---|
-| 1 | Başvuruda hangi bilgiler istenecek (PRD §8) | Proje yürütücüleri | **Karar (11 Aralık 2026):** Başvuruda kulübe özel sorular olacak. Ayrıntılar 13.1'de |
+| 1 | Başvuruda hangi bilgiler istenecek (PRD §8) | Proje yürütücüleri | **Karar (11 Aralık 2026):** Başvuruda kulübe özel sorular olacak. **Ayrıntı (13 Aralık 2026):** topluluk başına 0–5 soru, hepsi zorunlu; `application_note` kaldırıldı. Ayrıntılar 13.1'de |
 | 2 | Ret gerekçesi kullanıcıya gösterilecek mi (PRD §8) | Proje yürütücüleri | v1'de gerekçe yok |
 | 3 | Reddedilen kullanıcı tekrar başvurabilir mi | Proje yürütücüleri | **Karar (11 Aralık 2026):** Evet. Plandaki tasarımla aynı (5.4: yeni satır açılır) |
-| 4 | `MEMBERS_ONLY` etkinlik ziyaretçiye görünür mü (PRD §8) | Proje yürütücüleri | **Karar (11 Aralık 2026):** Görünür, kayıt olamaz (`blockedReason: MEMBERS_ONLY`). Yer bilgisinin üye olmayana gösterilip gösterilmeyeceği açık (13.1) |
+| 4 | `MEMBERS_ONLY` etkinlik ziyaretçiye görünür mü (PRD §8) | Proje yürütücüleri | **Karar (11 Aralık 2026):** Görünür, kayıt olamaz (`blockedReason: MEMBERS_ONLY`). **Ayrıntı (13 Aralık 2026):** yer bilgisi üye olmayana dönmez (13.1) |
 | 5 | Bekleme listesi (PRD §8) | Proje yürütücüleri | v1'de yok |
 | 6 | Yöneticiye başvuranın e-posta/telefonu gösterilecek mi | Proje yürütücüleri | Yalnızca ad |
-| 7 | Topluluk yöneticisi başka üyeyi yönetici yapabilir mi | Proje yürütücüleri | **Karar (11 Aralık 2026):** Evet. Ayrıntılar 13.1'de |
+| 7 | Topluluk yöneticisi başka üyeyi yönetici yapabilir mi | Proje yürütücüleri | **Karar (11 Aralık 2026):** Evet. **Ayrıntı (13 Aralık 2026):** yöneticilerin izinleri ayrıdır; yönetici kendisinde olan izinleri başka yöneticiye verebilir, başka yöneticinin yöneticiliğini alamaz. Ayrıntılar 3.4 ve 13.1'de |
 | 8 | Canlıda e-postalar hangi servisle ve hangi gönderen adresiyle gidecek (alan adı gerekir) | Backend + yürütücüler | Kod SMTP ile sağlayıcıdan bağımsız; karar yayından önce verilmeli |
 | 9 | Görsel yükleme: sunucu diski mi, harici depolama mı | Backend + yürütücüler | v1'de görselsiz; P1 |
 | 10 | Telefon zorunlu mu | Proje yürütücüleri | İsteğe bağlı |
-| 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | **Karar (11 Aralık 2026):** Evet. Ayrıntılar 13.1'de |
+| 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | **Karar (11 Aralık 2026):** Evet. **Ayrıntı (13 Aralık 2026):** doğrulanmamış kullanıcı başvuru ve etkinlik kaydı yapamaz. Ayrıntılar 13.1'de |
 | 12 | Etkinlik kaydında "kaydınız alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
 | 13 | Tarayıcı API'ye ileride doğrudan (Next.js olmadan, farklı alan adından) bağlanacak mı | Backend + yürütücüler | Hayır; frontend API'ye Next.js üzerinden gidiyor, cookie ve CSRF koruması buna göre tasarlandı (bkz. 7.2.2). Değişirse CSRF token'ı eklenmesi gerekir |
 | 14 | Bildirim ayarları sayfasının adresi | Frontend ekibi iletecek | Adres gelene kadar e-postalarda bu bağlantı yer almaz |
+| 15 | Topluluk sayfasında yönetim kurulu adları gösterilecek mi | Proje yürütücüleri | **Karar (13 Aralık 2026):** v1'de yok. Ad ve görev, giriş yapmamış herkese (arama motorları dahil) açık kişisel veridir ve kişinin kendi onayını ister. İleride kişinin kendi profilinden "adım topluluk sayfasında görünsün" seçeneğiyle eklenebilir |
+| 16 | Kayıt için okul e-postası şart mı | Proje yürütücüleri | **Karar (13 Aralık 2026):** Hayır; platform her tür topluluk için. Sahte hesaba karşı e-posta doğrulaması (karar #11), istek sınırları ve yönetici onayı var. "Yalnızca öğrenciler" seçeneği istenirse ileride okul e-postası ayrıca doğrulanır |
+| 17 | Arayüz pilot süresince BANÜ'ye özel olabilir mi | Proje yürütücüleri | **Karar (13 Aralık 2026):** Evet, iki şartla: kuruma özel metinler frontend'de tek bir ayar dosyasında toplanır ve yer gibi veri yerine geçen sabit metin kullanılmaz (yer her zaman etkinlikten gelir); site resmî üniversite sitesi gibi görünmez, izin olmadan kurum logosu kullanılmaz, altta "bağımsız öğrenci projesi" ibaresi bulunur |
+| 18 | E-posta doğrulama sayfasının adresi | Frontend ekibi | **Karar (13 Aralık 2026):** `/eposta-dogrula?token=`. Token taşıyan sayfaların güvenlik kuralları 7.13'te |
 
 ### 13.1 Verilen kararların plana etkisi
 
@@ -1110,27 +1181,30 @@ Aşağıdaki maddeler, kararların ilgili bölümlere (5, 7, 12) işlenmesi içi
 
 **#1 · Başvuruda kulübe özel sorular**
 - Kulübün sorularını ve başvurudaki cevapları tutacak alanlar gerekir (ör. `communities` üzerinde soru listesi, `memberships` üzerinde cevaplar). Şemayı etkilediği için ilk migration'a dahil edilmesi önerilir.
-- Netleşecek: en fazla soru sayısı (frontend önerisi 1–3), soruların zorunlu olup olmadığı, cevap uzunluk sınırı, kulüp soruları değiştirdiğinde eski başvurulardaki cevapların korunması (cevap, sorunun o anki metniyle birlikte saklanmalı), mevcut `application_note` alanının kalıp kalmayacağı.
-- Cevaplar kişisel veri sayılır: yalnızca o kulübün yöneticilerine döner.
+- **Karar (13 Aralık 2026):** Her topluluk 0 ile 5 arasında soru seçer; isteyen hiç soru sormaz. Sorular zorunludur (gerekli olmayan bilgi hiç sorulmamalı). Soru en fazla 200, cevap en fazla 1000 karakter. Cevap, sorunun o anki metniyle birlikte saklanır. `application_note` kaldırılır. Şema: `communities.application_questions`, `memberships.application_answers` (5.3, 5.4). İlk migration'da `application_note` var ve soru/cevap alanları yok; değişiklik KAN-18'de **yeni bir migration** ile yapılır, mevcut migration düzenlenmez.
+- Frontend, soru yazma ekranında "TC kimlik numarası, adres, sağlık bilgisi gibi hassas bilgileri sormayın" uyarısı gösterir.
+- Cevaplar kişisel veri sayılır: yalnızca o kulübün `MEMBERS` iznine sahip yöneticilerine ve başvuran kişinin kendisine döner.
 
 **#3 · Reddedilen kullanıcı tekrar başvurabilir**
-- Plandaki tasarım değişmez. 12.2'ye "reddedilen kullanıcı tekrar başvurur → yeni `PENDING` satırı açılır" testi eklenir.
+- Plandaki tasarım değişmez. Test: 12.2 #39.
 
 **#4 · Üyelere özel etkinlik görünür, kayıt kapalı**
 - Plandaki tasarım değişmez (`blockedReason: MEMBERS_ONLY`, 12.2 #9).
-- Netleşecek: yer bilgisi (`location_text`) üye olmayana dönsün mü (frontend ekibinin önerisi: dönmesin).
+- **Karar (13 Aralık 2026):** Yer bilgisi üye olmayana dönmez; başlık, tarih, saat ve topluluk görünür. Kural tekil yanıt, listeler ve `.ics` için sunucuda uygulanır (7.7).
 
 **#7 · Kulüp yöneticisi başka üyeyi yönetici yapabilir**
 - `memberships` modülüne yönetim uçları eklenir (ör. `POST /manage/:communitySlug/members/:id/admin` ve yetki geri alma). Yalnızca o kulübün onaylı üyesi yönetici yapılabilir.
-- "Son yönetici" kuralı bu uçlarda da geçerlidir (`LAST_ADMIN_CANNOT_BE_REMOVED`).
-- Netleşecek: bir yönetici diğer bir yöneticinin yetkisini alabilir mi, yoksa yalnızca kendi yetkisini mi bırakabilir; yönetici değişikliği diğer yöneticilere bildirim üretir mi.
-- 12.2'ye eklenecek testler: A'nın yöneticisi B'nin üyesini yönetici yapamaz (`404`), üye olmayanı yönetici yapamaz, son yöneticinin yetkisi alınamaz.
+- "Son yönetici" kuralı bu uçlarda da geçerlidir: topluluğun `ADMINS` iznine sahip son yöneticisi bu izni bırakamaz ve ayrılamaz (`LAST_ADMIN_MANAGER`).
+- **Karar (13 Aralık 2026):** Yöneticilerin izinleri ayrıdır (`MEMBERS`, `EVENTS`, `ANNOUNCEMENTS`, `COMMUNITY`, `ADMINS`). Bir yönetici kendisinde olan izinleri başka bir yöneticiye kendi onayıyla verebilir ve verdiği izni geri alabilir. Başka bir yöneticinin yöneticiliğini alamaz; yalnızca kendi izinlerini ya da yöneticiliğini bırakabilir. Her yetki değişikliği ilgili kişiye ve diğer yöneticilere bildirim üretir. Ayrıntılar 3.4'te; şema 5.4 (`admin_permissions`).
+- Bu kararla `CommunityAdminGuard` "bu toplulukta yönetici mi" sorusunu sormaya devam eder; "bu işi yapma izni var mı" sorusu `@RequireCommunityPermission(...)` ile sorulur.
+- 12.2'ye eklenen testler: #43–#49.
 
 **#11 · E-posta doğrulaması**
 - `users` tablosuna `email_verified_at` alanı ve doğrulama token'ları için bir yer gerekir (`password_reset_tokens` ile aynı yapıda: hash, süre, tek kullanım). Şemayı etkilediği için ilk migration'a dahil edilmesi önerilir.
-- `auth` modülüne `POST /auth/verify-email` ve `POST /auth/resend-verification` uçları eklenir; tekrar gönderme istek sınırına tabidir. Doğrulama sayfası frontend adresi frontend ekibiyle kesinleştirilir.
+- `auth` modülüne `POST /auth/verify-email` ve `POST /auth/resend-verification` uçları eklenir; tekrar gönderme istek sınırına tabidir. Doğrulama sayfasının adresi kesinleşti: `/eposta-dogrula?token=` (13. bölüm, 18. madde; güvenlik kuralları 7.13).
 - Doğrulanmamış adrese bildirim e-postası gitmez.
-- Netleşecek: doğrulanmamış kullanıcı başvuru ve etkinlik kaydı yapabilir mi; e-posta adresi değiştirilirse yeniden doğrulama istenir mi.
+- **Karar (13 Aralık 2026):** Doğrulanmamış kullanıcı giriş yapar ve siteyi gezer, ama başvuru ve etkinlik kaydı yapamaz (`403 EMAIL_NOT_VERIFIED`; `blockedReason: EMAIL_NOT_VERIFIED`). Gerekçe: sahte hesaplarla kontenjan doldurma ve başkasının adına başvuru engellenir; doğrulanmamış adrese bildirim gitmediği için kullanıcı kararı öğrenemezdi. Yönetici yapılacak üyenin de e-postası doğrulanmış olmalıdır.
+- **Karar (13 Aralık 2026):** v1'de e-posta değiştirme yoktur. Eklenirse: mevcut şifre istenir, yeni adres doğrulanana kadar eski adres geçerli kalır, eski adrese "e-postan değiştirildi" bildirimi gider.
 
 ---
 
@@ -1188,7 +1262,7 @@ Başka değer yoktur. Etkinlik iptal edilirse kullanıcının kaydı `REGISTERED
 
 `canRegister`: kullanıcı şu an kayıt olabilir mi (`true`/`false`). `false` ise nedeni `blockedReason` alanındadır; `true` ise `blockedReason: null`.
 
-`blockedReason` değerleri: `LOGIN_REQUIRED`, `MEMBERS_ONLY`, `EVENT_FULL`, `REGISTRATION_CLOSED`, `EVENT_CANCELLED`, `EVENT_PAST`. Bu alan bilgi amaçlıdır; kural kayıt isteğinde sunucuda tekrar kontrol edilir.
+`blockedReason` değerleri: `LOGIN_REQUIRED`, `EMAIL_NOT_VERIFIED`, `MEMBERS_ONLY`, `EVENT_FULL`, `REGISTRATION_CLOSED`, `EVENT_CANCELLED`, `EVENT_PAST`. Bu alan bilgi amaçlıdır; kural kayıt isteğinde sunucuda tekrar kontrol edilir.
 
 ### 14.3 Liste yanıtlarında
 
