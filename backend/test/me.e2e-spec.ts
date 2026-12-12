@@ -302,6 +302,24 @@ describe('/me', () => {
 
       await login(first.email, OLD_PASSWORD).expect(200);
     });
+
+    it('şifre değişince daha önce istenmiş sıfırlama bağlantısı kullanılamaz', async () => {
+      const { email, cookie } = await registered();
+      await http()
+        .post('/api/v1/auth/forgot-password')
+        .send({ email })
+        .expect(204);
+      const token = testApp.mail.lastTokenFor(email, 'password-reset');
+
+      await change(cookie, OLD_PASSWORD).expect(204);
+
+      const response = await http()
+        .post('/api/v1/auth/reset-password')
+        .send({ token, password: 'ucuncu-bir-sifre' })
+        .expect(400);
+      expect(response.body).toMatchObject({ code: 'RESET_TOKEN_INVALID' });
+      await login(email, NEW_PASSWORD).expect(200);
+    });
   });
 
   describe('GET /me/managed-communities', () => {

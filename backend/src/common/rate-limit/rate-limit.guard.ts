@@ -51,6 +51,9 @@ export class RateLimitGuard implements CanActivate {
       'reset-password': config.get('RATE_LIMIT_RESET_PASSWORD', {
         infer: true,
       }),
+      'resend-verification': config.get('RATE_LIMIT_RESEND_VERIFICATION', {
+        infer: true,
+      }),
       // Mevcut şifreyi deneme yanılmayla bulmak, girişle aynı saldırıdır; sınırı da aynıdır.
       'change-password': config.get('RATE_LIMIT_LOGIN', { infer: true }),
       authIp: config.get('RATE_LIMIT_AUTH_IP', { infer: true }),
@@ -112,6 +115,7 @@ export class RateLimitGuard implements CanActivate {
     switch (kind) {
       case 'reset-password':
         return ip;
+      case 'resend-verification':
       case 'change-password':
         // Gövdede e-posta yoktur; oturumdaki kullanıcıya göre sayılır.
         return this.userIdOf(request) ?? ip;

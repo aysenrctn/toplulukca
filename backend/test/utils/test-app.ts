@@ -4,10 +4,14 @@ import type { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module.js';
 import { setupApp } from '../../src/app.setup.js';
+import { MailService } from '../../src/modules/mail/mail.service.js';
+import { FakeMailService } from './fake-mail.js';
 
 export interface TestApp {
   app: INestApplication<App>;
   dataSource: DataSource;
+  /** Gerçek gönderim yapmayan sahte posta servisi; gönderilenler `mail.sent` içindedir. */
+  mail: FakeMailService;
 }
 
 export interface TestAppOptions {
@@ -15,14 +19,21 @@ export interface TestAppOptions {
   controllers?: Type<unknown>[];
 }
 
-/** Gerçek AppModule'ü, main.ts ile aynı ayarlarla (setupApp) test veritabanına bağlar. */
+/**
+ * Gerçek AppModule'ü, main.ts ile aynı ayarlarla (setupApp) test veritabanına bağlar.
+ * Tek fark: e-postalar gönderilmez, `mail` içinde saklanır.
+ */
 export async function createTestApp(
   options: TestAppOptions = {},
 ): Promise<TestApp> {
+  const mail = new FakeMailService();
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
     controllers: options.controllers ?? [],
-  }).compile();
+  })
+    .overrideProvider(MailService)
+    .useValue(mail)
+    .compile();
 
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   setupApp(app);
@@ -31,7 +42,7 @@ export async function createTestApp(
   const dataSource = app.get(DataSource);
   assertTestDatabase(dataSource);
 
-  return { app, dataSource };
+  return { app, dataSource, mail };
 }
 
 /** Testlerin geliştirme veritabanına dokunmadığından emin olur. */

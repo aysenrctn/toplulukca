@@ -119,4 +119,45 @@ describe('validateEnv', () => {
     ).toBe(50);
     expect(() => validateEnv({ ...base, RATE_LIMIT_LOGIN: '0' })).toThrow();
   });
+
+  describe('e-posta ayarları', () => {
+    const base = {
+      DATABASE_URL: validUrl,
+      JWT_SECRET: secret,
+      APP_URL: appUrl,
+    };
+
+    it('geliştirmede SMTP ayarı olmadan açılır', () => {
+      const env = validateEnv(base);
+
+      expect(env.SMTP_HOST).toBeUndefined();
+      expect(env.SMTP_PORT).toBe(587);
+      expect(env.MAIL_FROM).toContain('@');
+    });
+
+    it('SMTP_PORT sayıya çevrilir', () => {
+      expect(
+        validateEnv({ ...base, SMTP_HOST: 'localhost', SMTP_PORT: '1025' }),
+      ).toMatchObject({ SMTP_HOST: 'localhost', SMTP_PORT: 1025 });
+    });
+
+    it('canlıda SMTP_HOST ya da MAIL_FROM yoksa uygulama açılmaz', () => {
+      const production = { ...base, NODE_ENV: 'production' };
+
+      expect(() => validateEnv(production)).toThrow(/SMTP_HOST ve MAIL_FROM/);
+      expect(() =>
+        validateEnv({ ...production, SMTP_HOST: 'smtp.example.com' }),
+      ).toThrow(/MAIL_FROM/);
+      expect(() =>
+        validateEnv({ ...production, SMTP_HOST: '', MAIL_FROM: 'a@b.co' }),
+      ).toThrow(/SMTP_HOST/);
+      expect(
+        validateEnv({
+          ...production,
+          SMTP_HOST: 'smtp.example.com',
+          MAIL_FROM: 'Toplulukça <bildirim@example.com>',
+        }).SMTP_HOST,
+      ).toBe('smtp.example.com');
+    });
+  });
 });
