@@ -118,7 +118,7 @@ describe('validateEnv', () => {
       RATE_LIMIT_RESET_PASSWORD: 20,
       RATE_LIMIT_AUTH_IP: 300,
       RATE_LIMIT_USER: 120,
-      RATE_LIMIT_IP: 600,
+      RATE_LIMIT_IP: 3000,
     });
     expect(
       validateEnv({ ...base, RATE_LIMIT_LOGIN: '50' }).RATE_LIMIT_LOGIN,

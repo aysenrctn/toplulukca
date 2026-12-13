@@ -43,6 +43,23 @@ export class RateLimitStore {
       : 0;
   }
 
+  /**
+   * `hitAt` anında sayılmış bir isteği sayaçtan geri düşer (ör. başarılı giriş, toplam
+   * sayaca yazılmaz; plan 7.2.3). O isteğin sayıldığı pencere kapandıysa hiçbir şey yapmaz:
+   * yeni pencerenin sayacı, eski pencerede sayılmış bir istek yüzünden azalmaz.
+   */
+  refund(
+    key: string,
+    hitAt: number,
+    windowMs: number = RATE_LIMIT_WINDOW_MS,
+  ): void {
+    const counter = this.counters.get(key);
+    if (!counter || counter.count === 0) return;
+    const startedAt = counter.resetAt - windowMs;
+    if (hitAt < startedAt || hitAt >= counter.resetAt) return;
+    counter.count -= 1;
+  }
+
   /** Süresi dolmuş sayaçları dakikada bir temizler; bellek sınırsız büyümez. */
   private sweep(now: number): void {
     if (now - this.lastSweep < RATE_LIMIT_WINDOW_MS) return;

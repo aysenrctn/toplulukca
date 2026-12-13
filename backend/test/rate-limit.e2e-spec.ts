@@ -1,11 +1,12 @@
 import request from 'supertest';
+import { PasswordService } from '../src/modules/auth/password.service.js';
 import { sessionCookie } from './utils/auth.js';
 import { truncateAllTables } from './utils/database.js';
 import { createUser } from './utils/factories.js';
 import { createAppWithEnv } from './utils/rate-limit-app.js';
 import type { TestApp } from './utils/test-app.js';
 
-// Gerçek değerler dakikada 10, 5, 300, 120, 600'dür (plan 7.2.3); testte küçük tutulur.
+// Gerçek değerler dakikada 10, 5, 300, 120, 3000'dir (plan 7.2.3); testte küçük tutulur.
 const LIMITS = {
   RATE_LIMIT_LOGIN: '3',
   RATE_LIMIT_REGISTER: '2',
@@ -184,6 +185,98 @@ describe('İstek sınırı', () => {
 
       await login('dokuzuncu@example.com').expect(429);
       await register('onuncu@example.com').expect(429);
+    });
+
+    it('başarılı girişler toplam sayaca yazılmaz; hatalı denemeler yazılır', async () => {
+      const passwordHash = await testApp.app
+        .get(PasswordService)
+        .hash('guclu-bir-sifre');
+      // Toplam sınır 8: aynı IP'den 12 kişi doğru şifreyle girer (kampüs Wi-Fi'si).
+      for (let i = 0; i < 12; i++) {
+        const user = await createUser(testApp.dataSource, { passwordHash });
+        await http()
+          .post('/api/v1/auth/login')
+          .send({ email: user.email, password: 'guclu-bir-sifre' })
+          .expect(200);
+      }
+
+      for (let i = 0; i < 8; i++) {
+        await login(`kisi-${i}@example.com`).expect(401);
+      }
+      await login('dokuzuncu@example.com').expect(429);
+    });
+
+    it('sınır dolunca doğru şifreyle giriş de reddedilir', async () => {
+      const passwordHash = await testApp.app
+        .get(PasswordService)
+        .hash('guclu-bir-sifre');
+      const user = await createUser(testApp.dataSource, { passwordHash });
+      for (let i = 0; i < 8; i++) {
+        await login(`kisi-${i}@example.com`).expect(401);
+      }
+
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ email: user.email, password: 'guclu-bir-sifre' })
+        .expect(429);
+    });
+
+    it('başarılı kayıtlar her zaman sayılır (tek IP sınırsız hesap açamaz)', async () => {
+      for (let i = 0; i < 8; i++) {
+        await register(`yeni-${i}@example.com`).expect(201);
+      }
+
+      await register('dokuzuncu@example.com').expect(429);
+      expect(testApp.mail.sentTo('dokuzuncu@example.com')).toHaveLength(0);
+    });
+
+    it('şifremi unuttum istekleri her zaman sayılır (hep 204 döner)', async () => {
+      const forgot = (email: string) =>
+        http().post('/api/v1/auth/forgot-password').send({ email });
+      for (let i = 0; i < 8; i++) {
+        await forgot(`adres-${i}@example.com`).expect(204);
+      }
+
+      await forgot('dokuzuncu@example.com').expect(429);
+    });
+
+    it('doğrulama hatasıyla biten denemeler de sayılır', async () => {
+      for (let i = 0; i < 8; i++) {
+        await http()
+          .post('/api/v1/auth/login')
+          .send({ email: `gecersiz-${i}`, password: 'sifre' })
+          .expect(400);
+      }
+
+      await login('dokuzuncu@example.com').expect(429);
+    });
+
+    it('oturumlu uçlardaki başarılı istekler toplam sayaca yazılmaz', async () => {
+      // 5 kullanıcı × 2 başarılı yeniden gönderme = 10 istek; toplam sınır 8.
+      for (let i = 0; i < 5; i++) {
+        const cookie = await sessionCookie(
+          testApp.app,
+          await createUser(testApp.dataSource),
+        );
+        for (let j = 0; j < 2; j++) {
+          await http()
+            .post('/api/v1/auth/resend-verification')
+            .set('Cookie', cookie)
+            .expect(204);
+        }
+      }
+
+      await login('kisi@example.com').expect(401);
+    });
+
+    it('aynı anda gönderilen hatalı denemeler sınırı aşamaz', async () => {
+      const responses = await Promise.all(
+        Array.from({ length: 12 }, (_, i) => login(`kisi-${i}@example.com`)),
+      );
+
+      const statuses = responses.map((response) => response.status);
+      expect(statuses.filter((status) => status === 401)).toHaveLength(8);
+      expect(statuses.filter((status) => status === 429)).toHaveLength(4);
     });
 
     it('bu uçlardaki istekler genel sınırdan düşmez', async () => {

@@ -17,6 +17,18 @@ import { RateLimitStore } from './rate-limit.store.js';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
+/**
+ * Başarılı isteği IP başına toplam sayaca yazılmayan uçlar (plan 7.2.3, karar #20).
+ * `register` ve `forgot-password` burada yoktur, her istekleri sayılır: ikisi de oturumsuz
+ * çağrılır ve e-posta gönderir; `forgot-password` adres kayıtlı olmasa da 204 döner.
+ */
+const SUCCESS_NOT_COUNTED: ReadonlySet<RateLimitKind> = new Set<RateLimitKind>([
+  'login',
+  'reset-password',
+  'resend-verification',
+  'change-password',
+]);
+
 /** [sayaç anahtarı, sınır, pencere (ms; verilmezse bir dakika)] */
 type Counter = [key: string, limit: number, windowMs?: number];
 
@@ -26,7 +38,7 @@ type Counter = [key: string, limit: number, windowMs?: number];
  * | Uç                                  | Sayaç neye göre                 | Pencere  |
  * |-------------------------------------|---------------------------------|----------|
  * | @RateLimit işaretli uçlar           | IP + e-posta (bkz. subjectOf)   | 1 dakika |
- * | @RateLimit işaretli uçların toplamı | IP                              | 1 dakika |
+ * | @RateLimit işaretli uçların toplamı | IP; yalnızca başarısız denemeler | 1 dakika |
  * | şifremi unuttum (ek sınır)          | e-posta, IP'den bağımsız        | 1 saat   |
  * | diğer uçlar, oturum varsa           | kullanıcı                       | 1 dakika |
  * | diğer uçlar, oturum yoksa           | IP                              | 1 dakika |
@@ -38,6 +50,10 @@ type Counter = [key: string, limit: number, windowMs?: number];
  * Giriş sınırı IP + e-postaya göre sayıldığı için aynı ağdaki (kampüs, yurt) farklı kişiler
  * birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur.
  * Sınır aşılınca 429 TOO_MANY_REQUESTS ve `Retry-After` (saniye) döner.
+ *
+ * Toplam (IP) sayacı ortak IP'lerde doğru şifreyle girenlerle dolmasın diye yalnızca başarısız
+ * denemeleri tutar. İstek gelince sayılır, yanıt başarılıysa geri düşülür (bkz. SUCCESS_NOT_COUNTED);
+ * tersi yapılsaydı aynı anda gönderilen istekler sonuçları belli olana kadar sınırsız geçerdi.
  */
 @Injectable()
 export class RateLimitGuard implements CanActivate {
@@ -86,17 +102,24 @@ export class RateLimitGuard implements CanActivate {
 
     // Sayaçlar sırayla işlenir ve ilk aşılan sınırda durulur. Toplam (IP) sayacı önce gelir:
     // sınırı aşmış bir IP, her istekte başka e-posta yazarak yeni sayaç açtıramaz.
+    const now = Date.now();
+    const response = context.switchToHttp().getResponse<Response>();
     let retryAfter = 0;
     for (const [key, limit, windowMs] of this.countersFor(request, kind)) {
-      retryAfter = this.store.hit(key, limit, Date.now(), windowMs);
+      retryAfter = this.store.hit(key, limit, now, windowMs);
       if (retryAfter > 0) break;
     }
-    if (retryAfter === 0) return true;
+    if (retryAfter === 0) {
+      if (kind && SUCCESS_NOT_COUNTED.has(kind)) {
+        const authIpKey = this.authIpKey(request);
+        response.once('finish', () => {
+          if (response.statusCode < 400) this.store.refund(authIpKey, now);
+        });
+      }
+      return true;
+    }
 
-    context
-      .switchToHttp()
-      .getResponse<Response>()
-      .header('Retry-After', String(retryAfter));
+    response.header('Retry-After', String(retryAfter));
     throw new AppException(
       ErrorCode.TooManyRequests,
       'Çok fazla istek gönderdiniz. Biraz sonra tekrar deneyin.',
@@ -104,17 +127,25 @@ export class RateLimitGuard implements CanActivate {
     );
   }
 
+  /** `request.ip`, TRUST_PROXY ayarına göre gerçek IP'dir (bkz. app.setup.ts). */
+  private ipOf(request: Request): string {
+    return request.ip ?? 'bilinmeyen';
+  }
+
+  private authIpKey(request: Request): string {
+    return `auth-ip:${this.ipOf(request)}`;
+  }
+
   private countersFor(
     request: Request,
     kind: RateLimitKind | undefined,
   ): Counter[] {
-    // `request.ip`, TRUST_PROXY ayarına göre gerçek IP'dir (bkz. app.setup.ts).
-    const ip = request.ip ?? 'bilinmeyen';
+    const ip = this.ipOf(request);
 
     if (kind) {
       const own = `${kind}:${this.subjectOf(kind, request, ip)}`;
       const counters: Counter[] = [
-        [`auth-ip:${ip}`, this.limits.authIp],
+        [this.authIpKey(request), this.limits.authIp],
         [own, this.limits[kind]],
       ];
       const email = this.emailOf(request);
