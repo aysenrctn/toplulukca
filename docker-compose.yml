@@ -1,9 +1,13 @@
-# Yerel geliştirme ortamı: veritabanı, backend (API) ve Mailpit (sahte posta kutusu).
+# YALNIZCA YEREL GELİŞTİRME İÇİNDİR; canlıda kullanılmaz (NODE_ENV=development, Swagger açık,
+# JWT_SECRET boşsa her açılışta değişir).
+# İçinde: veritabanı, backend (API) ve Mailpit (sahte posta kutusu).
 # Başlatmak için: cp .env.example .env && docker compose up -d --build
+# Backend'i npm run start:dev ile çalıştırıyorsanız yalnızca: docker compose up -d db mailpit
 #   API:          http://localhost:3000/api/v1/health   (port: BACKEND_PORT)
 #   API dokümanı: http://localhost:3000/api/docs
 #   Posta kutusu: http://localhost:8025                 (port: MAILPIT_UI_PORT)
-# Portlar varsayılan olarak yalnızca bu bilgisayara açıktır (BIND_ADDRESS, bkz. .env.example).
+# Portlar yalnızca bu bilgisayara açıktır. Veritabanı ve Mailpit her zaman öyle kalır; yalnızca
+# API, telefondan denemek için BACKEND_BIND_ADDRESS ile ağa açılabilir (bkz. .env.example).
 # Frontend servisi frontend ekibi tarafından eklenecek.
 services:
   db:
@@ -15,7 +19,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -30,9 +34,9 @@ services:
     container_name: toplulukca-mailpit
     restart: unless-stopped
     ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:${MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
       # Backend'i Docker dışında (npm run start:dev) çalıştıranlar için SMTP: localhost:1025
-      - "${BIND_ADDRESS:-127.0.0.1}:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
@@ -65,6 +69,7 @@ services:
       SEED_PLATFORM_ADMIN_EMAIL: ${SEED_PLATFORM_ADMIN_EMAIL:-yonetici@toplulukca.localhost}
       SEED_PLATFORM_ADMIN_PASSWORD: ${SEED_PLATFORM_ADMIN_PASSWORD:-}
       SEED_PLATFORM_ADMIN_NAME: ${SEED_PLATFORM_ADMIN_NAME:-Platform Yöneticisi}
+      SEED_SAMPLE_DATA: "true"
     # Açılışta bekleyen migration'lar çalıştırılır, sonra API başlar.
     command:
       - sh
@@ -74,7 +79,7 @@ services:
         node node_modules/typeorm/cli.js -d dist/database/data-source.js migration:run &&
         exec node dist/main.js
     ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-3000}:3000"
+      - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-3000}:3000"
 
 volumes:
   db-data:

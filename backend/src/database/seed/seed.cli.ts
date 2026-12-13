@@ -18,12 +18,14 @@ export function readSeedOptions(env: NodeJS.ProcessEnv): SeedOptions {
     );
   }
 
-  // Örnek topluluklar canlıda varsayılan olarak oluşturulmaz.
-  const sampleSetting = env.SEED_SAMPLE_DATA?.trim().toLowerCase();
-  const sampleData =
-    sampleSetting === undefined || sampleSetting === ''
-      ? env.NODE_ENV !== 'production'
-      : sampleSetting === 'true';
+  // Örnek topluluklar yalnızca açıkça istenirse oluşturulur (Swagger'la aynı ilke):
+  // NODE_ENV unutulsa bile canlıda sahte topluluklar keşifte görünmez. Geliştirme
+  // .env örneğinde ve compose'da true yazılıdır. Yanlış yazılmış değer sessizce yok sayılmaz.
+  const sampleSetting = env.SEED_SAMPLE_DATA?.trim() ?? '';
+  if (!['', 'true', 'false'].includes(sampleSetting)) {
+    throw new Error('SEED_SAMPLE_DATA true ya da false olmalı.');
+  }
+  const sampleData = sampleSetting === 'true';
 
   return {
     adminEmail,

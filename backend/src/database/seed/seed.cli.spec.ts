@@ -7,32 +7,36 @@ describe('readSeedOptions', () => {
     expect(() => readSeedOptions({})).toThrow('SEED_PLATFORM_ADMIN_EMAIL');
   });
 
-  it('varsayılan ad ve geliştirmede örnek veri', () => {
+  it('varsayılan ad; örnek veri istenmedikçe kapalı', () => {
     expect(readSeedOptions({ ...base, NODE_ENV: 'development' })).toEqual({
       adminEmail: 'yonetici@example.com',
       adminPassword: undefined,
       adminName: 'Platform Yöneticisi',
-      sampleData: true,
+      sampleData: false,
     });
   });
 
-  it('canlıda örnek veri yalnızca açıkça istenirse oluşturulur', () => {
+  it('NODE_ENV unutulsa bile örnek veri kendiliğinden açılmaz', () => {
+    expect(readSeedOptions(base).sampleData).toBe(false);
+    expect(readSeedOptions({ ...base, SEED_SAMPLE_DATA: '' }).sampleData).toBe(
+      false,
+    );
+  });
+
+  it('yalnızca SEED_SAMPLE_DATA=true örnek veriyi açar', () => {
     expect(
-      readSeedOptions({ ...base, NODE_ENV: 'production' }).sampleData,
-    ).toBe(false);
-    expect(
-      readSeedOptions({
-        ...base,
-        NODE_ENV: 'production',
-        SEED_SAMPLE_DATA: 'true',
-      }).sampleData,
+      readSeedOptions({ ...base, SEED_SAMPLE_DATA: 'true' }).sampleData,
     ).toBe(true);
     expect(
-      readSeedOptions({
-        ...base,
-        NODE_ENV: 'development',
-        SEED_SAMPLE_DATA: 'false',
-      }).sampleData,
+      readSeedOptions({ ...base, SEED_SAMPLE_DATA: 'false' }).sampleData,
     ).toBe(false);
+  });
+
+  it('yanlış yazılmış SEED_SAMPLE_DATA değerini reddeder', () => {
+    for (const value of ['evet', '1', 'TRUE', 'yes']) {
+      expect(() =>
+        readSeedOptions({ ...base, SEED_SAMPLE_DATA: value }),
+      ).toThrow('SEED_SAMPLE_DATA');
+    }
   });
 });

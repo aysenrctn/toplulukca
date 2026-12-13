@@ -10,9 +10,10 @@ NestJS + TypeScript, PostgreSQL 17, TypeORM. Ayrıntılı plan: [`docs/backend-p
 ## İlk kurulum
 
 ```bash
-# repo kökünde: veritabanını başlat
+# repo kökünde: yalnızca veritabanını ve Mailpit'i başlat
+# (backend'i burada npm ile çalıştıracağız; "docker compose up -d" backend'i de 3000'de açar ve port çakışır)
 cp .env.example .env
-docker compose up -d db
+docker compose up -d db mailpit
 
 # backend klasöründe
 cd backend
@@ -21,7 +22,7 @@ cp .env.example .env      # kullanıcı adı/parola kökteki .env ile aynı olma
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 npm install
 npm run migration:run     # tabloları oluşturur
-npm run seed              # platform yöneticisi + 2 örnek topluluk (önce .env'de SEED_* satırları)
+npm run seed              # platform yöneticisi; SEED_SAMPLE_DATA=true ise 2 örnek topluluk (önce .env'de SEED_* satırları)
 npm run start:dev         # http://localhost:3000/api/v1/health
 ```
 
@@ -29,7 +30,7 @@ API dokümanı (Swagger) geliştirmede `http://localhost:3000/api/docs` adresind
 
 ## Docker ile çalıştırma
 
-Backend'i bilgisayara Node kurmadan, veritabanı ve Mailpit'le birlikte açmak için repo kökünde:
+`docker-compose.yml` **yalnızca yerel geliştirme içindir**; canlıda kullanılmaz (içinde `NODE_ENV=development`, açık Swagger ve her açılışta değişebilen `JWT_SECRET` var). Backend'i bilgisayara Node kurmadan, veritabanı ve Mailpit'le birlikte açmak için repo kökünde:
 
 ```bash
 cp .env.example .env
@@ -43,8 +44,9 @@ docker compose exec backend node dist/database/seed/seed.cli.js   # isteğe bağ
 | API dokümanı | `http://localhost:3000/api/docs` |
 | Mailpit (gönderilen e-postalar) | `http://localhost:8025` |
 
-- Portlar varsayılan olarak yalnızca bu bilgisayara açıktır (`BIND_ADDRESS=127.0.0.1`); aynı ağdaki başkası veritabanına ya da Mailpit'teki şifre sıfırlama bağlantılarına ulaşamaz. Telefondan denemek için kökteki `.env`'de geçici olarak `BIND_ADDRESS=0.0.0.0` yazın.
-- Seed, adresi doğrulanmamış bir hesabı platform yöneticisi yapmaz; seed'den sonra `SEED_PLATFORM_ADMIN_PASSWORD` satırı `.env`'den silinebilir.
+- Portlar yalnızca bu bilgisayara açıktır. Veritabanı ve Mailpit her zaman öyle kalır; aynı ağdaki başkası veritabanına ya da Mailpit'teki şifre sıfırlama bağlantılarına ulaşamaz. Frontend'i telefondan denemek için yalnızca API ağa açılabilir: kökteki `.env`'de geçici olarak `BACKEND_BIND_ADDRESS=0.0.0.0`, iş bitince `127.0.0.1`.
+- Seed, adresi doğrulanmamış bir hesabı platform yöneticisi yapmaz. Örnek topluluklar yalnızca `SEED_SAMPLE_DATA=true` iken oluşur (compose'da açık).
+- Seed'den sonra `SEED_PLATFORM_ADMIN_PASSWORD` satırını kökteki `.env`'den silin ve `docker compose up -d` çalıştırın: şifre, konteyner yeniden oluşturulana kadar ortamında kalır (`docker inspect` ile görülebilir).
 - Backend konteyneri açılışta bekleyen migration'ları çalıştırır, sonra API'yi başlatır.
 - `JWT_SECRET` kökteki `.env`'de boşsa konteyner her başladığında rastgele üretilir; yeniden başlatınca oturumlar düşer.
 - Backend'i Docker dışında (`npm run start:dev`) çalıştırırken e-postaları Mailpit'te görmek için `backend/.env`'de: `MAIL_TRANSPORT=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025`.

@@ -4,18 +4,22 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { API_PREFIX, setupApp } from './app.setup.js';
-import { type EnvironmentVariables, NodeEnv } from './config/env.validation.js';
-import { setupSwagger, SWAGGER_PATH } from './swagger.js';
+import type { EnvironmentVariables } from './config/env.validation.js';
+import { isSwaggerEnabled, setupSwagger, SWAGGER_PATH } from './swagger.js';
 
 async function bootstrap(): Promise<void> {
   const app = setupApp(await NestFactory.create(AppModule));
   const config = app.get(ConfigService<EnvironmentVariables, true>);
   const port = config.get('PORT', { infer: true });
-  // İki koşul birden: açıkça istenmiş olmalı ve canlı ortam olmamalı.
-  const swaggerEnabled =
-    config.get('SWAGGER_ENABLED', { infer: true }) === 'true' &&
-    config.get('NODE_ENV', { infer: true }) !== NodeEnv.Production;
+  const swagger = isSwaggerEnabled({
+    NODE_ENV: config.get('NODE_ENV', { infer: true }),
+    SWAGGER_ENABLED: config.get('SWAGGER_ENABLED', { infer: true }),
+  });
+  const swaggerEnabled = swagger.enabled;
 
+  if (swagger.warning) {
+    Logger.warn(swagger.warning, 'Bootstrap');
+  }
   if (swaggerEnabled) {
     setupSwagger(app);
   }
