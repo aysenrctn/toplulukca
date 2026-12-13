@@ -5,6 +5,9 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Serbest metinli `application_note` kalkar; yerini topluluğun soruları
  * (`application_questions`) ve başvurudaki cevaplar (`application_answers`) alır.
  * Eski notlar taşınmaz: bir soruya karşılık gelmezler.
+ *
+ * Dikkat: `down`, toplulukların sorularını ve başvurulardaki cevapları kalıcı olarak siler;
+ * geri alınan migration yeniden uygulandığında bu veriler geri gelmez.
  */
 export class AddApplicationQuestions1797170981459 implements MigrationInterface {
   name = 'AddApplicationQuestions1797170981459';

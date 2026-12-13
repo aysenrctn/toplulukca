@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { AppException, notFound } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { isUniqueViolation } from '../../common/utils/db-errors.js';
@@ -61,6 +61,7 @@ interface MyMembershipRow {
   name: string;
   slug: string;
   brand_color: BrandColor;
+  is_active: boolean;
 }
 
 /**
@@ -103,7 +104,9 @@ export class MembershipsService {
    * Liste yanıtları için: sayfadaki bütün toplulukların durumunu tek sorguyla getirir.
    * Verilen her topluluk kimliği sonuçta yer alır; satırı olmayanlar `NONE` olur.
    * Durum, kullanıcının o topluluktaki en son satırından okunur: reddedilip yeniden
-   * başvuran `PENDING`, ayrılan ya da başvurusunu geri çeken `NONE` görür.
+   * başvuran `PENDING`, ayrılan `NONE` görür. Geri çekilen başvurunun satırı silindiği
+   * için ondan önceki satır geçerli olur: ilk kez başvurup geri çeken `NONE`, daha önce
+   * reddedilmiş olan yine `REJECTED` görür ("daha önce reddedildin, yeniden başvurabilirsin").
    */
   async getViewerStates(
     userId: string | null,
@@ -161,11 +164,13 @@ export class MembershipsService {
       : null;
     if (!community) throw notFound();
 
+    // Önce "zaten başvurusu var mı" sorulur: bekleyen başvurusu olan kişi, cevapları
+    // eksik gönderse de 400 yerine asıl nedeni (409) görür.
+    await this.assertNoActiveMembership(user.id, community.id);
     const applicationAnswers = matchAnswers(
       community.applicationQuestions,
       answers,
     );
-    await this.assertNoActiveMembership(user.id, community.id);
 
     try {
       const membership = await this.memberships.save({
@@ -211,78 +216,121 @@ export class MembershipsService {
 
   /**
    * Topluluktan ayrılır (`LEFT`). Yönetici ayrılırken rolü ve izinleri de düşer.
-   * Topluluğun son yöneticisi ve ADMINS iznine sahip son yöneticisi ayrılamaz
-   * (plan 3.4, 7.5). Yönetici kadrosunu değiştiren işlemler topluluk satırını
-   * kilitler; aynı anda ayrılmak isteyen son iki yöneticiden yalnızca biri ayrılabilir.
+   * Topluluğun tek yöneticisi ayrılamaz (`LAST_ADMIN_CANNOT_LEAVE`); başka yönetici var
+   * ama ADMINS izni yalnızca ayrılmak isteyendeyse o da ayrılamaz (`LAST_ADMIN_MANAGER`).
+   * İkisi birden geçerliyse ilki döner (plan 3.4, 7.5).
+   *
+   * Yönetici kadrosunu değiştiren işlemler topluluk satırını kilitler; aynı anda
+   * ayrılmak isteyen son iki yöneticiden yalnızca biri ayrılabilir. Sıradan üye kilit
+   * almaz. Kilit `FOR NO KEY UPDATE` türündedir: topluluğa o sırada yazılan başvuru ve
+   * etkinlik satırlarının yabancı anahtar kontrolünü bekletmez.
    */
   async leave(userId: string, communitySlug: string): Promise<void> {
-    if (!isSlug(communitySlug)) throw notFound();
-    await this.dataSource.transaction(async (tx) => {
-      const community = await tx.findOne(Community, {
-        where: { slug: communitySlug },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!community) throw notFound();
+    const community = isSlug(communitySlug)
+      ? await this.communities.findOneBy({ slug: communitySlug })
+      : null;
+    if (!community) throw notFound();
 
-      const own = await tx.findOneBy(Membership, {
-        communityId: community.id,
+    if (await this.leaveAsMember(userId, community.id)) return;
+    // Üye olmayan kişi için kilit alınmaz; doğrudan 404.
+    const isMember = await this.isApprovedMember(userId, community.id);
+    if (!isMember) throw notFound();
+    await this.dataSource.transaction((tx) =>
+      this.leaveAsAdmin(tx, userId, community.id),
+    );
+  }
+
+  /**
+   * Sıradan üyeyi tek, koşullu bir güncellemeyle çıkarır. Koşula `role = MEMBER` dahildir:
+   * kişi yöneticiyse (ya da bu arada yönetici yapıldıysa) satır değişmez ve `false` döner.
+   */
+  private async leaveAsMember(
+    userId: string,
+    communityId: string,
+  ): Promise<boolean> {
+    const result = await this.memberships.update(
+      {
+        communityId,
         userId,
         status: MembershipStatus.Approved,
-      });
-      if (!own) throw notFound();
+        role: MembershipRole.Member,
+      },
+      { status: MembershipStatus.Left },
+    );
+    return Boolean(result.affected);
+  }
 
-      if (own.role === MembershipRole.Admin) {
-        const otherAdmins = (
-          await tx.find(Membership, {
-            select: { id: true },
-            where: {
-              communityId: community.id,
-              status: MembershipStatus.Approved,
-              role: MembershipRole.Admin,
-            },
-          })
-        ).filter((admin) => admin.id !== own.id);
-        if (otherAdmins.length === 0) {
+  private async leaveAsAdmin(
+    tx: EntityManager,
+    userId: string,
+    communityId: string,
+  ): Promise<void> {
+    await tx.findOneOrFail(Community, {
+      select: { id: true },
+      where: { id: communityId },
+      lock: { mode: 'for_no_key_update' },
+    });
+
+    // Kilit alındıktan sonra okunur: bu noktadan sonra yönetici kadrosu değişemez.
+    const own = await tx.findOneBy(Membership, {
+      communityId,
+      userId,
+      status: MembershipStatus.Approved,
+    });
+    if (!own) throw notFound();
+
+    if (own.role === MembershipRole.Admin) {
+      const otherAdmins = (
+        await tx.find(Membership, {
+          select: { id: true },
+          where: {
+            communityId,
+            status: MembershipStatus.Approved,
+            role: MembershipRole.Admin,
+          },
+        })
+      ).filter((admin) => admin.id !== own.id);
+      if (otherAdmins.length === 0) {
+        throw new AppException(
+          ErrorCode.LastAdminCannotLeave,
+          'Topluluğun tek yöneticisi olduğunuz için ayrılamazsınız. Önce başka bir üyeyi yönetici yapın.',
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const ownsAdminsPermission = await tx.existsBy(AdminPermission, {
+        membershipId: own.id,
+        permission: CommunityPermission.Admins,
+      });
+      if (ownsAdminsPermission) {
+        const anotherManager = await tx.existsBy(AdminPermission, {
+          membershipId: In(otherAdmins.map((admin) => admin.id)),
+          permission: CommunityPermission.Admins,
+        });
+        if (!anotherManager) {
           throw new AppException(
-            ErrorCode.LastAdminCannotLeave,
-            'Topluluğun tek yöneticisi olduğunuz için ayrılamazsınız. Önce başka bir üyeyi yönetici yapın.',
+            ErrorCode.LastAdminManager,
+            'Yönetici atayabilen tek kişi sizsiniz. Ayrılmadan önce bu izni başka bir yöneticiye verin.',
             HttpStatus.CONFLICT,
           );
         }
-
-        const ownsAdminsPermission = await tx.existsBy(AdminPermission, {
-          membershipId: own.id,
-          permission: CommunityPermission.Admins,
-        });
-        if (ownsAdminsPermission) {
-          const anotherManager = await tx.existsBy(AdminPermission, {
-            membershipId: In(otherAdmins.map((admin) => admin.id)),
-            permission: CommunityPermission.Admins,
-          });
-          if (!anotherManager) {
-            throw new AppException(
-              ErrorCode.LastAdminManager,
-              'Yönetici atayabilen tek kişi sizsiniz. Ayrılmadan önce bu izni başka bir yöneticiye verin.',
-              HttpStatus.CONFLICT,
-            );
-          }
-        }
-        await tx.delete(AdminPermission, { membershipId: own.id });
       }
+      await tx.delete(AdminPermission, { membershipId: own.id });
+    }
 
-      // Rol de düşer: ayrılan satır ADMIN kalamaz (CHK_memberships_admin_is_approved).
-      await tx.update(
-        Membership,
-        { id: own.id },
-        { status: MembershipStatus.Left, role: MembershipRole.Member },
-      );
-    });
+    // Rol de düşer: ayrılan satır ADMIN kalamaz (CHK_memberships_admin_is_approved).
+    await tx.update(
+      Membership,
+      { id: own.id },
+      { status: MembershipStatus.Left, role: MembershipRole.Member },
+    );
   }
 
   /**
    * "Hesabım" için: kullanıcının topluluklardaki durumu, en yeni başvuru önce.
-   * Topluluk başına en son satır alınır; ayrıldığı ya da başvurusunu geri çektiği
-   * topluluklar listede yer almaz.
+   * Topluluk başına en son satır alınır; ayrıldığı topluluklar listede yer almaz.
+   * Pasif topluluk da listelenir (kişi hâlâ üyesidir); sayfası 404 döndüğü için
+   * `isActive` ile ayırt edilir.
    */
   async findMine(
     userId: string,
@@ -296,7 +344,7 @@ export class MembershipsService {
     const { skip, take } = skipTake(query);
 
     const rows: MyMembershipRow[] = await this.dataSource.query(
-      `SELECT m.status, m.role, m.created_at, c.name, c.slug, c.brand_color
+      `SELECT m.status, m.role, m.created_at, c.name, c.slug, c.brand_color, c.is_active
        FROM (${latestPerCommunity}) m
        JOIN communities c ON c.id = m.community_id
        WHERE m.status <> 'LEFT'
@@ -316,6 +364,7 @@ export class MembershipsService {
           name: row.name,
           slug: row.slug,
           brandColor: row.brand_color,
+          isActive: row.is_active,
         },
         status: row.status,
         role: row.status === MembershipStatus.Approved ? row.role : null,

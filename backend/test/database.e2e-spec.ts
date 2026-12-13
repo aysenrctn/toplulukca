@@ -8,6 +8,7 @@ import { Event } from '../src/modules/events/entities/event.entity.js';
 import type { BrandColor } from '../src/modules/communities/brand-colors.js';
 import { CommunityPermission } from '../src/modules/memberships/community-permission.js';
 import { AdminPermission } from '../src/modules/memberships/entities/admin-permission.entity.js';
+import { grantAllPermissions } from '../src/modules/memberships/grant-all-permissions.js';
 import {
   Membership,
   MembershipRole,
@@ -243,6 +244,82 @@ describe('Veritabanı şeması ve kuralları', () => {
       expect(
         byPermission.get(CommunityPermission.Events)?.grantedAt,
       ).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('grantAllPermissions', () => {
+    const permissionsOf = (membershipId: string) =>
+      dataSource.getRepository(AdminPermission).find({
+        where: { membershipId },
+        order: { permission: 'ASC' },
+      });
+
+    async function adminMembership() {
+      const user = await createUser(dataSource);
+      const community = await createCommunity(dataSource);
+      return createAdmin(dataSource, community.id, user.id, []);
+    }
+
+    it('beş izni de verir; veren belirtilmezse boş kalır', async () => {
+      const membership = await adminMembership();
+
+      await grantAllPermissions(dataSource.manager, membership.id);
+
+      const rows = await permissionsOf(membership.id);
+      expect(rows.map((row) => row.permission)).toEqual([
+        'MEMBERS',
+        'EVENTS',
+        'ANNOUNCEMENTS',
+        'COMMUNITY',
+        'ADMINS',
+      ]);
+      expect(rows.every((row) => row.grantedById === null)).toBe(true);
+    });
+
+    it('veren kişi belirtilirse onu kaydeder', async () => {
+      const membership = await adminMembership();
+      const granter = await createUser(dataSource);
+
+      await grantAllPermissions(dataSource.manager, membership.id, granter.id);
+
+      const rows = await permissionsOf(membership.id);
+      expect(rows).toHaveLength(5);
+      expect(rows.every((row) => row.grantedById === granter.id)).toBe(true);
+    });
+
+    it('tekrar çağrılabilir; var olan izne ve onu verene dokunmaz', async () => {
+      const membership = await adminMembership();
+      const granter = await createUser(dataSource);
+      await grantPermissions(
+        dataSource,
+        membership.id,
+        [CommunityPermission.Events],
+        granter.id,
+      );
+
+      await grantAllPermissions(dataSource.manager, membership.id);
+      await grantAllPermissions(dataSource.manager, membership.id);
+
+      const rows = await permissionsOf(membership.id);
+      expect(rows).toHaveLength(5);
+      const granters = new Map(
+        rows.map((row) => [row.permission, row.grantedById]),
+      );
+      expect(granters.get(CommunityPermission.Events)).toBe(granter.id);
+      expect(granters.get(CommunityPermission.Admins)).toBe(null);
+    });
+
+    it("çağıranın transaction'ına katılır: geri alınırsa izin de yazılmaz", async () => {
+      const membership = await adminMembership();
+
+      await expect(
+        dataSource.transaction(async (manager) => {
+          await grantAllPermissions(manager, membership.id);
+          throw new Error('geri al');
+        }),
+      ).rejects.toThrow('geri al');
+
+      expect(await permissionsOf(membership.id)).toEqual([]);
     });
   });
 

@@ -371,6 +371,25 @@ describe('Başvuru ve üyelik', () => {
         ]);
       });
 
+      it('bekleyen başvurusu olan, cevapları eksik gönderse de 409 alır', async () => {
+        const { cookie } = await signedIn();
+        const { community, questions } = await communityWithQuestions();
+        await apply(cookie, community.slug, {
+          answers: questions.map((question) => ({
+            questionId: question.id,
+            answer: 'Cevap',
+          })),
+        }).expect(201);
+
+        const response = await apply(cookie, community.slug, {
+          answers: [],
+        }).expect(409);
+
+        expect(response.body).toMatchObject({
+          code: 'MEMBERSHIP_ALREADY_PENDING',
+        });
+      });
+
       it('sorusu olmayan topluluğa cevap gönderilirse 400 döner', async () => {
         const { cookie } = await signedIn();
         const community = await createCommunity(ds());
@@ -598,6 +617,67 @@ describe('Başvuru ve üyelik', () => {
       expect(remaining).toBe(1);
     });
 
+    describe('kilit', () => {
+      // Kilit beklenirse istek sonsuza dek asılı kalmasın: 3 saniyede hata versin.
+      const leaveSoon = (cookie: string, slug: string) =>
+        leave(cookie, slug).timeout(3000);
+
+      /** Topluluk satırını verilen türde kilitleyip `run` bitene kadar tutar. */
+      async function whileCommunityLocked(
+        communityId: string,
+        lock: 'FOR UPDATE' | 'FOR KEY SHARE',
+        run: () => Promise<void>,
+      ) {
+        const runner = ds().createQueryRunner();
+        await runner.startTransaction();
+        try {
+          await runner.query(
+            `SELECT 1 FROM communities WHERE id = $1 ${lock}`,
+            [communityId],
+          );
+          await run();
+        } finally {
+          await runner.rollbackTransaction();
+          await runner.release();
+        }
+      }
+
+      it('sıradan üyenin ayrılması topluluk satırını kilitlemez', async () => {
+        const { user, cookie } = await signedIn();
+        const community = await createCommunity(ds());
+        await createMembership(ds(), community.id, user.id);
+
+        // Satır başka bir işlemde kilitliyken bile üye beklemeden ayrılır.
+        await whileCommunityLocked(community.id, 'FOR UPDATE', async () => {
+          await leaveSoon(cookie, community.slug).expect(204);
+        });
+
+        expect((await rowsOf(user.id, community.id))[0].status).toBe('LEFT');
+      });
+
+      it('üye olmayan kişinin isteği de kilit beklemeden 404 döner', async () => {
+        const { cookie } = await signedIn();
+        const community = await createCommunity(ds());
+
+        await whileCommunityLocked(community.id, 'FOR UPDATE', async () => {
+          await leaveSoon(cookie, community.slug).expect(404);
+        });
+      });
+
+      it('yöneticinin ayrılması, topluluğa o sırada yazılan satırların yabancı anahtar kilidini beklemez', async () => {
+        const leaving = await signedIn();
+        const staying = await signedIn();
+        const community = await createCommunity(ds());
+        await createAdmin(ds(), community.id, leaving.user.id);
+        await createAdmin(ds(), community.id, staying.user.id);
+
+        // Başvuru ya da etkinlik INSERT'i topluluk satırına FOR KEY SHARE kilidi koyar.
+        await whileCommunityLocked(community.id, 'FOR KEY SHARE', async () => {
+          await leaveSoon(leaving.cookie, community.slug).expect(204);
+        });
+      });
+    });
+
     it('başka topluluktaki yöneticilik bu topluluktan ayrılmayı etkilemez', async () => {
       const { user, cookie } = await signedIn();
       const managed = await createCommunity(ds());
@@ -660,13 +740,19 @@ describe('Başvuru ve üyelik', () => {
               name: 'Bekleyen',
               slug: pending.slug,
               brandColor: pending.brandColor,
+              isActive: true,
             },
             status: 'PENDING',
             role: null,
             appliedAt: at(1).toISOString(),
           },
           {
-            community: { name: 'Üye', slug: member.slug, brandColor: 'mint' },
+            community: {
+              name: 'Üye',
+              slug: member.slug,
+              brandColor: 'mint',
+              isActive: true,
+            },
             status: 'APPROVED',
             role: 'MEMBER',
             appliedAt: at(2).toISOString(),
@@ -676,6 +762,7 @@ describe('Başvuru ve üyelik', () => {
               name: 'Yönetilen',
               slug: managed.slug,
               brandColor: managed.brandColor,
+              isActive: true,
             },
             status: 'APPROVED',
             role: 'ADMIN',
@@ -686,6 +773,7 @@ describe('Başvuru ve üyelik', () => {
               name: 'Reddedilen',
               slug: rejected.slug,
               brandColor: rejected.brandColor,
+              isActive: true,
             },
             status: 'REJECTED',
             role: null,
@@ -727,6 +815,55 @@ describe('Başvuru ve üyelik', () => {
         items: [],
         meta: { page: 1, limit: 20, total: 0 },
       });
+    });
+
+    it('pasif topluluktaki üyelik de listelenir; isActive ile ayırt edilir', async () => {
+      const { user, cookie } = await signedIn();
+      const inactive = await createCommunity(ds(), { isActive: false });
+      await createMembership(ds(), inactive.id, user.id);
+
+      const response = await mine(cookie).expect(200);
+
+      expect(response.body).toMatchObject({
+        items: [
+          {
+            community: { slug: inactive.slug, isActive: false },
+            status: 'APPROVED',
+          },
+        ],
+        meta: { total: 1 },
+      });
+    });
+
+    it('reddedilip yeniden başvuran ve başvurusunu geri çeken kullanıcı yine REJECTED görür', async () => {
+      const { user, cookie } = await signedIn();
+      const community = await createCommunity(ds());
+      const rejected = await createMembership(ds(), community.id, user.id, {
+        status: MembershipStatus.Rejected,
+        createdAt: new Date(Date.now() - 60_000),
+      });
+      await apply(cookie, community.slug).expect(201);
+
+      await withdraw(cookie, community.slug).expect(204);
+
+      const rejectedState = {
+        membershipStatus: 'REJECTED',
+        role: null,
+        appliedAt: rejected.createdAt.toISOString(),
+      };
+      const page = await http()
+        .get(`/api/v1/communities/${community.slug}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect((page.body as { viewer: unknown }).viewer).toEqual(rejectedState);
+      expect((await mine(cookie).expect(200)).body).toMatchObject({
+        items: [
+          { status: 'REJECTED', appliedAt: rejected.createdAt.toISOString() },
+        ],
+        meta: { total: 1 },
+      });
+      // Reddedilmiş olmak yeniden başvurmaya engel değildir (karar 3).
+      await apply(cookie, community.slug).expect(201);
     });
 
     it('sayfalanır', async () => {

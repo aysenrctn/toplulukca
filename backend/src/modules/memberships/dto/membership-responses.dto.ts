@@ -26,7 +26,13 @@ export function toViewerMembershipResponse(
 
 /** `GET /me/memberships` öğesi (plan 14.3). */
 export interface MyMembershipResponse {
-  community: { name: string; slug: string; brandColor: BrandColor };
+  community: {
+    name: string;
+    slug: string;
+    brandColor: BrandColor;
+    /** Pasif topluluğun sayfası 404 döner; arayüz bağlantı vermez, "pasif" etiketi gösterir. */
+    isActive: boolean;
+  };
   status: MembershipStatus;
   /** Yalnızca onaylı üyelikte dolu. */
   role: MembershipRole | null;

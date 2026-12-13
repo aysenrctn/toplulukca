@@ -1,6 +1,12 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-/** Plan 3.4 ve 5.4: yönetici izinleri tablosu (karar #7). */
+/**
+ * Plan 3.4 ve 5.4: yönetici izinleri tablosu (karar #7).
+ *
+ * Dikkat: `up`, o an yönetici olan herkese beş izni de verir. Canlıda bu migration geri
+ * alınıp yeniden uygulanırsa, sonradan kısıtlanmış izinler de dahil bütün yöneticiler
+ * yeniden tam yetkili olur ve izinleri kimin verdiği bilgisi kaybolur.
+ */
 export class AddAdminPermissions1797170377421 implements MigrationInterface {
   name = 'AddAdminPermissions1797170377421';
 

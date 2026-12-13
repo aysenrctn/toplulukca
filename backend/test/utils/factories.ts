@@ -12,6 +12,7 @@ import {
   type CommunityPermission,
 } from '../../src/modules/memberships/community-permission.js';
 import { AdminPermission } from '../../src/modules/memberships/entities/admin-permission.entity.js';
+import { grantAllPermissions } from '../../src/modules/memberships/grant-all-permissions.js';
 import {
   Membership,
   MembershipRole,
@@ -129,7 +130,10 @@ export async function createAdmin(
   const membership = await createMembership(dataSource, communityId, userId, {
     role: MembershipRole.Admin,
   });
-  if (permissions.length > 0) {
+  if (permissions === ALL_COMMUNITY_PERMISSIONS) {
+    // Uygulamanın kendi fonksiyonu: seed ve "yönetici ata" ucu da bunu kullanır.
+    await grantAllPermissions(dataSource.manager, membership.id);
+  } else if (permissions.length > 0) {
     await grantPermissions(dataSource, membership.id, permissions);
   }
   return membership;
