@@ -1,6 +1,8 @@
 import { runSeed, SAMPLE_COMMUNITIES } from '../src/database/seed/seed.js';
 import { PasswordService } from '../src/modules/auth/password.service.js';
 import { Community } from '../src/modules/communities/entities/community.entity.js';
+import { ALL_COMMUNITY_PERMISSIONS } from '../src/modules/memberships/community-permission.js';
+import { AdminPermission } from '../src/modules/memberships/entities/admin-permission.entity.js';
 import {
   Membership,
   MembershipRole,
@@ -78,6 +80,26 @@ describe('seed (başlangıç verisi)', () => {
     }
   });
 
+  it('örnek toplulukların yöneticisi 5 iznin hepsiyle başlar; izni platform vermiş sayılır', async () => {
+    await runSeed(testApp.dataSource, passwords, options);
+
+    const memberships = await testApp.dataSource
+      .getRepository(Membership)
+      .find();
+    expect(memberships).toHaveLength(SAMPLE_COMMUNITIES.length);
+
+    for (const membership of memberships) {
+      const permissions = await testApp.dataSource
+        .getRepository(AdminPermission)
+        .findBy({ membershipId: membership.id });
+      expect(permissions.map((row) => row.permission).sort()).toEqual(
+        [...ALL_COMMUNITY_PERMISSIONS].sort(),
+      );
+      // granted_by boş: yalnızca platform yöneticisi geri alabilir (plan 3.4).
+      expect(permissions.every((row) => row.grantedById === null)).toBe(true);
+    }
+  });
+
   it('ikinci kez çalışınca hiçbir şeyi çoğaltmaz ya da değiştirmez', async () => {
     await runSeed(testApp.dataSource, passwords, options);
     const second = await runSeed(testApp.dataSource, passwords, {
@@ -93,6 +115,9 @@ describe('seed (başlangıç verisi)', () => {
     expect(await testApp.dataSource.getRepository(User).count()).toBe(1);
     expect(await testApp.dataSource.getRepository(Community).count()).toBe(2);
     expect(await testApp.dataSource.getRepository(Membership).count()).toBe(2);
+    expect(
+      await testApp.dataSource.getRepository(AdminPermission).count(),
+    ).toBe(2 * ALL_COMMUNITY_PERMISSIONS.length);
 
     const admin = await testApp.dataSource
       .getRepository(User)

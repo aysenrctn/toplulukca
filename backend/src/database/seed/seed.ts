@@ -13,6 +13,7 @@ import {
   MembershipRole,
   MembershipStatus,
 } from '../../modules/memberships/entities/membership.entity.js';
+import { grantAllPermissions } from '../../modules/memberships/grant-all-permissions.js';
 import {
   type CategoryKey,
   categoryLabel,
@@ -85,8 +86,8 @@ export const SAMPLE_COMMUNITIES: readonly SampleCommunity[] = [
  * - Platform yöneticisi: e-postayla aranır. Yoksa verilen şifreyle oluşturulur (e-postası
  *   doğrulanmış sayılır); varsa ve adresi doğrulanmışsa yalnızca platform yöneticisi yapılır.
  *   Doğrulanmamış hesap yönetici yapılmaz.
- * - Örnek topluluklar (istenirse): slug'ı boşsa oluşturulur, ilk yöneticisi platform
- *   yöneticisidir. Yöneticisiz topluluk oluşmaz (plan 7.10); ikisi tek transaction içindedir.
+ * - Örnek topluluklar (istenirse): slug'ı boşsa oluşturulur, ilk yöneticisi bütün
+ *   izinleriyle platform yöneticisidir. Yöneticisiz topluluk oluşmaz (plan 7.10); ikisi tek transaction içindedir.
  */
 export async function runSeed(
   dataSource: DataSource,
@@ -140,13 +141,16 @@ export async function runSeed(
           `${sample.name} ${sample.city} ${categoryLabel(sample.category)}`,
         ),
       });
-      await manager.save(Membership, {
+      const membership = await manager.save(Membership, {
         communityId: community.id,
         userId: user.id,
         status: MembershipStatus.Approved,
         role: MembershipRole.Admin,
         decidedAt: new Date(),
       });
+      // Platformun atadığı yönetici bütün izinlerle başlar (plan 3.4, 7.10); izinler
+      // olmadan /manage/... uçları 403 döner. granted_by boş: platform yöneticisi verdi.
+      await grantAllPermissions(manager, membership.id);
       result.createdCommunities.push(sample.slug);
     }
     return result;
