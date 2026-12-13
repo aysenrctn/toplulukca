@@ -1,3 +1,4 @@
+import { eventUrl } from "@/config/site";
 import type { Event } from "./types";
 
 /*
@@ -31,22 +32,26 @@ function fold(line: string) {
   return out.join("\r\n ");
 }
 
-/* placeVisible: üyelere özel etkinlikte konum yalnızca üyeye yazılır */
-export function buildIcs(event: Event, clubName: string, pageUrl: string, placeVisible = !event.membersOnly) {
-  const place = placeVisible ? event.place : undefined;
+/*
+  Plan 7.7: dosya herkese açık sayılır; üyelere özel etkinlikte LOCATION satırı hiç yazılmaz
+  (indiren üye olsa da). UID etkinlik kimliğinden üretilir, slug değişse de takvimdeki kayıt aynı kalır.
+*/
+export function buildIcs(event: Event, clubName: string) {
+  const pageUrl = eventUrl(event.slug);
+  const place = event.membersOnly ? undefined : event.place;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Toplulukca//TR",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
-    `UID:${event.slug}@toplulukca`,
+    `UID:${event.id}@toplulukca`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`,
     `DTSTART:${toUtcStamp(event.date, event.start)}`,
     `DTEND:${toUtcStamp(event.date, event.end)}`,
     `SUMMARY:${escapeText(event.title)}`,
     `DESCRIPTION:${escapeText(`${clubName}\n${event.description.join("\n")}\n${pageUrl}`)}`,
-    `LOCATION:${escapeText(place ?? "Konum üyelere açık")}`,
+    ...(place ? [`LOCATION:${escapeText(place)}`] : []),
     `URL:${pageUrl}`,
     ...(event.cancelled ? ["STATUS:CANCELLED"] : []),
     "END:VEVENT",
@@ -55,8 +60,8 @@ export function buildIcs(event: Event, clubName: string, pageUrl: string, placeV
   return lines.map(fold).join("\r\n") + "\r\n";
 }
 
-export function downloadIcs(event: Event, clubName: string, placeVisible?: boolean) {
-  const blob = new Blob([buildIcs(event, clubName, window.location.href, placeVisible)], { type: "text/calendar;charset=utf-8" });
+export function downloadIcs(event: Event, clubName: string) {
+  const blob = new Blob([buildIcs(event, clubName)], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { institution } from "@/config/institution";
 import type { Category, Club, Event } from "@/lib/types";
 import { TODAY } from "@/mocks/today";
 import { useSession } from "./session";
@@ -65,7 +66,7 @@ export function ClubBoard({ clubs, weekEvents }: { clubs: Club[]; weekEvents: Ev
           {clubs.length} öğrenci kulübü, tek yerde
         </h1>
         <p className="mt-4 text-ink-2 sm:text-lg">
-          Bandırma Onyedi Eylül Üniversitesi&apos;nin kulüplerini incele, ilgini çekene başvur.
+          {institution.name} kulüplerini incele, ilgini çekene başvur.
         </p>
 
         <label className="mx-auto mt-8 flex h-14 max-w-xl items-center gap-3 rounded-full border border-muted bg-surface px-5 shadow-soft focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-berry">

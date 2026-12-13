@@ -9,14 +9,13 @@
 import type { Announcement, Club, Event } from "@/lib/types";
 
 // Az ayrıntılı örnek kulüpler için kısayol
-function simpleClub(c: Pick<Club, "slug" | "name" | "short" | "initials" | "tint" | "category" | "members" | "summary"> & { president: string }): Club {
+function simpleClub(c: Pick<Club, "slug" | "name" | "short" | "initials" | "tint" | "category" | "members" | "summary">): Club {
   return {
     ...c,
     about: [c.summary],
     requirement: "Açık başvuru.",
     frequency: "Haftada bir",
     room: "Öğrenci Merkezi",
-    board: [{ name: c.president, role: "Başkan" }],
     questions: 1,
     membership: "none",
   };
@@ -38,14 +37,9 @@ export const clubs: Club[] = [
       "Bölümü fark etmeksizin kod yazmayı öğrenmek ya da öğrettiklerini paylaşmak isteyen herkesi bekliyoruz.",
       "Dönem boyunca her perşembe bir atölye yapıyoruz. Bahar döneminde kampüs içi bir hackathon düzenliyoruz.",
     ],
-    requirement: "BANÜ öğrencisi olmak yeterli. Başvuruda iki kısa soru var.",
+    requirement: "Bölüm ve sınıf fark etmez.",
     frequency: "Her perşembe 15:30",
     room: "Mühendislik Fakültesi, Z-12",
-    board: [
-      { name: "Deniz A.", role: "Başkan" },
-      { name: "Zeynep T.", role: "Başkan yardımcısı" },
-      { name: "Mert Ç.", role: "Etkinlik sorumlusu" },
-    ],
     questions: 2,
     membership: "member",
   },
@@ -64,10 +58,6 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru. Laboratuvar güvenliği eğitimi zorunlu.",
     frequency: "İki haftada bir",
     room: "Elektronik Laboratuvarı",
-    board: [
-      { name: "Elif K.", role: "Başkan" },
-      { name: "Kaan B.", role: "Takım kaptanı" },
-    ],
     questions: 1,
     membership: "admin",
   },
@@ -87,12 +77,9 @@ export const clubs: Club[] = [
     requirement: "Kontenjanlı. Başvurular yönetim kurulunca değerlendiriliyor.",
     frequency: "Cumartesi çekim turu",
     room: "Kültür Merkezi, 2. kat",
-    board: [
-      { name: "Selin Y.", role: "Başkan" },
-      { name: "Bora D.", role: "Sergi sorumlusu" },
-    ],
     questions: 3,
     membership: "pending",
+    appliedAt: "2026-12-03",
   },
   {
     slug: "dagcilik",
@@ -109,10 +96,6 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru. Kamplara katılmak için temel eğitim gerekli.",
     frequency: "Hafta sonları",
     room: "Spor Salonu yanı, kulüp odası",
-    board: [
-      { name: "Ahmet S.", role: "Başkan" },
-      { name: "İrem O.", role: "Rota sorumlusu" },
-    ],
     questions: 2,
     membership: "none",
   },
@@ -129,7 +112,6 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru.",
     frequency: "Ayda iki etkinlik",
     room: "Denizcilik Fakültesi",
-    board: [{ name: "Oğuz E.", role: "Başkan" }],
     questions: 0,
     membership: "none",
   },
@@ -146,7 +128,6 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru.",
     frequency: "Kampanya dönemlerinde",
     room: "Öğrenci Merkezi",
-    board: [{ name: "Ece N.", role: "Başkan" }],
     questions: 1,
     membership: "none",
   },
@@ -163,7 +144,6 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru.",
     frequency: "Ayda bir söyleşi",
     room: "İİBF, B-104",
-    board: [{ name: "Can P.", role: "Başkan" }],
     questions: 2,
     membership: "none",
   },
@@ -180,7 +160,6 @@ export const clubs: Club[] = [
     requirement: "Seçmeli. Kısa bir deneme konuşması isteniyor.",
     frequency: "Her salı",
     room: "Amfi 2",
-    board: [{ name: "Defne R.", role: "Başkan" }],
     questions: 3,
     membership: "rejected",
   },
@@ -197,20 +176,20 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru.",
     frequency: "Salı ve perşembe akşamları",
     room: "Kültür Merkezi sahnesi",
-    board: [{ name: "Melis Ş.", role: "Başkan" }],
     questions: 1,
     membership: "none",
   },
-  simpleClub({ slug: "siber-guvenlik", name: "Siber Güvenlik Kulübü", short: "Siber Güvenlik", initials: "SG", tint: "sand", category: "Teknoloji", members: 127, summary: "CTF yarışmaları ve güvenlik atölyeleri.", president: "Emre T." }),
-  simpleClub({ slug: "kitap", name: "Kitap Kulübü", short: "Kitap Kulübü", initials: "KK", tint: "butter", category: "Sanat ve kültür", members: 118, summary: "Ayda bir kitap, ayda bir buluşma.", president: "Nil A." }),
-  simpleClub({ slug: "yelken", name: "Yelken Kulübü", short: "Yelken", initials: "YK", tint: "mint", category: "Spor ve doğa", members: 84, summary: "Marmara'da yelken eğitimi ve yarışlar.", president: "Arda K." }),
-  simpleClub({ slug: "satranc", name: "Satranç Kulübü", short: "Satranç", initials: "SK", tint: "lilac", category: "Spor ve doğa", members: 109, summary: "Haftalık turnuvalar ve başlangıç dersleri.", president: "Berk Y." }),
-  simpleClub({ slug: "cevre", name: "Çevre Kulübü", short: "Çevre", initials: "ÇK", tint: "sage", category: "Sosyal sorumluluk", members: 88, summary: "Sahil temizliği ve kampüste geri dönüşüm.", president: "Duru S." }),
-  simpleClub({ slug: "muzik", name: "Müzik Kulübü", short: "Müzik", initials: "MK", tint: "coral", category: "Sanat ve kültür", members: 157, summary: "Kampüs konserleri ve enstrüman grupları.", president: "Ozan B." }),
+  simpleClub({ slug: "siber-guvenlik", name: "Siber Güvenlik Kulübü", short: "Siber Güvenlik", initials: "SG", tint: "sand", category: "Teknoloji", members: 127, summary: "CTF yarışmaları ve güvenlik atölyeleri." }),
+  simpleClub({ slug: "kitap", name: "Kitap Kulübü", short: "Kitap Kulübü", initials: "KK", tint: "butter", category: "Sanat ve kültür", members: 118, summary: "Ayda bir kitap, ayda bir buluşma." }),
+  simpleClub({ slug: "yelken", name: "Yelken Kulübü", short: "Yelken", initials: "YK", tint: "mint", category: "Spor ve doğa", members: 84, summary: "Marmara'da yelken eğitimi ve yarışlar." }),
+  simpleClub({ slug: "satranc", name: "Satranç Kulübü", short: "Satranç", initials: "SK", tint: "lilac", category: "Spor ve doğa", members: 109, summary: "Haftalık turnuvalar ve başlangıç dersleri." }),
+  simpleClub({ slug: "cevre", name: "Çevre Kulübü", short: "Çevre", initials: "ÇK", tint: "sage", category: "Sosyal sorumluluk", members: 88, summary: "Sahil temizliği ve kampüste geri dönüşüm." }),
+  simpleClub({ slug: "muzik", name: "Müzik Kulübü", short: "Müzik", initials: "MK", tint: "coral", category: "Sanat ve kültür", members: 157, summary: "Kampüs konserleri ve enstrüman grupları." }),
 ];
 
 export const events: Event[] = [
   {
+    id: "evt-01",
     slug: "kulup-tanitim-standi",
     title: "Kulüp Tanıtım Standı",
     club: "toplum-gonulluleri",
@@ -223,6 +202,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-02",
     slug: "dogaclama-gecesi",
     title: "Doğaçlama Gecesi",
     club: "tiyatro",
@@ -237,6 +217,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-03",
     slug: "git-github-atolyesi",
     title: "Git ve GitHub Atölyesi",
     club: "yazilim-bilisim",
@@ -260,6 +241,7 @@ export const events: Event[] = [
     registration: "registered",
   },
   {
+    id: "evt-04",
     slug: "python-giris",
     title: "Python'a Giriş",
     club: "yazilim-bilisim",
@@ -273,6 +255,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-05",
     slug: "acik-kaynak-katki-gunu",
     title: "Açık Kaynak Katkı Günü",
     club: "yazilim-bilisim",
@@ -286,6 +269,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-06",
     slug: "lehim-atolyesi",
     title: "Lehim Atölyesi",
     club: "robotik",
@@ -302,6 +286,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-07",
     slug: "munazara-on-eleme",
     title: "Münazara Turnuvası: Ön Eleme",
     club: "munazara",
@@ -315,6 +300,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-08",
     slug: "gun-batimi-cekimi",
     title: "Sahilde Gün Batımı Çekimi",
     club: "fotografcilik",
@@ -329,6 +315,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-09",
     slug: "kapidag-yuruyusu",
     title: "Kapıdağ Yürüyüşü",
     club: "dagcilik",
@@ -345,6 +332,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-10",
     slug: "kis-kumbarasi-kermesi",
     title: "Kış Kumbarası Kermesi",
     club: "toplum-gonulluleri",
@@ -358,6 +346,7 @@ export const events: Event[] = [
     registration: "none",
   },
   {
+    id: "evt-11",
     slug: "mezun-sohbetleri",
     title: "Mezun Sohbetleri: İlk İşim",
     club: "girisimcilik",

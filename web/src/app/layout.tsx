@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { SessionProvider, SessionSwitch } from "@/components/session";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { siteDescription, siteTitle } from "@/config/institution";
 import { currentUser, getClub, notifications } from "@/mocks/data";
 import "./globals.css";
 
@@ -18,16 +19,15 @@ const body = Figtree({
 
 export const metadata: Metadata = {
   title: {
-    default: "Toplulukça · BANÜ kulüpleri",
+    default: siteTitle,
     template: "%s · Toplulukça",
   },
-  description:
-    "Bandırma Onyedi Eylül Üniversitesi öğrenci kulüpleri, etkinlikleri ve duyuruları tek yerde.",
+  description: siteDescription,
   openGraph: {
     type: "website",
     locale: "tr_TR",
     siteName: "Toplulukça",
-    title: "Toplulukça · BANÜ kulüpleri",
+    title: siteTitle,
     description: "Kulübünü bul, başvur, etkinliklere kayıt ol.",
   },
 };

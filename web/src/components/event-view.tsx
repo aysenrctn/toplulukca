@@ -91,10 +91,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
                 <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-peach">
                   <Icon name="pin" className="size-5" />
                 </span>
-                <div>
-                  <p className="font-semibold">{placeVisible ? event.place : "Konum üyelere açık"}</p>
-                  <p className="text-sm text-muted">BANÜ Merkez Yerleşke</p>
-                </div>
+                <p className="font-semibold">{placeVisible ? event.place : "Konum üyelere açık"}</p>
               </div>
             </div>
 
@@ -142,7 +139,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
                 count={count}
                 left={left}
                 onChange={change}
-                onCalendar={() => downloadIcs(event, club.name, placeVisible)}
+                onCalendar={() => downloadIcs(event, club.name)}
               />
             </div>
           </aside>

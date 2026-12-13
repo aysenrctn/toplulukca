@@ -34,12 +34,14 @@ export type Club = {
   requirement: string;
   frequency: string;
   room: string;
-  board: { name: string; role: string }[];
   questions: number;
   membership: Membership;
+  // Başvuru bekliyorsa gönderildiği gün (backend: viewer.appliedAt).
+  appliedAt?: string; // YYYY-MM-DD
 };
 
 export type Event = {
+  id: string;
   slug: string;
   title: string;
   club: string;

@@ -20,8 +20,10 @@ Kulüpler, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştı
 | `src/lib/types.ts` | Alan türleri (Club, Event, …). API sözleşmesi netleşince güncellenir. |
 | `src/lib/format.ts` | Tarih ve kapasite yardımcıları |
 | `src/mocks/data.ts` | Örnek veri |
+| `src/config/institution.ts` | Kuruma özel metinler (kurum adı, site başlığı, alt bilgideki bağımsızlık ibaresi). Başka bir yerde kurum adı yazılmaz. |
+| `src/config/site.ts` | Sitenin adresi (`NEXT_PUBLIC_APP_URL`, örnek `.env.example`) |
 
-**Üyelere özel içerik:** Üyelere özel duyurunun gövdesi (`body`) ve üyelere özel etkinliğin yeri (`place`) üye olmayana gönderilmez. Bu süzme sunucu bileşenlerinde yapılır (`src/mocks/viewer.ts`, backend'in yapacağı işi taklit eder); istemci bileşenleri `@/mocks/data`'yı import etmez, yalnızca `@/mocks/today`'i kullanır. API bağlanınca süzmeyi NestJS yapar; istemcideki `loggedIn` / üyelik kontrolleri yalnızca görünüm içindir.
+**Üyelere özel içerik:** Üyelere özel duyurunun gövdesi (`body`) ve üyelere özel etkinliğin yeri (`place`) üye olmayana gönderilmez. Bu süzme sunucu bileşenlerinde yapılır (`src/mocks/viewer.ts`, backend'in yapacağı işi taklit eder); istemci bileşenleri `@/mocks/data`'yı import etmez, yalnızca `@/mocks/today`'i kullanır. Süzme örnek oturumdaki üyeliklere bakar, sağ alttaki “Ziyaretçi” önizlemesine bakmaz; bu yüzden ziyaretçi önizlemesinde de üye olunan kulübün bilgileri tarayıcıya gider (yalnızca örnek veri için). API bağlanınca süzmeyi NestJS oturuma göre yapar; istemcideki `loggedIn` / üyelik kontrolleri yalnızca görünüm içindir.
 
 Giriş yapma şimdilik sahtedir: sağ alttaki "Ziyaretçi / Giriş yapmış" düğmesi ve sayfaların altındaki
 "Önizleme" çubuğu yalnızca tasarım incelemesi içindir.

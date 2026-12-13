@@ -44,7 +44,6 @@ function Popover({
         type="button"
         aria-label={label}
         aria-expanded={open}
-        aria-haspopup="true"
         onClick={() => setOpen((o) => !o)}
         className={triggerClass}
       >
@@ -70,7 +69,7 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
       trigger={
         <>
           <Icon name="bell" className="size-5" />
-          {unread > 0 && <span className="absolute top-2 right-2 size-2 rounded-full bg-berry ring-2 ring-surface" />}
+          {unread > 0 && <span aria-hidden className="absolute top-2 right-2 size-2 rounded-full bg-berry ring-2 ring-surface" />}
         </>
       }
     >
@@ -108,7 +107,12 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
                         {d.day} {d.month}
                       </span>
                     </span>
-                    {!n.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-berry" aria-label="okunmadı" />}
+                    {!n.read && (
+                      <>
+                        <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-berry" />
+                        <span className="sr-only">Okunmadı</span>
+                      </>
+                    )}
                   </Link>
                 </li>
               );
@@ -130,10 +134,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
     >
       {(close) => (
         <div className="p-1">
-          <p className="px-3 pt-2 pb-3">
-            <span className="block font-semibold">{user.name}</span>
-            <span className="text-sm text-muted">BANÜ öğrencisi</span>
-          </p>
+          <p className="px-3 pt-2 pb-3 font-semibold">{user.name}</p>
           <div className="border-t border-line-2 pt-1">
             <span className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-muted" aria-disabled>
               Hesabım <span className="rounded-full bg-line-2 px-2 py-0.5 text-xs font-medium">yakında</span>

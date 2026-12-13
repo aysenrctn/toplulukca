@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AccountMenu, NotificationsMenu } from "./header-menus";
 import { useSession } from "./session";
 import { Icon, buttonClass, cx } from "./ui";
+import { institution } from "@/config/institution";
 import type { CurrentUser, Notification } from "@/lib/types";
 
 // Ana sayfa ziyaretçide kulüp panosu, giriş yapmış öğrencide haftalık ajanda.
@@ -40,7 +41,7 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:gap-6">
         <Logo />
         <span className="hidden rounded-md border border-line px-2 py-0.5 text-xs font-medium text-muted sm:inline">
-          BANÜ
+          {institution.shortName}
         </span>
         <nav className="ml-2 hidden items-center gap-1 md:flex">
           {nav.map((n) => (

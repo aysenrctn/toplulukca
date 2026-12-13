@@ -28,6 +28,7 @@ export function ClubView({
   const shown = loggedIn ? events : events.map((e) => ({ ...e, registration: "none" as const }));
   const [tab, setTab] = useState<Tab>("events");
   const [applying, setApplying] = useState(false);
+  const [appliedAt, setAppliedAt] = useState(club.appliedAt);
 
   const isMember = status === "member" || status === "admin";
   const upcoming = shown.filter((e) => e.date >= TODAY);
@@ -62,6 +63,7 @@ export function ClubView({
               <JoinArea
                 status={status}
                 club={club}
+                appliedAt={appliedAt}
                 onJoin={() => (loggedIn ? setApplying(true) : setPrompt(true))}
                 onWithdraw={() => setStatus("none")}
               />
@@ -73,22 +75,6 @@ export function ClubView({
               <Fact label="Kulüp odası">{club.room}</Fact>
             </dl>
 
-            <div className="mt-6 border-t border-line-2 pt-5">
-              <h2 className="font-display text-base font-semibold">Yönetim kurulu</h2>
-              <ul className="mt-3 space-y-2.5">
-                {club.board.map((b) => (
-                  <li key={b.name} className="flex items-center gap-3 text-sm">
-                    <span className="grid size-8 place-items-center rounded-full bg-line-2 text-xs font-semibold text-ink-2">
-                      {b.name.split(" ").map((p) => p[0]).join("")}
-                    </span>
-                    <span>
-                      <span className="font-semibold">{b.name}</span>
-                      <span className="block text-xs text-muted">{b.role}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
           </div>
         </aside>
 
@@ -121,7 +107,7 @@ export function ClubView({
                 role="tab"
                 id={`sekme-${t.id}`}
                 aria-selected={tab === t.id}
-                aria-controls={`bolum-${t.id}`}
+                aria-controls={tab === t.id ? `bolum-${t.id}` : undefined}
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => setTab(t.id)}
                 className={cx(
@@ -163,7 +149,7 @@ export function ClubView({
                         <span className={cx("flex-1 font-medium", e.cancelled && "text-muted line-through")}>
                           {e.title}
                         </span>
-                        {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <span className="text-muted">{e.registered} kişi katıldı</span>}
+                        {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <span className="text-muted">{e.registered} kişi kayıtlıydı</span>}
                       </li>
                     ))}
                   </ul>
@@ -223,6 +209,7 @@ export function ClubView({
           onSend={() => {
             setApplying(false);
             setStatus("pending");
+            setAppliedAt(TODAY);
           }}
         />
       )}
@@ -256,11 +243,13 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function JoinArea({
   status,
   club,
+  appliedAt,
   onJoin,
   onWithdraw,
 }: {
   status: Membership;
   club: Club;
+  appliedAt?: string;
   onJoin: () => void;
   onWithdraw: () => void;
 }) {
@@ -279,7 +268,9 @@ function JoinArea({
     return (
       <div>
         <p className="font-semibold text-wait">Başvurun bekliyor</p>
-        <p className="mt-1 text-sm text-ink-2">3 Aralık&apos;ta gönderdin. Sonuç çıkınca bildirim alacaksın.</p>
+        <p className="mt-1 text-sm text-ink-2">
+          {appliedAt ? `${sentOn(appliedAt)} gönderdin. ` : ""}Sonuç çıkınca bildirim alacaksın.
+        </p>
         <button type="button" onClick={onWithdraw} className="mt-3 text-sm font-medium text-ink-2 underline underline-offset-2">
           Başvuruyu geri çek
         </button>
@@ -302,6 +293,13 @@ function JoinArea({
       <p className="mt-2 text-xs text-ink-2">Yönetim paneli sonraki adımda hazırlanacak.</p>
     </div>
   );
+}
+
+/* "Bugün" ya da "3 Aralık tarihinde"; ek uyumuyla uğraşmamak için "tarihinde" denir. */
+function sentOn(iso: string) {
+  if (iso === TODAY) return "Bugün";
+  const d = formatDate(iso);
+  return `${d.day} ${d.month} tarihinde`;
 }
 
 /* Kulüpten ayrılmak geri alınamaz bir işlem: önce onay */
@@ -344,15 +342,13 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
-  // Kulübün sorusu yoksa yalnızca isteğe bağlı kısa bir not istenir.
-  const questions =
-    club.questions > 0
-      ? [
-          "Bölümün ve sınıfın?",
-          "Kulüpte en çok neyle ilgilenmek istersin?",
-          "Daha önce benzer bir kulüpte yer aldın mı?",
-        ].slice(0, club.questions)
-      : ["Kulübe kısa bir not (isteğe bağlı)"];
+  // Plan 13.1 #1: kulüp 0-5 soru ekler, hepsi zorunlu, cevap en çok 1000 karakter.
+  // Sorusu olmayan kulüpte hiçbir şey sorulmaz.
+  const questions = [
+    "Bölümün ve sınıfın?",
+    "Kulüpte en çok neyle ilgilenmek istersin?",
+    "Daha önce benzer bir kulüpte yer aldın mı?",
+  ].slice(0, club.questions);
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-ink/30 sm:place-items-center" onClick={onClose}>
@@ -380,19 +376,26 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
             onSend();
           }}
         >
+          {questions.length === 0 && (
+            <p className="text-ink-2">Bu kulüp başvuruda soru sormuyor. Başvurun, adınla birlikte kulübün yöneticilerine iletilir.</p>
+          )}
           {questions.map((q, i) => (
             <label key={q} className="block">
               <span className="text-sm font-semibold">
-                {club.questions > 0 ? `${i + 1}. ${q}` : q}
+                {i + 1}. {q}
               </span>
               <textarea
                 rows={2}
+                required
+                maxLength={1000}
                 className="mt-1.5 w-full resize-none rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base"
               />
             </label>
           ))}
           <p className="text-xs text-muted">
-            Cevaplarını yalnızca bu kulübün yönetim kurulu görür. Önizleme: başvuru henüz bir sunucuya gönderilmez,
+            {questions.length > 0 &&
+              "Cevaplarını yalnızca bu kulübün yöneticileri görür. Sağlık bilgisi gibi hassas bilgiler yazma. "}
+            Önizleme: başvuru henüz bir sunucuya gönderilmez,
             durum yalnızca bu sayfada değişir.
           </p>
           <div className="flex justify-end gap-2 pt-2">

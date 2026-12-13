@@ -6,6 +6,7 @@
   API bağlanınca bu dosya kalkar; süzmeyi NestJS yapar.
 */
 
+import "server-only";
 import type { Announcement, Event } from "@/lib/types";
 import { getClub } from "./data";
 
