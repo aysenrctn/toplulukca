@@ -21,17 +21,19 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 type Counter = [key: string, limit: number, windowMs?: number];
 
 /**
- * İstek sınırı (plan 7.2.3); bütün uçlara uygulanır. Dakikada:
+ * İstek sınırı (plan 7.2.3); bütün uçlara uygulanır.
  *
- * | Uç                                  | Sayaç neye göre                 |
- * |-------------------------------------|---------------------------------|
- * | @RateLimit işaretli uçlar           | IP + e-posta (bkz. subjectOf)   |
- * | @RateLimit işaretli uçların toplamı | IP                              |
- * | diğer uçlar, oturum varsa           | kullanıcı                       |
- * | diğer uçlar, oturum yoksa           | IP                              |
+ * | Uç                                  | Sayaç neye göre                 | Pencere  |
+ * |-------------------------------------|---------------------------------|----------|
+ * | @RateLimit işaretli uçlar           | IP + e-posta (bkz. subjectOf)   | 1 dakika |
+ * | @RateLimit işaretli uçların toplamı | IP                              | 1 dakika |
+ * | şifremi unuttum (ek sınır)          | e-posta, IP'den bağımsız        | 1 saat   |
+ * | diğer uçlar, oturum varsa           | kullanıcı                       | 1 dakika |
+ * | diğer uçlar, oturum yoksa           | IP                              | 1 dakika |
  *
- * Şifremi unuttum ucunda ayrıca adres başına saatlik bir sınır vardır: farklı IP'lerden tek bir
- * adrese sürekli sıfırlama e-postası gönderilemez.
+ * Saatlik sınır, farklı IP'lerden tek bir adrese sürekli sıfırlama e-postası gönderilmesini önler.
+ * Bilinen yan etkisi: sınırı dolduran biri o adresin sıfırlama isteğini bir saatliğine engelleyebilir
+ * (plan 7.2.3'teki not).
  *
  * Giriş sınırı IP + e-postaya göre sayıldığı için aynı ağdaki (kampüs, yurt) farklı kişiler
  * birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur.

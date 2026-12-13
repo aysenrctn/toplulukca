@@ -536,6 +536,8 @@ Sayaçlar ve sınırlar:
 | `POST /auth/verify-email` | Oturum varsa kullanıcı, yoksa IP | genel sınır (aşağıdaki satır) |
 | Diğer endpoint'ler | Oturum varsa kullanıcı, yoksa IP | kullanıcı başına dakikada 120, IP başına dakikada 600 |
 
+> **Adres başına saatlik sınırın bilinen yan etkisi:** biri bir adrese saatte 5 sıfırlama isteği atarak o kişinin şifre sıfırlamasını bir saatliğine engelleyebilir (o saat içinde gönderilmiş son bağlantı geçerli kalır). Bu, tek bir adresin gelen kutusunun sıfırlama e-postalarıyla doldurulmasını önlemenin bedeli olarak kabul edildi. Sorun yaşanırsa sınır `RATE_LIMIT_FORGOT_PASSWORD_PER_EMAIL_HOURLY` ile yükseltilir.
+
 - Giriş sınırı IP + e-posta ikilisine göre sayıldığı için aynı ağdaki farklı kişiler birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur. E-posta, sayaç anahtarında küçük harfe çevrilmiş hâliyle kullanılır.
 - Yalnızca IP'ye göre sayılan sınırlar ortak IP'ler (kampüs, yurt) düşünülerek **bilerek geniş** tutuldu; amaçları normal kullanımı değil, tek kaynaktan gelen toplu denemeyi durdurmaktır.
 - Bütün sayılar ortam değişkeniyle ayarlanabilir; tanıtım günü gibi yoğun günlerde kod değişmeden yükseltilir.
