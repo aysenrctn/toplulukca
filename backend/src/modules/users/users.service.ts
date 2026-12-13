@@ -1,13 +1,19 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { AppException } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { PasswordResetToken } from '../auth/entities/password-reset-token.entity.js';
 import { OneTimeTokenService } from '../auth/one-time-token.service.js';
 import { PasswordService } from '../auth/password.service.js';
-import { Community } from '../communities/entities/community.entity.js';
+import type { Community } from '../communities/entities/community.entity.js';
 import {
+  type CommunityPermission,
+  sortPermissions,
+} from '../memberships/community-permission.js';
+import { AdminPermission } from '../memberships/entities/admin-permission.entity.js';
+import {
+  Membership,
   MembershipRole,
   MembershipStatus,
 } from '../memberships/entities/membership.entity.js';
@@ -15,13 +21,24 @@ import type { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { User } from './entities/user.entity.js';
 
+/** Adları Türkçe alfabeye göre sıralar (ç, ğ, ı, i, ö, ş, ü doğru yerde). */
+const TURKISH = new Intl.Collator('tr');
+
+/** Kullanıcının yönettiği bir topluluk ve oradaki izinleri. */
+export interface ManagedCommunity {
+  community: Community;
+  permissions: CommunityPermission[];
+}
+
 /** Kullanıcının kendi hesabıyla ilgili işlemler (plan 7.3). Başka kullanıcıya dokunan metot yoktur. */
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
-    @InjectRepository(Community)
-    private readonly communities: Repository<Community>,
+    @InjectRepository(Membership)
+    private readonly memberships: Repository<Membership>,
+    @InjectRepository(AdminPermission)
+    private readonly adminPermissions: Repository<AdminPermission>,
     private readonly dataSource: DataSource,
     private readonly passwords: PasswordService,
     private readonly tokens: OneTimeTokenService,
@@ -82,24 +99,38 @@ export class UsersService {
   }
 
   /**
-   * Kullanıcının yöneticisi olduğu topluluklar. Yöneticilik, `CommunityAdminGuard` ile aynı
-   * koşulla aranır (onaylı üyelik + ADMIN rolü); listede görünen her topluluk yönetilebilir.
+   * Kullanıcının yöneticisi olduğu topluluklar ve her birindeki izinleri, ada göre sıralı.
+   * Yöneticilik CommunityAdminGuard ile aynı koşulla aranır (onaylı üyelik + ADMIN rolü);
+   * izinler de guard'ın okuduğu tablodan gelir. İki sorgu atılır, topluluk başına sorgu yoktur.
    */
-  findManagedCommunities(userId: string): Promise<Community[]> {
-    return this.communities
-      .createQueryBuilder('community')
-      .innerJoin(
-        'memberships',
-        'membership',
-        'membership.community_id = community.id',
-      )
-      .where('membership.user_id = :userId', { userId })
-      .andWhere('membership.status = :status', {
+  async findManagedCommunities(userId: string): Promise<ManagedCommunity[]> {
+    const memberships = await this.memberships.find({
+      where: {
+        userId,
         status: MembershipStatus.Approved,
-      })
-      .andWhere('membership.role = :role', { role: MembershipRole.Admin })
-      .orderBy('community.name', 'ASC')
-      .addOrderBy('community.id', 'ASC')
-      .getMany();
+        role: MembershipRole.Admin,
+      },
+      relations: { community: true },
+      order: { community: { id: 'ASC' } },
+    });
+    if (memberships.length === 0) return [];
+
+    const rows = await this.adminPermissions.find({
+      select: { membershipId: true, permission: true },
+      where: { membershipId: In(memberships.map((m) => m.id)) },
+    });
+    const byMembership = new Map<string, CommunityPermission[]>();
+    for (const row of rows) {
+      const list = byMembership.get(row.membershipId) ?? [];
+      list.push(row.permission);
+      byMembership.set(row.membershipId, list);
+    }
+
+    return memberships
+      .map((membership) => ({
+        community: membership.community as Community,
+        permissions: sortPermissions(byMembership.get(membership.id) ?? []),
+      }))
+      .sort((a, b) => TURKISH.compare(a.community.name, b.community.name));
   }
 }

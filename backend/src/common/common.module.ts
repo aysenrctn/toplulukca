@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import type { EnvironmentVariables } from '../config/env.validation.js';
 import { Community } from '../modules/communities/entities/community.entity.js';
+import { AdminPermission } from '../modules/memberships/entities/admin-permission.entity.js';
 import { Membership } from '../modules/memberships/entities/membership.entity.js';
 import { User } from '../modules/users/entities/user.entity.js';
 import { CommunityAccessService } from './guards/community-access.service.js';
@@ -25,7 +26,7 @@ import { SessionService } from './session/session.service.js';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Community, Membership]),
+    TypeOrmModule.forFeature([User, Community, Membership, AdminPermission]),
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<EnvironmentVariables, true>) => ({

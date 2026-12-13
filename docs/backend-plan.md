@@ -132,8 +132,11 @@ Yöneticilik kullanıcının hesabına değil, **topluluk üyeliğine** bağlıd
 | `JwtAuthGuard` | Geçerli oturum var mı | Giriş gerektiren her endpoint |
 | `OptionalJwtAuthGuard` | Oturum varsa kullanıcıyı ekler, yoksa hata vermez | Herkese açık ama kişiye göre değişen yanıtlar (bkz. 14) |
 | `CommunityAdminGuard` | URL'deki `:communitySlug` topluluğunda `ADMIN` mi | `/manage/:communitySlug/...` altındaki **her şey** |
-| `@RequireCommunityPermission(...)` | Yöneticinin o topluluktaki izinleri arasında istenen izin var mı; yoksa `403 COMMUNITY_PERMISSION_REQUIRED` | `/manage/:communitySlug/...` altındaki her endpoint (hangi izin, 3.4'teki tabloda) |
+| `@RequireCommunityPermission(...)` | Yöneticinin o topluluktaki izinleri arasında istenen izin var mı; yoksa `403 COMMUNITY_PERMISSION_REQUIRED`. Kontrolü `CommunityAdminGuard` yapar; birden çok izin yazılırsa hepsi istenir | `/manage/:communitySlug/...` altındaki her endpoint (hangi izin, 3.4'teki tabloda) |
+| `@AnyCommunityAdmin()` | İzin istemez; topluluğun her yöneticisine açıktır | Yalnızca 3.4'te "her yöneticiye açık" denen endpoint'ler (panel özeti, yönetici listesi) |
 | `PlatformAdminGuard` | `is_platform_admin` mi | `/platform/...` altındaki her şey |
+
+**İzin bildirmeyen yönetim endpoint'i çalışmaz.** `/manage/...` altındaki her endpoint ya `@RequireCommunityPermission(...)` ya da `@AnyCommunityAdmin()` taşır (controller'a yazılan bütün endpoint'lerine uygulanır, endpoint'e yazılan onu ezer). İkisi de yoksa `CommunityAdminGuard` isteği geçirmez ve hata fırlatır (`500`); böylece izin yazmayı unutmak o endpoint'i her yöneticiye açmaz, ilk testte fark edilir. Yönetici olmayan kullanıcı böyle bir endpoint'te de `404`, oturumsuz istek `401` alır. Bunun istek gelmeden de yakalanması için bir test (`manage-routes.e2e-spec.ts`, `auditManageRoutes`) uygulamadaki bütün yönetim endpoint'lerini tarar: yolu `manage/` ile başlayıp `CommunityAdminGuard` taşımayan controller'ı ve izin bildirmeyen endpoint'i, o endpoint için ayrıca test yazılmamış olsa da yakalar.
 
 Üyelik kontrolü (ör. "yalnızca üyeler kayıt olabilir") guard ile değil, ilgili servisin içinde yapılır; çünkü kural kaynağa (etkinliğe, duyuruya) göre değişir.
 
@@ -165,7 +168,7 @@ Kurallar:
 - **Topluluğun her zaman `ADMINS` iznine sahip en az bir yöneticisi olur.** Bu iznin son sahibi onu bırakamaz, yöneticilikten ayrılamaz ve topluluktan çıkamaz (`409 LAST_ADMIN_MANAGER`). Aksi hâlde kimse yönetici atayamazdı.
 - **İzin değişikliği bildirim üretir.** Biri yönetici yapıldığında, izni verildiğinde ya da geri alındığında ya da yöneticiliği bıraktığında, ilgili kişiye ve topluluğun diğer bütün yöneticilerine `ADMIN_PERMISSIONS_CHANGED` bildirimi oluşturulur. Bildirim metni hangi iznin değiştiğini taşımaz; ayrıntı yönetici listesinde görülür.
 - **İzinler her istekte veritabanından okunur**, oturum token'ına yazılmaz. Geri alınan izin bir sonraki istekte geçersizdir (12.2 #35 ile aynı ilke).
-- Platform yöneticisinin atadığı yönetici bütün izinlerle başlar (bkz. 7.10).
+- Platform yöneticisinin atadığı yönetici bütün izinlerle başlar (bkz. 7.10). Yönetici üyeliği oluşturan her kod yolu (platformun "yönetici ata" endpoint'i, seed) üyeliği yazdığı transaction içinde `grantAllPermissions(manager, membershipId, grantedById = null)` fonksiyonunu çağırır (`src/modules/memberships/grant-all-permissions.ts`). Çağırmayan yol izinsiz bir yönetici üretir; tek yöneticiyse topluluk yönetici atayamaz hâle gelir. Fonksiyon tekrar çağrılabilir: var olan izne ve onu verene dokunmaz.
 
 ---
 
@@ -292,7 +295,9 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | granted_by | FK → users, boş olabilir | İzni veren yönetici; boşsa platform yöneticisi verdi |
 | granted_at | timestamptz | |
 
-`(membership_id, permission)` benzersizdir: aynı izin iki kez verilmez. Geri alınan izin satırı silinir.
+`(membership_id, permission)` benzersizdir: aynı izin iki kez verilmez. Geri alınan izin satırı silinir; satır güncellenmediği için `updated_at` yoktur, `created_at` yerine `granted_at` kullanılır.
+
+Tabloyu ekleyen migration, o an yönetici olan (`APPROVED` + `ADMIN`) bütün üyeliklere beş izni de verir (`granted_by` boş). Böylece izinler devreye girdiğinde mevcut yöneticilerin yetkisi değişmez.
 
 ### 5.5 `announcements`
 
@@ -363,6 +368,7 @@ Bildirim metni saklanmaz; `type` + ilişkili kayıtlardan üretilir. Böylece bi
 | Topluluk kimliği karışmaz (US-03) | `communities.slug` benzersiz |
 | E-posta tekildir | `users.email` benzersiz (küçük harf) |
 | Aynı izin bir yöneticiye iki kez verilmez (karar #7) | `admin_permissions (membership_id, permission)` benzersiz |
+| Topluluk en fazla 5 başvuru sorusu sorar (karar #1) | `communities` üzerinde `CHECK`: `application_questions` bir dizidir ve en fazla 5 öğesi vardır |
 
 > TypeORM'de kısmi indeks entity üzerinde `@Index([...], { unique: true, where: "..." })` ile tanımlanır ve migration'a yansır. Satır kilidi için sorguda `setLock('pessimistic_write')` kullanılır.
 
@@ -375,6 +381,8 @@ Bildirim metni saklanmaz; `type` + ilişkili kayıtlardan üretilir. Böylece bi
 - **Tarihler:** ISO 8601, UTC, `Z` ile (`2026-12-14T09:00:00Z`). Sorgu parametrelerindeki tarihler de aynı biçimdedir.
 - **Sayfalama:** `?page=1&limit=20` → `{ "items": [...], "meta": { "page": 1, "limit": 20, "total": 57 } }`. `limit` en fazla 50.
 - **Doğrulama:** Global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`). DTO'da tanımlı olmayan alan kabul edilmez.
+- **Ada göre sıralama:** Ada göre sıralanan listeler (üye listesi, yönettiğim topluluklar) Türkçe alfabeye göre sıralanır (`ç, ğ, ı, i, ö, ş, ü` doğru yerde). Veritabanının varsayılan sıralaması bunu sağlamadığı için sorguda `COLLATE "tr-x-icu"` kullanılır; sayfalanmayan kısa listeler uygulamada sıralanabilir. Canlı veritabanı seçilirken `tr-x-icu` sıralamasının bulunduğu doğrulanır (`SELECT 1 FROM pg_collation WHERE collname = 'tr-x-icu'`); yoksa üye listesi hata verir.
+- **Adresteki slug:** Yoldan gelen topluluk slug'ı sorgudan önce biçim olarak denetlenir (küçük harf, rakam ve tek tire; `isSlug()`). Biçime uymayan değer hiçbir kayıtla eşleşemeyeceği için doğrudan `404` döner; böylece NUL gibi veritabanının kabul etmediği karakterler `500` hatasına dönüşmez.
 - **Hata biçimi (tek tip):**
 
 ```json
@@ -447,8 +455,8 @@ Her modülde: sorumluluk, endpoint'ler, iş kuralları, hata kodları. Endpoint'
 
 Modül değil, herkesin kullandığı parçalar.
 
-- Guard'lar: `JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `PlatformAdminGuard`; izin kontrolü için `@RequireCommunityPermission(...)` (bkz. 3.4)
-- Decorator'lar: `@CurrentUser()`, `@CurrentCommunity()` (guard'ın bulduğu topluluğu verir, ikinci sorgu gerekmez)
+- Guard'lar: `JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `PlatformAdminGuard`; izin kontrolü için `@RequireCommunityPermission(...)` ve `@AnyCommunityAdmin()` (bkz. 3.2, 3.4)
+- Decorator'lar: `@CurrentUser()`, `@CurrentCommunity()` (guard'ın bulduğu topluluğu verir, ikinci sorgu gerekmez), `@CurrentPermissions()` (yöneticinin o topluluktaki izinleri; yanıtı izne göre daraltan endpoint'ler için)
 - `HttpExceptionFilter`: bölüm 6'daki tek tip hata biçimi
 - `AppException(code, message, status)`: iş kuralı hataları için
 - `PaginationQueryDto`, `paginate()` yardımcı fonksiyonu
@@ -591,7 +599,10 @@ Kurallar:
 - **Liste öğeleri.** Her öğede `name`, `slug`, `shortDescription`, `city`, `category`, `brandColor`, `memberCount` ve oturum varsa `viewer: { membershipStatus }` bulunur. `viewer` sayfadaki tüm topluluklar için **tek toplu sorguyla** hesaplanır; öğe başına ayrı sorgu atılmaz (bkz. 14.3).
 - `slug` ve `name` yönetici tarafından değiştirilemez; yalnızca platform yöneticisi değiştirir.
 - Yanıtta üye **sayısı** döner, üye listesi dönmez.
-- **Başvuru soruları** (karar #1): `applicationQuestions` 0 ile 5 arasında sorudan oluşur; 0 soru seçen topluluk başvuruda hiçbir şey sormaz. Soru metni boş olamaz, en fazla 200 karakterdir. Sorular herkese açık topluluk yanıtında döner (başvuru formu için). Soru değiştirmek, bekleyen başvuruların cevaplarına dokunmaz.
+- **Topluluk sayfası yanıtı:** `id`, `slug`, `name`, `shortDescription`, `description`, `city`, `category` (anahtar), `coverImageUrl`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency`, `memberCount`, `applicationQuestions`, `viewer`. Pasif topluluk, yöneticisi dahil herkese `404` döner (yöneticisi paneli kullanır).
+- **Panel özeti yanıtı:** `{ memberCount, applications: { pendingCount, oldestPendingAppliedAt } | null, upcomingEvents: [{ slug, title, startsAt, status }] | null }`. `applications` yalnızca `MEMBERS`, `upcomingEvents` yalnızca `EVENTS` izni olan yöneticiye dolu döner; izni yoksa `null`. Yaklaşan etkinlikler: bitmemiş ve iptal edilmemiş (taslaklar dahil) en yakın 5 etkinlik.
+- **`PATCH /manage/:communitySlug/community` şimdilik yalnızca `applicationQuestions` alır** (PR #16 kapsamı). Sayfa bilgileri (tanıtım, şehir, kategori vb.) şehir ve kategori listeleri (`/meta`, 7.11) eklenince bu endpoint'e girer. Yanıt: `{ applicationQuestions }`.
+- **Başvuru soruları** (karar #1): `applicationQuestions` 0 ile 5 arasında sorudan oluşur; 0 soru seçen topluluk başvuruda hiçbir şey sormaz. Soru metni boş olamaz, en fazla 200 karakterdir. Sorular herkese açık topluluk yanıtında döner (başvuru formu için). Soru değiştirmek, bekleyen başvuruların cevaplarına dokunmaz. Güncellemede gövde `[{ id?, text }]` biçimindedir ve listenin tamamının yerine geçer: `id` var olan bir soruyla eşleşiyorsa o soru düzenlenmiş sayılır ve kimliğini korur; `id` yoksa ya da eşleşmiyorsa soru yenidir ve kimliğini sunucu verir.
 
 ### 7.5 `memberships` · P0 · US-04, US-05, US-11
 
@@ -602,7 +613,7 @@ Kullanıcı:
 | POST | `/communities/:slug/applications` | Başvuru yapar (`PENDING`); gövde `{ answers: [{ questionId, answer }] }` |
 | DELETE | `/communities/:slug/applications/mine` | Bekleyen başvurusunu geri çeker |
 | DELETE | `/communities/:slug/membership` | Topluluktan ayrılır (`LEFT`) |
-| GET | `/me/memberships` | Tüm topluluklardaki durumları (Hesabım); her öğede topluluğun adı, slug'ı, rengi, `status`, `role`, `appliedAt` |
+| GET | `/me/memberships` | Tüm topluluklardaki durumları (Hesabım); her öğede topluluğun adı, slug'ı, rengi, `isActive`, `status`, `role`, `appliedAt` |
 
 Yönetim:
 
@@ -627,6 +638,14 @@ Kurallar:
 - Topluluğun **son yöneticisi** ayrılamaz.
 - Yöneticiye başvuranın adı ve başvuru cevapları gösterilir; e-posta ve telefon gösterilmez (karar #6). Cevaplar kişisel veridir: yalnızca o topluluğun `MEMBERS` iznine sahip yöneticilerine ve başvuran kişinin kendisine döner.
 - Yönetici işlemlerinin kuralları 3.4'te.
+- **Başvuru yanıtı** `viewer` bloğuyla aynı biçimdedir: `{ membershipStatus, role, appliedAt }` (bkz. 14.1). Pasif topluluğa başvuru `404` döner.
+- **Geri çekilen başvurunun satırı silinir**; kullanıcı yeniden başvurabilir. Satır silindiği için kullanıcının o topluluktaki bir önceki satırı geçerli olur: ilk kez başvurup geri çeken `viewer` bloğunda `NONE`, daha önce reddedilmiş olan yine `REJECTED` görür (arayüz "daha önce reddedildin, yeniden başvurabilirsin" diyebilir). Gerekçe: geri çekilen başvurunun cevapları kişisel veridir, saklanması için neden yok; ayrıca "başvur, geri çek" döngüsü tabloyu büyütmez. Silme koşulu `status = 'PENDING'` olduğu için karar verilmiş başvuru ya da onaylı üyelik bu yolla silinemez. Geri çekme ve ayrılma `204` döner; bekleyen başvuru ya da onaylı üyelik yoksa `404`.
+- **Yönetici ayrılırken** rolü `MEMBER` olur ve izin satırları silinir. Yönetici kadrosunu değiştiren işlemler topluluk satırını kilitler (`SELECT ... FOR NO KEY UPDATE`); aynı anda ayrılmak isteyen son iki yöneticiden yalnızca biri ayrılabilir. Sıradan üyenin ayrılması kilit almaz. **Yönetici atama, izin verme ve geri alma, yöneticiliği alma ve hesap silme de aynı kilidi kullanmak zorundadır**; yoksa son yönetici kuralları yarış durumunda delinir.
+- **Ayrılmada hata önceliği:** topluluğun tek yöneticisi ayrılmak isterse `LAST_ADMIN_CANNOT_LEAVE` döner (bu kişi `ADMINS` iznine sahip olsa da). Başka yönetici var ama `ADMINS` izni yalnızca ayrılmak isteyendeyse `LAST_ADMIN_MANAGER` döner. İkisi de `409`'dur.
+- **Başvuruda kontrol sırası:** e-posta doğrulaması → topluluk → "zaten başvurusu ya da üyeliği var mı" (`409`) → cevapların sorularla eşleşmesi (`400`).
+- **`GET /me/memberships`** sayfalanır, en yeni başvuru önce gelir. Topluluk başına kullanıcının **en son** satırı döner; ayrıldığı topluluklar listede yer almaz. Pasif topluluktaki üyelik de listelenir; sayfası `404` döndüğü için öğedeki `community.isActive` ile ayırt edilir.
+- **Üye listesi öğesi:** `{ id, fullName, role, joinedAt }`; ada göre sıralı, sayfalı. `id` üyelik kimliğidir (üyeyle ilgili yönetim işlemlerinde yolda kullanılır). E-posta ve telefon dönmez.
+- **Başvuru listesi öğesi:** `{ id, status, appliedAt, decidedAt, applicant: { fullName }, answers: [{ questionId, question, answer }] }`. `status` süzgeci `PENDING` (varsayılan), `APPROVED` ya da `REJECTED` olabilir; bekleyenlerde en eski, diğerlerinde en yeni başvuru önce gelir.
 
 Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLICATION_ALREADY_DECIDED`, `LAST_ADMIN_CANNOT_LEAVE`, `EMAIL_NOT_VERIFIED`, `COMMUNITY_PERMISSION_REQUIRED`, `PERMISSION_NOT_GRANTABLE`, `LAST_ADMIN_MANAGER`.
 
@@ -827,7 +846,7 @@ MailService.send({ to, subject, template, data }): Promise<void>
 ```
 
 - Kullananlar: `auth` (şifre sıfırlama, anında gönderilir) ve `notifications` (zamanlanmış iş üzerinden).
-- Gönderim SMTP ile yapılır; sağlayıcı ortam değişkenleriyle değişir, koda gömülmez: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL` (e-postalardaki bağlantılar için).
+- Gönderim SMTP ile yapılır; sağlayıcı ortam değişkenleriyle değişir, koda gömülmez: `MAIL_TRANSPORT`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL` (e-postalardaki bağlantılar için).
 - **E-posta ve .ics içindeki bağlantılar** site adreslerine gider; `APP_URL` ile aşağıdaki yollar birleştirilerek üretilir:
 
 | Bağlantı | Yol | Kullanıldığı yer |
@@ -887,7 +906,7 @@ Sefa bunları `MEMBERS_ONLY` etkinlik kaydında ve üyelere özel duyuru filtres
 
 ### 8.4 Ortak kullanılan guard ve decorator'lar (sahibi: Ahmet)
 
-`JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `@RequireCommunityPermission(...)`, `@CurrentUser()`, `@CurrentCommunity()`. Bunlar Aşama 1'in **ilk işi**dir, çünkü Sefa'nın yönetim endpoint'leri bunlara bağlı.
+`JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `@RequireCommunityPermission(...)`, `@AnyCommunityAdmin()`, `@CurrentUser()`, `@CurrentCommunity()`, `@CurrentPermissions()`. Bunlar Aşama 1'in **ilk işi**dir, çünkü Sefa'nın yönetim endpoint'leri bunlara bağlı.
 
 ---
 
@@ -1234,7 +1253,7 @@ Herkese açık yanıtlar, oturum varsa kişiye özel bir `viewer` bloğu taşır
 
 | `membershipStatus` | Anlamı |
 |---|---|
-| `NONE` | Başvuru yok (ayrılmış ya da başvurusunu geri çekmiş kullanıcı da `NONE` görür) |
+| `NONE` | Başvuru yok. Ayrılmış kullanıcı ve ilk başvurusunu geri çekmiş kullanıcı da `NONE` görür (önceki başvurusu reddedilmiş olan, yeni başvurusunu geri çekince yine `REJECTED` görür; bkz. 7.5) |
 | `PENDING` | Başvuru bekliyor |
 | `APPROVED` | Onaylı üye; `role` alanı `MEMBER` ya da `ADMIN` olur |
 | `REJECTED` | Son başvurusu reddedildi |
@@ -1278,6 +1297,6 @@ Liste öğeleri kısa bir `viewer` taşır; ayrıntı için tekil yanıt kullan�
 | `GET /communities` | `viewer: { membershipStatus }` |
 | `GET /events`, `GET /communities/:slug/events` | `community: { name, slug, brandColor }`, `viewer: { membershipStatus, registrationStatus }` |
 | `GET /me/registrations` | `community: { name, slug, brandColor }` |
-| `GET /me/memberships` | `community: { name, slug, brandColor }`, `status`, `role`, `appliedAt` |
+| `GET /me/memberships` | `community: { name, slug, brandColor, isActive }`, `status`, `role`, `appliedAt` |
 
 Oturum yoksa `viewer: null`. Bir sayfanın `viewer` ve topluluk bilgisi, öğe sayısından bağımsız olarak **sabit sayıda sorguyla** getirilir (üyelikler için bir, kayıtlar için bir toplu sorgu).
