@@ -7,6 +7,8 @@ export interface ManagedCommunityResponse {
   slug: string;
   name: string;
   brandColor: BrandColor;
+  /** Pasif topluluk keşifte görünmez; yöneticisi yine yönetebilir. Panelde "pasif" etiketi için. */
+  isActive: boolean;
 }
 
 export function toManagedCommunityResponse(
@@ -17,5 +19,6 @@ export function toManagedCommunityResponse(
     slug: community.slug,
     name: community.name,
     brandColor: community.brandColor,
+    isActive: community.isActive,
   };
 }

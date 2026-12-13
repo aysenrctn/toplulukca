@@ -15,15 +15,25 @@ import { SESSION_COOKIE } from '../session/session.constants.js';
 import { RATE_LIMIT_KIND, type RateLimitKind } from './rate-limit.decorator.js';
 import { RateLimitStore } from './rate-limit.store.js';
 
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+/** [sayaç anahtarı, sınır, pencere (ms; verilmezse bir dakika)] */
+type Counter = [key: string, limit: number, windowMs?: number];
+
 /**
- * İstek sınırı (plan 7.2.3); bütün uçlara uygulanır. Dakikada:
+ * İstek sınırı (plan 7.2.3); bütün uçlara uygulanır.
  *
- * | Uç                                  | Sayaç neye göre                 |
- * |-------------------------------------|---------------------------------|
- * | @RateLimit işaretli uçlar           | IP + e-posta (bkz. subjectOf)   |
- * | @RateLimit işaretli uçların toplamı | IP                              |
- * | diğer uçlar, oturum varsa           | kullanıcı                       |
- * | diğer uçlar, oturum yoksa           | IP                              |
+ * | Uç                                  | Sayaç neye göre                 | Pencere  |
+ * |-------------------------------------|---------------------------------|----------|
+ * | @RateLimit işaretli uçlar           | IP + e-posta (bkz. subjectOf)   | 1 dakika |
+ * | @RateLimit işaretli uçların toplamı | IP                              | 1 dakika |
+ * | şifremi unuttum (ek sınır)          | e-posta, IP'den bağımsız        | 1 saat   |
+ * | diğer uçlar, oturum varsa           | kullanıcı                       | 1 dakika |
+ * | diğer uçlar, oturum yoksa           | IP                              | 1 dakika |
+ *
+ * Saatlik sınır, farklı IP'lerden tek bir adrese sürekli sıfırlama e-postası gönderilmesini önler.
+ * Bilinen yan etkisi: sınırı dolduran biri o adresin sıfırlama isteğini bir saatliğine engelleyebilir
+ * (plan 7.2.3'teki not).
  *
  * Giriş sınırı IP + e-postaya göre sayıldığı için aynı ağdaki (kampüs, yurt) farklı kişiler
  * birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur.
@@ -35,6 +45,7 @@ export class RateLimitGuard implements CanActivate {
     RateLimitKind | 'authIp' | 'user' | 'ip',
     number
   >;
+  private readonly forgotPasswordPerEmailHourly: number;
 
   constructor(
     private readonly reflector: Reflector,
@@ -60,6 +71,10 @@ export class RateLimitGuard implements CanActivate {
       user: config.get('RATE_LIMIT_USER', { infer: true }),
       ip: config.get('RATE_LIMIT_IP', { infer: true }),
     };
+    this.forgotPasswordPerEmailHourly = config.get(
+      'RATE_LIMIT_FORGOT_PASSWORD_PER_EMAIL_HOURLY',
+      { infer: true },
+    );
   }
 
   canActivate(context: ExecutionContext): boolean {
@@ -72,8 +87,8 @@ export class RateLimitGuard implements CanActivate {
     // Sayaçlar sırayla işlenir ve ilk aşılan sınırda durulur. Toplam (IP) sayacı önce gelir:
     // sınırı aşmış bir IP, her istekte başka e-posta yazarak yeni sayaç açtıramaz.
     let retryAfter = 0;
-    for (const [key, limit] of this.countersFor(request, kind)) {
-      retryAfter = this.store.hit(key, limit);
+    for (const [key, limit, windowMs] of this.countersFor(request, kind)) {
+      retryAfter = this.store.hit(key, limit, Date.now(), windowMs);
       if (retryAfter > 0) break;
     }
     if (retryAfter === 0) return true;
@@ -92,16 +107,25 @@ export class RateLimitGuard implements CanActivate {
   private countersFor(
     request: Request,
     kind: RateLimitKind | undefined,
-  ): Array<[key: string, limit: number]> {
+  ): Counter[] {
     // `request.ip`, TRUST_PROXY ayarına göre gerçek IP'dir (bkz. app.setup.ts).
     const ip = request.ip ?? 'bilinmeyen';
 
     if (kind) {
       const own = `${kind}:${this.subjectOf(kind, request, ip)}`;
-      return [
+      const counters: Counter[] = [
         [`auth-ip:${ip}`, this.limits.authIp],
         [own, this.limits[kind]],
       ];
+      const email = this.emailOf(request);
+      if (kind === 'forgot-password' && email !== '') {
+        counters.push([
+          `forgot-password-email:${email}`,
+          this.forgotPasswordPerEmailHourly,
+          ONE_HOUR_MS,
+        ]);
+      }
+      return counters;
     }
 
     const userId = this.userIdOf(request);

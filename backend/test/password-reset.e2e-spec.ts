@@ -146,6 +146,9 @@ describe('şifre sıfırlama', () => {
       expect(logged).toHaveBeenCalledTimes(1);
       const output = JSON.stringify(logged.mock.calls);
       expect(output).toContain('password-reset');
+      // Sunucunun hata mesajı adresi içerse de loga yalnızca kodlar yazılır.
+      expect(output).toContain('kod=EENVELOPE');
+      expect(output).toContain('yanıt=550');
       expect(output).not.toContain(email);
       expect(output).not.toContain('token=');
       logged.mockRestore();
@@ -266,6 +269,38 @@ describe('şifre sıfırlama', () => {
       expect(responses.map((response) => response.status).sort()).toEqual([
         204, 400,
       ]);
+    });
+
+    it('e-posta adresini de doğrulanmış sayar; bekleyen doğrulama bağlantısı kapanır', async () => {
+      const { email } = await register();
+      const verificationToken = testApp.mail.lastTokenFor(
+        email,
+        'email-verification',
+      );
+      const token = await requestToken(email);
+
+      await reset(token).expect(204);
+
+      const signedIn = await login(email, NEW_PASSWORD).expect(200);
+      expect(signedIn.body).toMatchObject({ emailVerified: true });
+      // Doğrulama bağlantısı artık gereksiz; kullanılamaz.
+      await http()
+        .post('/api/v1/auth/verify-email')
+        .send({ token: verificationToken })
+        .expect(400);
+    });
+
+    it('daha önce doğrulanmış adresin doğrulama tarihi değişmez', async () => {
+      const { email } = await register();
+      const verifiedAt = new Date('2026-01-02T03:04:05Z');
+      await users().update({ email }, { emailVerifiedAt: verifiedAt });
+
+      await reset(await requestToken(email)).expect(204);
+
+      const user = await users().findOneByOrFail({ email });
+      expect(user.emailVerifiedAt?.toISOString()).toBe(
+        verifiedAt.toISOString(),
+      );
     });
 
     it('hesap silinmişse token çalışmaz', async () => {

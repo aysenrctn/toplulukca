@@ -330,8 +330,29 @@ describe('auth', () => {
         .expect(200);
     });
 
-    it('oturum yoksa 401 döner', async () => {
-      await http().post('/api/v1/auth/logout').expect(401);
+    it('oturum yoksa da 204 döner ve cookie silinir', async () => {
+      const response = await http().post('/api/v1/auth/logout').expect(204);
+
+      const cleared = sessionSetCookie(response) as string;
+      expect(cleared.startsWith(`${SESSION_COOKIE}=;`)).toBe(true);
+    });
+
+    it('süresi dolmuş ya da bozuk cookie ile de 204 döner ve cookie silinir', async () => {
+      const response = await http()
+        .post('/api/v1/auth/logout')
+        .set('Cookie', `${SESSION_COOKIE}=bozuk-bir-token`)
+        .expect(204);
+
+      const cleared = sessionSetCookie(response) as string;
+      expect(cleared.startsWith(`${SESSION_COOKIE}=;`)).toBe(true);
+    });
+
+    it('oturumsuz çıkış başka kullanıcının oturumunu etkilemez', async () => {
+      const { cookie } = await registerAndGetCookie();
+
+      await http().post('/api/v1/auth/logout').expect(204);
+
+      await http().get('/api/v1/auth/me').set('Cookie', cookie).expect(200);
     });
   });
 });

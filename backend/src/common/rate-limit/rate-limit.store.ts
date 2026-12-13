@@ -20,14 +20,20 @@ export class RateLimitStore {
 
   /**
    * İsteği sayar. Sınır aşılmadıysa 0, aşıldıysa pencerenin bitmesine kalan saniyeyi döner.
-   * Pencere ilk istekle başlar ve bir dakika sonra kapanır; kapanınca sayaç sıfırlanır.
+   * Pencere ilk istekle başlar ve `windowMs` sonra kapanır (varsayılan bir dakika);
+   * kapanınca sayaç sıfırlanır.
    */
-  hit(key: string, limit: number, now: number = Date.now()): number {
+  hit(
+    key: string,
+    limit: number,
+    now: number = Date.now(),
+    windowMs: number = RATE_LIMIT_WINDOW_MS,
+  ): number {
     this.sweep(now);
 
     let counter = this.counters.get(key);
     if (!counter || counter.resetAt <= now) {
-      counter = { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+      counter = { count: 0, resetAt: now + windowMs };
       this.counters.set(key, counter);
     }
     counter.count += 1;

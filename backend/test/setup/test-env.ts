@@ -26,11 +26,14 @@ export function loadTestEnv(): string {
   // Tanımlı değilse (ör. CI) her çalıştırmada rastgele bir anahtar üretilir; koda anahtar yazılmaz.
   process.env.JWT_SECRET ||= randomBytes(48).toString('base64url');
   process.env.APP_URL ||= 'http://localhost:3001';
+  // Testlerde e-posta gönderilmez (MailService sahte sürümle değiştirilir); aktarım yine de kurulur.
+  process.env.MAIL_TRANSPORT ||= 'console';
   // İstek sınırı testi dışındaki testlerde sınırlar yüksek tutulur (plan 12.3).
   for (const name of [
     'RATE_LIMIT_LOGIN',
     'RATE_LIMIT_REGISTER',
     'RATE_LIMIT_FORGOT_PASSWORD',
+    'RATE_LIMIT_FORGOT_PASSWORD_PER_EMAIL_HOURLY',
     'RATE_LIMIT_RESET_PASSWORD',
     'RATE_LIMIT_RESEND_VERIFICATION',
     'RATE_LIMIT_AUTH_IP',

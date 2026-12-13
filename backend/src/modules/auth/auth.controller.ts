@@ -11,6 +11,7 @@ import {
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard.js';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator.js';
 import { SessionService } from '../../common/session/session.service.js';
 import {
@@ -57,15 +58,19 @@ export class AuthController {
     return toUserResponse(user);
   }
 
-  /** Cookie'yi siler ve kullanıcının tüm cihazlardaki oturumlarını geçersiz kılar. */
+  /**
+   * Cookie'yi siler ve kullanıcının tüm cihazlardaki oturumlarını geçersiz kılar.
+   * Oturum yoksa (süresi dolmuş ya da geçersiz cookie) yalnızca cookie silinir; yanıt yine 204'tür,
+   * böylece frontend çıkışı her durumda aynı şekilde ele alır.
+   */
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(OptionalJwtAuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(
-    @CurrentUser() user: User,
+    @CurrentUser() user: User | null,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    await this.auth.invalidateSessions(user.id);
+    if (user) await this.auth.invalidateSessions(user.id);
     this.session.end(response);
   }
 

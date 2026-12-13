@@ -362,12 +362,14 @@ describe('/me', () => {
             slug: ata.slug,
             name: 'Ata Kulübü',
             brandColor: ata.brandColor,
+            isActive: true,
           },
           {
             id: zeytin.id,
             slug: zeytin.slug,
             name: 'Zeytin Kulübü',
             brandColor: 'sage',
+            isActive: true,
           },
         ],
       });
@@ -401,7 +403,7 @@ describe('/me', () => {
       expect((await managed(cookie).expect(200)).body).toEqual({ items: [] });
     });
 
-    it('pasif topluluk da listede yer alır (yöneticisi yönetmeye devam eder)', async () => {
+    it('pasif topluluk da listede yer alır; isActive ile ayırt edilir', async () => {
       const { user, cookie } = await signedIn();
       const community = await createCommunity(testApp.dataSource, {
         isActive: false,
@@ -412,7 +414,9 @@ describe('/me', () => {
 
       const response = await managed(cookie).expect(200);
 
-      expect(response.body).toMatchObject({ items: [{ id: community.id }] });
+      expect(response.body).toMatchObject({
+        items: [{ id: community.id, isActive: false }],
+      });
     });
   });
 });
