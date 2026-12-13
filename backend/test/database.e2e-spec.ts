@@ -255,6 +255,49 @@ describe('Veritabanı şeması ve kuralları', () => {
       );
     });
 
+    it('5 başvuru sorusunu kabul eder, 6. soruyu ve liste olmayan değeri reddeder', async () => {
+      const questions = (count: number) =>
+        Array.from({ length: count }, (_, i) => ({
+          id: `soru-${i}`,
+          text: `Soru ${i}`,
+        }));
+
+      const community = await createCommunity(dataSource, {
+        applicationQuestions: questions(5),
+      });
+      expect(community.applicationQuestions).toHaveLength(5);
+
+      await expectDbError(
+        createCommunity(dataSource, { applicationQuestions: questions(6) }),
+        PgErrorCode.CheckViolation,
+        'CHK_communities_application_questions_max',
+      );
+      await expectDbError(
+        createCommunity(dataSource, {
+          applicationQuestions: {} as unknown as [],
+        }),
+        PgErrorCode.CheckViolation,
+        'CHK_communities_application_questions_max',
+      );
+    });
+
+    it('yeni topluluk ve yeni başvuru boş soru ve cevap listesiyle başlar', async () => {
+      const community = await createCommunity(dataSource);
+      const user = await createUser(dataSource);
+      const membership = await dataSource
+        .getRepository(Membership)
+        .save({ communityId: community.id, userId: user.id });
+
+      const [row]: { questions: unknown; answers: unknown }[] =
+        await dataSource.query(
+          `SELECT c.application_questions AS questions, m.application_answers AS answers
+           FROM memberships m JOIN communities c ON c.id = m.community_id
+           WHERE m.id = $1`,
+          [membership.id],
+        );
+      expect(row).toEqual({ questions: [], answers: [] });
+    });
+
     it('aynı slug ile ikinci topluluğu reddeder', async () => {
       await createCommunity(dataSource, { slug: 'ayni-slug' });
 

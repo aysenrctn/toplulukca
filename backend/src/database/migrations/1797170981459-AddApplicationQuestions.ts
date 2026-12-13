@@ -15,6 +15,12 @@ export class AddApplicationQuestions1797170981459 implements MigrationInterface 
             ADD "application_questions" jsonb NOT NULL DEFAULT '[]'
         `);
     await queryRunner.query(`
+            ALTER TABLE "communities"
+            ADD CONSTRAINT "CHK_communities_application_questions_max" CHECK (
+                    CASE WHEN jsonb_typeof("application_questions") = 'array' THEN jsonb_array_length("application_questions") <= 5 ELSE false END
+                )
+        `);
+    await queryRunner.query(`
             ALTER TABLE "memberships" DROP COLUMN "application_note"
         `);
     await queryRunner.query(`
@@ -30,6 +36,9 @@ export class AddApplicationQuestions1797170981459 implements MigrationInterface 
     await queryRunner.query(`
             ALTER TABLE "memberships"
             ADD "application_note" text
+        `);
+    await queryRunner.query(`
+            ALTER TABLE "communities" DROP CONSTRAINT "CHK_communities_application_questions_max"
         `);
     await queryRunner.query(`
             ALTER TABLE "communities" DROP COLUMN "application_questions"

@@ -2,12 +2,12 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
-  IsOptional,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -42,7 +42,8 @@ export class ApplicationAnswerDto {
  * Cevapların topluluğun sorularıyla birebir eşleştiği serviste kontrol edilir.
  */
 export class ApplyDto {
-  @IsOptional()
+  // `null` gönderilirse de doğrulamadan geçmez; yalnızca hiç gönderilmemesi serbesttir.
+  @ValidateIf((dto: ApplyDto) => dto.answers !== undefined)
   @IsArray({ message: 'Cevaplar liste olmalı.' })
   @ArrayMaxSize(MAX_APPLICATION_QUESTIONS, {
     message: `En fazla ${MAX_APPLICATION_QUESTIONS} cevap gönderilebilir.`,

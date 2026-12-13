@@ -70,7 +70,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | Platform yönetimi (`/platform/...`) | Controller'ın üstüne `@UseGuards(PlatformAdminGuard)` |
 | İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
-| Slug | `slugify('Kordon Doğa')` → `kordon-doga` |
+| Slug | `slugify('Kordon Doğa')` → `kordon-doga`. Adresten gelen slug sorgudan önce `isSlug(value)` ile süzülür; biçime uymayan değer `404` döner |
 | Kullanıcı bu topluluğun üyesi mi, durumu ne | Modüle `imports: [MembershipsModule]`; `memberships.isApprovedMember(userId, communityId)`, `getViewerState(...)`, liste için `getViewerStates(...)` (plan 8.2) |
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
 | E-postaya site bağlantısı koymak | `src/config/app-links.ts` (`communityLink`, `eventLink`, ...) |

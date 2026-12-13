@@ -140,6 +140,30 @@ describe('Başvuru ve üyelik', () => {
       expect(passive.body).toEqual(unknown.body);
     });
 
+    it('biçimi bozuk topluluk adresi 500 değil 404 döner', async () => {
+      const { cookie } = await signedIn();
+
+      for (const slug of ['a%00b', 'Buyuk-Harf', 'bosluk%20var', '-tire-']) {
+        await apply(cookie, slug).expect(404);
+        await withdraw(cookie, slug).expect(404);
+        await leave(cookie, slug).expect(404);
+      }
+    });
+
+    it('cevap listesi yerine null ya da başka türde değer 400 döner', async () => {
+      const { user, cookie } = await signedIn();
+      const community = await createCommunity(ds());
+
+      for (const answers of [null, 'cevap', {}, [null], ['cevap']]) {
+        const response = await apply(cookie, community.slug, {
+          answers,
+        }).expect(400);
+        expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+      }
+
+      expect(await rowsOf(user.id, community.id)).toEqual([]);
+    });
+
     it('bekleyen başvurusu olan tekrar başvuramaz: 409 MEMBERSHIP_ALREADY_PENDING', async () => {
       const { user, cookie } = await signedIn();
       const community = await createCommunity(ds());
@@ -267,6 +291,7 @@ describe('Başvuru ve üyelik', () => {
 
         const invalidBodies = [
           undefined,
+          { answers: null },
           { answers: [] },
           { answers: [answer(first.id)] },
           { answers: [answer(first.id), answer(first.id)] },
@@ -368,16 +393,46 @@ describe('Başvuru ve üyelik', () => {
   });
 
   describe('DELETE /communities/:slug/applications/mine', () => {
-    it('bekleyen başvuruyu geri çeker; kullanıcı yeniden başvurabilir', async () => {
+    it('bekleyen başvuruyu cevaplarıyla birlikte siler; kullanıcı yeniden başvurabilir', async () => {
       const { user, cookie } = await signedIn();
-      const community = await createCommunity(ds());
-      await apply(cookie, community.slug).expect(201);
+      const { community, questions } = await communityWithQuestions();
+      const body = {
+        answers: questions.map((question) => ({
+          questionId: question.id,
+          answer: 'Kişisel cevabım',
+        })),
+      };
+      await apply(cookie, community.slug, body).expect(201);
 
       const response = await withdraw(cookie, community.slug).expect(204);
 
       expect(response.body).toEqual({});
-      expect((await rowsOf(user.id, community.id))[0].status).toBe('LEFT');
-      await apply(cookie, community.slug).expect(201);
+      expect(await rowsOf(user.id, community.id)).toEqual([]);
+      await apply(cookie, community.slug, body).expect(201);
+    });
+
+    it('başvur, geri çek döngüsü satır biriktirmez', async () => {
+      const { user, cookie } = await signedIn();
+      const community = await createCommunity(ds());
+
+      for (let i = 0; i < 3; i++) {
+        await apply(cookie, community.slug).expect(201);
+        await withdraw(cookie, community.slug).expect(204);
+      }
+
+      expect(await rowsOf(user.id, community.id)).toEqual([]);
+    });
+
+    it('reddedilmiş başvuru geri çekilemez ve silinmez', async () => {
+      const { user, cookie } = await signedIn();
+      const community = await createCommunity(ds());
+      await createMembership(ds(), community.id, user.id, {
+        status: MembershipStatus.Rejected,
+      });
+
+      await withdraw(cookie, community.slug).expect(404);
+
+      expect((await rowsOf(user.id, community.id))[0].status).toBe('REJECTED');
     });
 
     it('bekleyen başvuru yoksa 404 döner', async () => {
@@ -900,6 +955,75 @@ describe('Başvuru ve üyelik', () => {
         });
         expect(JSON.stringify(response.body)).not.toContain('@example.com');
         expect(JSON.stringify(response.body)).not.toContain('0555');
+      });
+
+      it('adları Türkçe alfabeye göre sıralar', async () => {
+        const target = await createCommunity(ds());
+        const targetAdmin = await signedIn({ fullName: 'Ilgın' });
+        await createAdmin(ds(), target.id, targetAdmin.user.id);
+        for (const fullName of [
+          'Zeynep',
+          'Şule',
+          'Selin',
+          'Üzeyir',
+          'Yusuf',
+          'İpek',
+          'Çağla',
+          'Can',
+          'Ömer',
+          'Okan',
+        ]) {
+          const user = await createUser(ds(), { fullName });
+          await createMembership(ds(), target.id, user.id);
+        }
+
+        const response = await manage(
+          targetAdmin.cookie,
+          'members',
+          target.slug,
+        ).expect(200);
+
+        const names = (
+          response.body as { items: { fullName: string }[] }
+        ).items.map((item) => item.fullName);
+        expect(names).toEqual([
+          'Can',
+          'Çağla',
+          'Ilgın',
+          'İpek',
+          'Okan',
+          'Ömer',
+          'Selin',
+          'Şule',
+          'Üzeyir',
+          'Yusuf',
+          'Zeynep',
+        ]);
+      });
+
+      it('sayfalanır; sayfalar arasında üye yinelenmez ya da atlanmaz', async () => {
+        const target = await createCommunity(ds());
+        const targetAdmin = await signedIn({ fullName: 'A Yönetici' });
+        await createAdmin(ds(), target.id, targetAdmin.user.id);
+        for (const fullName of ['B Üye', 'C Üye', 'D Üye', 'E Üye']) {
+          const user = await createUser(ds(), { fullName });
+          await createMembership(ds(), target.id, user.id);
+        }
+        const pageOf = async (page: number) =>
+          (
+            await manage(
+              targetAdmin.cookie,
+              `members?page=${page}&limit=2`,
+              target.slug,
+            ).expect(200)
+          ).body as { items: { fullName: string }[]; meta: unknown };
+
+        const pages = [await pageOf(1), await pageOf(2), await pageOf(3)];
+
+        expect(pages[0].meta).toEqual({ page: 1, limit: 2, total: 5 });
+        expect(
+          pages.flatMap((page) => page.items.map((item) => item.fullName)),
+        ).toEqual(['A Yönetici', 'B Üye', 'C Üye', 'D Üye', 'E Üye']);
       });
 
       it('MEMBERS izni olmayan yöneticiye 403 döner', async () => {

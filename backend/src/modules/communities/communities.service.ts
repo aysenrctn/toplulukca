@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
 import { AppException, notFound } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
+import { isSlug } from '../../common/utils/slugify.js';
 import { Event, EventStatus } from '../events/entities/event.entity.js';
 import { CommunityPermission } from '../memberships/community-permission.js';
 import {
@@ -18,6 +19,10 @@ import { Community } from './entities/community.entity.js';
 /** Panel özetinde gösterilen yaklaşan etkinlik sayısı. */
 const OVERVIEW_EVENT_LIMIT = 5;
 
+/**
+ * Topluluk sayfası, panel özeti ve başvuru soruları (plan 7.4). Topluluk açma, keşif ve
+ * sayfa bilgilerini düzenleme, şehir ve kategori listeleri (`/meta`) eklenince buraya girer.
+ */
 @Injectable()
 export class CommunitiesService {
   constructor(
@@ -31,10 +36,9 @@ export class CommunitiesService {
 
   /** Herkese açık sayfa: pasif topluluk, var olmayan toplulukla aynı 404'ü verir. */
   async findActiveBySlug(slug: string): Promise<Community> {
-    const community = await this.communities.findOneBy({
-      slug,
-      isActive: true,
-    });
+    const community = isSlug(slug)
+      ? await this.communities.findOneBy({ slug, isActive: true })
+      : null;
     if (!community) throw notFound();
     return community;
   }
@@ -82,8 +86,10 @@ export class CommunitiesService {
     );
     const usedIds = new Set<string>();
     const updated = questions.map((question) => {
-      const keepsId = question.id !== undefined && existingIds.has(question.id);
-      const id = keepsId ? (question.id as string) : randomUUID();
+      const id =
+        question.id !== undefined && existingIds.has(question.id)
+          ? question.id
+          : randomUUID();
       if (usedIds.has(id)) {
         throw new AppException(
           ErrorCode.ValidationError,

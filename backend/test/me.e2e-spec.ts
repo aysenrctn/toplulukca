@@ -389,6 +389,37 @@ describe('/me', () => {
       });
     });
 
+    it('adları Türkçe alfabeye göre sıralar', async () => {
+      const { user, cookie } = await signedIn();
+      for (const name of [
+        'Zanaat',
+        'Şiir',
+        'Satranç',
+        'İzcilik',
+        'Ilgaz',
+        'Çevre',
+        'Cam',
+      ]) {
+        const community = await createCommunity(testApp.dataSource, { name });
+        await createAdmin(testApp.dataSource, community.id, user.id);
+      }
+
+      const response = await managed(cookie).expect(200);
+
+      const names = (response.body as { items: { name: string }[] }).items.map(
+        (item) => item.name,
+      );
+      expect(names).toEqual([
+        'Cam',
+        'Çevre',
+        'Ilgaz',
+        'İzcilik',
+        'Satranç',
+        'Şiir',
+        'Zanaat',
+      ]);
+    });
+
     it('hiçbir topluluğu yönetmeyen kullanıcıya boş liste döner', async () => {
       const { cookie } = await signedIn();
 

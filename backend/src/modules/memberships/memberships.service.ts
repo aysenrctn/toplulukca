@@ -4,6 +4,7 @@ import { DataSource, In, Repository } from 'typeorm';
 import { AppException, notFound } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { isUniqueViolation } from '../../common/utils/db-errors.js';
+import { isSlug } from '../../common/utils/slugify.js';
 import {
   type PageQuery,
   type Paginated,
@@ -44,6 +45,15 @@ const NO_MEMBERSHIP: ViewerMembershipState = {
 /** Aktif satır: bekleyen başvuru ya da onaylı üyelik. Kullanıcı başına en fazla bir tane olur. */
 const ACTIVE_STATUSES = [MembershipStatus.Pending, MembershipStatus.Approved];
 
+/**
+ * Yönetim listelerinde başka bir kullanıcıdan okunan alanlar. E-posta ve telefon
+ * veritabanından hiç çekilmez (karar #6); yanıta yanlışlıkla da giremez.
+ */
+const LISTED_USER_FIELDS = ['id', 'fullName'] as const;
+
+/** PostgreSQL'in ICU ile gelen Türkçe sıralaması (postgres:17-alpine imajında hazır). */
+const TURKISH_COLLATION = 'tr-x-icu';
+
 interface MyMembershipRow {
   status: MembershipStatus;
   role: MembershipRole;
@@ -53,6 +63,10 @@ interface MyMembershipRow {
   brand_color: BrandColor;
 }
 
+/**
+ * Başvuru ve üyelik (plan 7.5). Kabul, ret ve yönetici atama bildirim servisine
+ * bağlıdır (plan 8.1); o servis eklenince bu sınıfa girer.
+ */
 @Injectable()
 export class MembershipsService {
   constructor(
@@ -139,10 +153,12 @@ export class MembershipsService {
         HttpStatus.FORBIDDEN,
       );
     }
-    const community = await this.communities.findOneBy({
-      slug: communitySlug,
-      isActive: true,
-    });
+    const community = isSlug(communitySlug)
+      ? await this.communities.findOneBy({
+          slug: communitySlug,
+          isActive: true,
+        })
+      : null;
     if (!community) throw notFound();
 
     const applicationAnswers = matchAnswers(
@@ -170,20 +186,26 @@ export class MembershipsService {
     }
   }
 
-  /** Bekleyen başvuruyu geri çeker. Bekleyen başvuru yoksa 404. */
-  async withdrawApplication(userId: string, communitySlug: string) {
-    const community = await this.communities.findOneBy({ slug: communitySlug });
+  /**
+   * Bekleyen başvuruyu geri çeker; bekleyen başvuru yoksa 404.
+   * Satır silinir: geri çekilen başvurunun cevapları (kişisel veri) saklanmaz ve
+   * "başvur, geri çek" döngüsü tabloyu büyütmez. Koşul `PENDING` olduğu için bu arada
+   * karar verilmiş bir başvuru ya da onaylı üyelik bu yolla silinemez.
+   */
+  async withdrawApplication(
+    userId: string,
+    communitySlug: string,
+  ): Promise<void> {
+    const community = isSlug(communitySlug)
+      ? await this.communities.findOneBy({ slug: communitySlug })
+      : null;
     if (!community) throw notFound();
 
-    // Koşullu güncelleme: bu arada karar verildiyse satır artık PENDING değildir.
-    const result = await this.memberships.update(
-      {
-        communityId: community.id,
-        userId,
-        status: MembershipStatus.Pending,
-      },
-      { status: MembershipStatus.Left },
-    );
+    const result = await this.memberships.delete({
+      communityId: community.id,
+      userId,
+      status: MembershipStatus.Pending,
+    });
     if (!result.affected) throw notFound();
   }
 
@@ -194,6 +216,7 @@ export class MembershipsService {
    * kilitler; aynı anda ayrılmak isteyen son iki yöneticiden yalnızca biri ayrılabilir.
    */
   async leave(userId: string, communitySlug: string): Promise<void> {
+    if (!isSlug(communitySlug)) throw notFound();
     await this.dataSource.transaction(async (tx) => {
       const community = await tx.findOne(Community, {
         where: { slug: communitySlug },
@@ -308,17 +331,35 @@ export class MembershipsService {
   // kimliğiyle sınırlanır (plan 3.3).
   // ---------------------------------------------------------------------------
 
-  /** Onaylı üyeler (yöneticiler dahil), ada göre. */
+  /**
+   * Onaylı üyeler (yöneticiler dahil), ada göre. Sıralama Türkçe alfabeye göredir
+   * (ç, ğ, ı, i, ö, ş, ü doğru yerde); veritabanının varsayılan sıralaması bunu sağlamaz.
+   * Her üyeliğin tek kullanıcısı olduğu için birleştirme satır çoğaltmaz; limit/offset güvenlidir.
+   */
   async findMembers(
     communityId: string,
     query: PageQuery,
   ): Promise<Paginated<Membership>> {
-    const [items, total] = await this.memberships.findAndCount({
-      where: { communityId, status: MembershipStatus.Approved },
-      relations: { user: true },
-      order: { user: { fullName: 'ASC' }, id: 'ASC' },
-      ...skipTake(query),
-    });
+    const { skip, take } = skipTake(query);
+    const [items, total] = await this.memberships
+      .createQueryBuilder('membership')
+      .innerJoin('membership.user', 'member')
+      .select([
+        'membership.id',
+        'membership.role',
+        'membership.createdAt',
+        'membership.decidedAt',
+        ...LISTED_USER_FIELDS.map((field) => `member.${field}`),
+      ])
+      .where('membership.communityId = :communityId', { communityId })
+      .andWhere('membership.status = :status', {
+        status: MembershipStatus.Approved,
+      })
+      .orderBy(`member.fullName COLLATE "${TURKISH_COLLATION}"`, 'ASC')
+      .addOrderBy('membership.id', 'ASC')
+      .offset(skip)
+      .limit(take)
+      .getManyAndCount();
     return paginate(items, total, query);
   }
 
@@ -330,6 +371,14 @@ export class MembershipsService {
   ): Promise<Paginated<Membership>> {
     const direction = status === MembershipStatus.Pending ? 'ASC' : 'DESC';
     const [items, total] = await this.memberships.findAndCount({
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        decidedAt: true,
+        applicationAnswers: true,
+        user: { id: true, fullName: true },
+      },
       where: { communityId, status },
       relations: { user: true },
       order: { createdAt: direction, id: direction },

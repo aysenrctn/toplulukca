@@ -21,6 +21,9 @@ import type { ChangePasswordDto } from './dto/change-password.dto.js';
 import type { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { User } from './entities/user.entity.js';
 
+/** Adları Türkçe alfabeye göre sıralar (ç, ğ, ı, i, ö, ş, ü doğru yerde). */
+const TURKISH = new Intl.Collator('tr');
+
 /** Kullanıcının yönettiği bir topluluk ve oradaki izinleri. */
 export interface ManagedCommunity {
   community: Community;
@@ -108,7 +111,7 @@ export class UsersService {
         role: MembershipRole.Admin,
       },
       relations: { community: true },
-      order: { community: { name: 'ASC', id: 'ASC' } },
+      order: { community: { id: 'ASC' } },
     });
     if (memberships.length === 0) return [];
 
@@ -123,9 +126,11 @@ export class UsersService {
       byMembership.set(row.membershipId, list);
     }
 
-    return memberships.map((membership) => ({
-      community: membership.community as Community,
-      permissions: sortPermissions(byMembership.get(membership.id) ?? []),
-    }));
+    return memberships
+      .map((membership) => ({
+        community: membership.community as Community,
+        permissions: sortPermissions(byMembership.get(membership.id) ?? []),
+      }))
+      .sort((a, b) => TURKISH.compare(a.community.name, b.community.name));
   }
 }

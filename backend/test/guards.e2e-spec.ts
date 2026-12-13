@@ -351,6 +351,17 @@ describe("Guard'lar", () => {
       expect(unknown.body).toEqual(notMine.body);
     });
 
+    it('biçimi bozuk topluluk adresi 500 değil 404 döner', async () => {
+      for (const slug of ['a%00b', 'A-Toplulugu', 'bosluk%20var']) {
+        const response = await http()
+          .get(`/api/v1/manage/${slug}/probe`)
+          .set('Cookie', await cookie(adminOfA))
+          .expect(404);
+
+        expect(response.body).toEqual(NOT_FOUND);
+      }
+    });
+
     it('sıradan üye yönetim ucuna giremez: 404', async () => {
       const member = await createUser(testApp.dataSource);
       await createMembership(testApp.dataSource, communityA.id, member.id);

@@ -368,6 +368,7 @@ Bildirim metni saklanmaz; `type` + ilişkili kayıtlardan üretilir. Böylece bi
 | Topluluk kimliği karışmaz (US-03) | `communities.slug` benzersiz |
 | E-posta tekildir | `users.email` benzersiz (küçük harf) |
 | Aynı izin bir yöneticiye iki kez verilmez (karar #7) | `admin_permissions (membership_id, permission)` benzersiz |
+| Topluluk en fazla 5 başvuru sorusu sorar (karar #1) | `communities` üzerinde `CHECK`: `application_questions` bir dizidir ve en fazla 5 öğesi vardır |
 
 > TypeORM'de kısmi indeks entity üzerinde `@Index([...], { unique: true, where: "..." })` ile tanımlanır ve migration'a yansır. Satır kilidi için sorguda `setLock('pessimistic_write')` kullanılır.
 
@@ -380,6 +381,8 @@ Bildirim metni saklanmaz; `type` + ilişkili kayıtlardan üretilir. Böylece bi
 - **Tarihler:** ISO 8601, UTC, `Z` ile (`2026-12-14T09:00:00Z`). Sorgu parametrelerindeki tarihler de aynı biçimdedir.
 - **Sayfalama:** `?page=1&limit=20` → `{ "items": [...], "meta": { "page": 1, "limit": 20, "total": 57 } }`. `limit` en fazla 50.
 - **Doğrulama:** Global `ValidationPipe` (`whitelist: true`, `forbidNonWhitelisted: true`). DTO'da tanımlı olmayan alan kabul edilmez.
+- **Ada göre sıralama:** Ada göre sıralanan listeler (üye listesi, yönettiğim topluluklar) Türkçe alfabeye göre sıralanır (`ç, ğ, ı, i, ö, ş, ü` doğru yerde). Veritabanının varsayılan sıralaması bunu sağlamadığı için sorguda `COLLATE "tr-x-icu"` kullanılır; sayfalanmayan kısa listeler uygulamada sıralanabilir.
+- **Adresteki slug:** Yoldan gelen topluluk slug'ı sorgudan önce biçim olarak denetlenir (küçük harf, rakam ve tek tire; `isSlug()`). Biçime uymayan değer hiçbir kayıtla eşleşemeyeceği için doğrudan `404` döner; böylece NUL gibi veritabanının kabul etmediği karakterler `500` hatasına dönüşmez.
 - **Hata biçimi (tek tip):**
 
 ```json
@@ -636,9 +639,9 @@ Kurallar:
 - Yöneticiye başvuranın adı ve başvuru cevapları gösterilir; e-posta ve telefon gösterilmez (karar #6). Cevaplar kişisel veridir: yalnızca o topluluğun `MEMBERS` iznine sahip yöneticilerine ve başvuran kişinin kendisine döner.
 - Yönetici işlemlerinin kuralları 3.4'te.
 - **Başvuru yanıtı** `viewer` bloğuyla aynı biçimdedir: `{ membershipStatus, role, appliedAt }` (bkz. 14.1). Pasif topluluğa başvuru `404` döner.
-- **Geri çekilen başvuru** satırı `LEFT` olur (ayrılmayla aynı durum); kullanıcı `viewer` bloğunda `NONE` görür ve yeniden başvurabilir. Geri çekme ve ayrılma `204` döner; bekleyen başvuru ya da onaylı üyelik yoksa `404`.
+- **Geri çekilen başvurunun satırı silinir**; kullanıcı `viewer` bloğunda `NONE` görür ve yeniden başvurabilir. Gerekçe: geri çekilen başvurunun cevapları kişisel veridir, saklanması için neden yok; ayrıca "başvur, geri çek" döngüsü tabloyu büyütmez. Silme koşulu `status = 'PENDING'` olduğu için karar verilmiş başvuru ya da onaylı üyelik bu yolla silinemez. Geri çekme ve ayrılma `204` döner; bekleyen başvuru ya da onaylı üyelik yoksa `404`.
 - **Yönetici ayrılırken** rolü `MEMBER` olur ve izin satırları silinir. Yönetici kadrosunu değiştiren işlemler topluluk satırını kilitler (`SELECT ... FOR UPDATE`); aynı anda ayrılmak isteyen son iki yöneticiden yalnızca biri ayrılabilir.
-- **`GET /me/memberships`** sayfalanır, en yeni başvuru önce gelir. Topluluk başına kullanıcının **en son** satırı döner; ayrıldığı ya da başvurusunu geri çektiği topluluklar listede yer almaz.
+- **`GET /me/memberships`** sayfalanır, en yeni başvuru önce gelir. Topluluk başına kullanıcının **en son** satırı döner; ayrıldığı topluluklar listede yer almaz.
 - **Üye listesi öğesi:** `{ id, fullName, role, joinedAt }`; ada göre sıralı, sayfalı. `id` üyelik kimliğidir (üyeyle ilgili yönetim işlemlerinde yolda kullanılır). E-posta ve telefon dönmez.
 - **Başvuru listesi öğesi:** `{ id, status, appliedAt, decidedAt, applicant: { fullName }, answers: [{ questionId, question, answer }] }`. `status` süzgeci `PENDING` (varsayılan), `APPROVED` ya da `REJECTED` olabilir; bekleyenlerde en eski, diğerlerinde en yeni başvuru önce gelir.
 

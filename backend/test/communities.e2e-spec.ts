@@ -159,6 +159,13 @@ describe('Topluluklar', () => {
       expect(none.viewer).toEqual(NONE);
     });
 
+    it('biçimi bozuk adres 500 değil 404 döner', async () => {
+      for (const slug of ['a%00b', 'Buyuk-Harf', 'bosluk%20var', '-tire-']) {
+        const response = await page(slug).expect(404);
+        expect(response.body).toMatchObject({ code: 'NOT_FOUND' });
+      }
+    });
+
     it('geçersiz oturum cookie ziyaretçi gibi ele alınır', async () => {
       const community = await createCommunity(ds());
 
@@ -345,6 +352,17 @@ describe('Topluluklar', () => {
         'Etkinlik 4',
         'Etkinlik 5',
       ]);
+    });
+
+    it('pasif topluluğun yöneticisi paneli kullanmaya devam eder', async () => {
+      const inactive = await createCommunity(ds(), { isActive: false });
+      const admin = await adminOf(inactive);
+
+      await overview(admin.cookie, inactive.slug).expect(200);
+      await http()
+        .get(`/api/v1/manage/${inactive.slug}/members`)
+        .set('Cookie', admin.cookie)
+        .expect(200);
     });
 
     it('yönetici olmayan göremez: oturumsuz 401, üye ve başka topluluğun yöneticisi 404', async () => {

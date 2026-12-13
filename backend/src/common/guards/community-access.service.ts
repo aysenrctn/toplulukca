@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Community } from '../../modules/communities/entities/community.entity.js';
+import { isSlug } from '../utils/slugify.js';
 import {
   type CommunityPermission,
   sortPermissions,
@@ -42,6 +43,7 @@ export class CommunityAccessService {
     userId: string,
     communitySlug: string,
   ): Promise<CommunityAdminAccess | null> {
+    if (!isSlug(communitySlug)) return null;
     const community = await this.communities.findOneBy({ slug: communitySlug });
     if (!community) return null;
 

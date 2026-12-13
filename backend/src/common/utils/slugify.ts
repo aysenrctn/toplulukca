@@ -27,3 +27,19 @@ export function slugify(text: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SLUG_MAX_LENGTH = 200;
+
+/**
+ * Değer, `slugify()` çıktısı biçiminde mi? Adresten gelen slug veritabanına sorulmadan önce
+ * bununla süzülür: biçime uymayan değer hiçbir kayıtla eşleşemez, ayrıca NUL gibi
+ * PostgreSQL'in kabul etmediği karakterler sorguya ulaşıp 500 hatasına dönüşmez.
+ */
+export function isSlug(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= SLUG_MAX_LENGTH &&
+    SLUG_PATTERN.test(value)
+  );
+}
