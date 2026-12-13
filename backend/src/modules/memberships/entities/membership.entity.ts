@@ -10,6 +10,7 @@ import {
 import { AppBaseEntity } from '../../../common/entities/app-base.entity.js';
 import { Community } from '../../communities/entities/community.entity.js';
 import { User } from '../../users/entities/user.entity.js';
+import type { ApplicationAnswer } from '../application-answer.js';
 
 export enum MembershipStatus {
   Pending = 'PENDING',
@@ -70,9 +71,12 @@ export class Membership extends AppBaseEntity {
   })
   role: MembershipRole;
 
-  /** Başvuruda istenecek bilgi açık karar (PRD §8). */
-  @Column({ type: 'text', nullable: true })
-  applicationNote: string | null;
+  /**
+   * Başvurudaki cevaplar (plan 5.4, karar #1). Kişisel veridir: yalnızca başvuranın
+   * kendisine ve topluluğun MEMBERS iznine sahip yöneticilerine döner.
+   */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  applicationAnswers: ApplicationAnswer[];
 
   @Column({ type: 'timestamptz', nullable: true })
   decidedAt: Date | null;

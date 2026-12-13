@@ -3,6 +3,7 @@ import { EmailVerificationToken } from '../modules/auth/entities/email-verificat
 import { PasswordResetToken } from '../modules/auth/entities/password-reset-token.entity.js';
 import { Community } from '../modules/communities/entities/community.entity.js';
 import { Event } from '../modules/events/entities/event.entity.js';
+import { AdminPermission } from '../modules/memberships/entities/admin-permission.entity.js';
 import { Membership } from '../modules/memberships/entities/membership.entity.js';
 import { Notification } from '../modules/notifications/entities/notification.entity.js';
 import { EventRegistration } from '../modules/registrations/entities/event-registration.entity.js';
@@ -18,6 +19,7 @@ export const entities = [
   EmailVerificationToken,
   Community,
   Membership,
+  AdminPermission,
   Announcement,
   Event,
   EventRegistration,

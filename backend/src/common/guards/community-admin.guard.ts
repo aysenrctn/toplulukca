@@ -3,29 +3,45 @@ import {
   type ExecutionContext,
   Injectable,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { notFound, unauthenticated } from '../errors/app.exception.js';
+import type { CommunityPermission } from '../../modules/memberships/community-permission.js';
+import { COMMUNITY_PERMISSIONS_KEY } from '../decorators/require-community-permission.decorator.js';
+import {
+  communityPermissionRequired,
+  notFound,
+  unauthenticated,
+} from '../errors/app.exception.js';
 import { SessionService } from '../session/session.service.js';
 import { CommunityAccessService } from './community-access.service.js';
 
 /**
- * `/manage/:communitySlug/...` altındaki her şey için (plan 3.2, 3.3).
+ * `/manage/:communitySlug/...` altındaki her şey için (plan 3.2, 3.3, 3.4).
  * Controller seviyesinde uygulanır; tek tek endpoint'e eklemek unutulur:
  *
  *   @Controller('manage/:communitySlug/events')
  *   @UseGuards(CommunityAdminGuard)
+ *   @RequireCommunityPermission(CommunityPermission.Events)
  *
- * - Oturum yoksa 401.
- * - Kullanıcı bu topluluğun yöneticisi değilse ya da topluluk yoksa 404
- *   (403 değil: kaynağın var olduğu bile sızmaz, plan 6).
- * - Platform yöneticisi olmak burada yetki vermez (plan 3.1).
- * Topluluğa `@CurrentCommunity()` ile ulaşılır; ikinci sorgu gerekmez.
+ * İki soruyu sırayla sorar:
+ * 1. Bu toplulukta yönetici mi? Değilse ya da topluluk yoksa 404
+ *    (403 değil: kaynağın var olduğu bile sızmaz, plan 6). Oturum yoksa 401.
+ *    Platform yöneticisi olmak burada yetki vermez (plan 3.1).
+ * 2. Bu iş için izni var mı? Uç `@RequireCommunityPermission(...)` ile izin ister;
+ *    yöneticide yoksa 403 COMMUNITY_PERMISSION_REQUIRED. Her yöneticiye açık uçlar
+ *    `@AnyCommunityAdmin()` taşır.
+ *
+ * İkisinden birini taşımayan uç çalışmaz (hata fırlatılır, istek 500 döner): izin
+ * yazmayı unutmak, o ucu her yöneticiye açmak yerine testte ilk istekte fark edilir.
+ *
+ * Topluluğa `@CurrentCommunity()`, izinlere `@CurrentPermissions()` ile ulaşılır.
  */
 @Injectable()
 export class CommunityAdminGuard implements CanActivate {
   constructor(
     private readonly session: SessionService,
     private readonly access: CommunityAccessService,
+    private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -34,14 +50,29 @@ export class CommunityAdminGuard implements CanActivate {
     if (!user) throw unauthenticated();
 
     const slug: unknown = request.params.communitySlug;
-    const community =
+    const access =
       typeof slug === 'string'
-        ? await this.access.findManagedCommunity(user.id, slug)
+        ? await this.access.findAdminAccess(user.id, slug)
         : null;
-    if (!community) throw notFound();
+    if (!access) throw notFound();
+
+    const required = this.reflector.getAllAndOverride<
+      CommunityPermission[] | undefined
+    >(COMMUNITY_PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
+    if (!required) {
+      throw new Error(
+        `${context.getClass().name}.${context.getHandler().name}: yönetim ucu izin bildirmemiş. ` +
+          '@RequireCommunityPermission(...) ya da @AnyCommunityAdmin() ekleyin.',
+      );
+    }
+    const missing = required.some(
+      (permission) => !access.permissions.includes(permission),
+    );
+    if (missing) throw communityPermissionRequired();
 
     request.currentUser = user;
-    request.currentCommunity = community;
+    request.currentCommunity = access.community;
+    request.currentCommunityPermissions = access.permissions;
     return true;
   }
 }

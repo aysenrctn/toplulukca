@@ -6,6 +6,9 @@ import { EmailVerificationToken } from '../src/modules/auth/entities/email-verif
 import { PasswordResetToken } from '../src/modules/auth/entities/password-reset-token.entity.js';
 import { Event } from '../src/modules/events/entities/event.entity.js';
 import type { BrandColor } from '../src/modules/communities/brand-colors.js';
+import { CommunityPermission } from '../src/modules/memberships/community-permission.js';
+import { AdminPermission } from '../src/modules/memberships/entities/admin-permission.entity.js';
+import { grantAllPermissions } from '../src/modules/memberships/grant-all-permissions.js';
 import {
   Membership,
   MembershipRole,
@@ -18,7 +21,13 @@ import {
 import { User } from '../src/modules/users/entities/user.entity.js';
 import { truncateAllTables } from './utils/database.js';
 import { PgErrorCode, expectDbError } from './utils/expect-db-error.js';
-import { createCommunity, createEvent, createUser } from './utils/factories.js';
+import {
+  createAdmin,
+  createCommunity,
+  createEvent,
+  createUser,
+  grantPermissions,
+} from './utils/factories.js';
 import { assertTestDatabase } from './utils/test-app.js';
 
 /**
@@ -149,6 +158,171 @@ describe('Veritabanı şeması ve kuralları', () => {
     });
   });
 
+  describe('admin_permissions', () => {
+    it('aynı izni aynı yöneticiye ikinci kez vermeyi reddeder', async () => {
+      const user = await createUser(dataSource);
+      const community = await createCommunity(dataSource);
+      const membership = await createAdmin(dataSource, community.id, user.id, [
+        CommunityPermission.Events,
+      ]);
+
+      await expectDbError(
+        grantPermissions(dataSource, membership.id, [
+          CommunityPermission.Events,
+        ]),
+        PgErrorCode.UniqueViolation,
+        'UQ_admin_permissions_membership_permission',
+      );
+    });
+
+    it('aynı izin farklı yöneticilere ve farklı izinler aynı yöneticiye verilebilir', async () => {
+      const community = await createCommunity(dataSource);
+      const first = await createUser(dataSource);
+      const second = await createUser(dataSource);
+      const firstMembership = await createAdmin(
+        dataSource,
+        community.id,
+        first.id,
+        [CommunityPermission.Events, CommunityPermission.Members],
+      );
+      await createAdmin(dataSource, community.id, second.id, [
+        CommunityPermission.Events,
+      ]);
+
+      const rows = await dataSource
+        .getRepository(AdminPermission)
+        .findBy({ membershipId: firstMembership.id });
+      expect(rows.map((row) => row.permission).sort()).toEqual([
+        'EVENTS',
+        'MEMBERS',
+      ]);
+    });
+
+    it('listede olmayan izni reddeder', async () => {
+      const user = await createUser(dataSource);
+      const community = await createCommunity(dataSource);
+      const membership = await createAdmin(
+        dataSource,
+        community.id,
+        user.id,
+        [],
+      );
+
+      await expect(
+        grantPermissions(dataSource, membership.id, [
+          'HER_SEY' as CommunityPermission,
+        ]),
+      ).rejects.toThrow(/admin_permissions_permission_enum/);
+    });
+
+    it('veren kişi ve verilme zamanı saklanır; platform yöneticisinin verdiğinde veren boştur', async () => {
+      const community = await createCommunity(dataSource);
+      const granter = await createUser(dataSource);
+      const admin = await createUser(dataSource);
+      const membership = await createAdmin(dataSource, community.id, admin.id, [
+        CommunityPermission.Community,
+      ]);
+      await grantPermissions(
+        dataSource,
+        membership.id,
+        [CommunityPermission.Events],
+        granter.id,
+      );
+
+      const rows = await dataSource.getRepository(AdminPermission).find({
+        where: { membershipId: membership.id },
+        order: { permission: 'ASC' },
+      });
+      const byPermission = new Map(rows.map((row) => [row.permission, row]));
+
+      expect(byPermission.get(CommunityPermission.Community)?.grantedById).toBe(
+        null,
+      );
+      expect(byPermission.get(CommunityPermission.Events)?.grantedById).toBe(
+        granter.id,
+      );
+      expect(
+        byPermission.get(CommunityPermission.Events)?.grantedAt,
+      ).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('grantAllPermissions', () => {
+    const permissionsOf = (membershipId: string) =>
+      dataSource.getRepository(AdminPermission).find({
+        where: { membershipId },
+        order: { permission: 'ASC' },
+      });
+
+    async function adminMembership() {
+      const user = await createUser(dataSource);
+      const community = await createCommunity(dataSource);
+      return createAdmin(dataSource, community.id, user.id, []);
+    }
+
+    it('beş izni de verir; veren belirtilmezse boş kalır', async () => {
+      const membership = await adminMembership();
+
+      await grantAllPermissions(dataSource.manager, membership.id);
+
+      const rows = await permissionsOf(membership.id);
+      expect(rows.map((row) => row.permission)).toEqual([
+        'MEMBERS',
+        'EVENTS',
+        'ANNOUNCEMENTS',
+        'COMMUNITY',
+        'ADMINS',
+      ]);
+      expect(rows.every((row) => row.grantedById === null)).toBe(true);
+    });
+
+    it('veren kişi belirtilirse onu kaydeder', async () => {
+      const membership = await adminMembership();
+      const granter = await createUser(dataSource);
+
+      await grantAllPermissions(dataSource.manager, membership.id, granter.id);
+
+      const rows = await permissionsOf(membership.id);
+      expect(rows).toHaveLength(5);
+      expect(rows.every((row) => row.grantedById === granter.id)).toBe(true);
+    });
+
+    it('tekrar çağrılabilir; var olan izne ve onu verene dokunmaz', async () => {
+      const membership = await adminMembership();
+      const granter = await createUser(dataSource);
+      await grantPermissions(
+        dataSource,
+        membership.id,
+        [CommunityPermission.Events],
+        granter.id,
+      );
+
+      await grantAllPermissions(dataSource.manager, membership.id);
+      await grantAllPermissions(dataSource.manager, membership.id);
+
+      const rows = await permissionsOf(membership.id);
+      expect(rows).toHaveLength(5);
+      const granters = new Map(
+        rows.map((row) => [row.permission, row.grantedById]),
+      );
+      expect(granters.get(CommunityPermission.Events)).toBe(granter.id);
+      expect(granters.get(CommunityPermission.Admins)).toBe(null);
+    });
+
+    it("çağıranın transaction'ına katılır: geri alınırsa izin de yazılmaz", async () => {
+      const membership = await adminMembership();
+
+      await expect(
+        dataSource.transaction(async (manager) => {
+          await grantAllPermissions(manager, membership.id);
+          throw new Error('geri al');
+        }),
+      ).rejects.toThrow('geri al');
+
+      expect(await permissionsOf(membership.id)).toEqual([]);
+    });
+  });
+
   describe('communities', () => {
     it('listede olmayan rengi reddeder', async () => {
       await expectDbError(
@@ -156,6 +330,49 @@ describe('Veritabanı şeması ve kuralları', () => {
         PgErrorCode.CheckViolation,
         'CHK_communities_brand_color',
       );
+    });
+
+    it('5 başvuru sorusunu kabul eder, 6. soruyu ve liste olmayan değeri reddeder', async () => {
+      const questions = (count: number) =>
+        Array.from({ length: count }, (_, i) => ({
+          id: `soru-${i}`,
+          text: `Soru ${i}`,
+        }));
+
+      const community = await createCommunity(dataSource, {
+        applicationQuestions: questions(5),
+      });
+      expect(community.applicationQuestions).toHaveLength(5);
+
+      await expectDbError(
+        createCommunity(dataSource, { applicationQuestions: questions(6) }),
+        PgErrorCode.CheckViolation,
+        'CHK_communities_application_questions_max',
+      );
+      await expectDbError(
+        createCommunity(dataSource, {
+          applicationQuestions: {} as unknown as [],
+        }),
+        PgErrorCode.CheckViolation,
+        'CHK_communities_application_questions_max',
+      );
+    });
+
+    it('yeni topluluk ve yeni başvuru boş soru ve cevap listesiyle başlar', async () => {
+      const community = await createCommunity(dataSource);
+      const user = await createUser(dataSource);
+      const membership = await dataSource
+        .getRepository(Membership)
+        .save({ communityId: community.id, userId: user.id });
+
+      const [row]: { questions: unknown; answers: unknown }[] =
+        await dataSource.query(
+          `SELECT c.application_questions AS questions, m.application_answers AS answers
+           FROM memberships m JOIN communities c ON c.id = m.community_id
+           WHERE m.id = $1`,
+          [membership.id],
+        );
+      expect(row).toEqual({ questions: [], answers: [] });
     });
 
     it('aynı slug ile ikinci topluluğu reddeder', async () => {

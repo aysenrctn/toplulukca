@@ -50,3 +50,12 @@ export const forbidden = (message = 'Bu işlem için yetkiniz yok.') =>
 
 export const notFound = (message = 'Aradığınız kayıt bulunamadı.') =>
   new AppException('NOT_FOUND', message, HttpStatus.NOT_FOUND);
+
+export const communityPermissionRequired = (
+  message = 'Bu işlem için gereken yönetici iznine sahip değilsiniz.',
+) =>
+  new AppException(
+    'COMMUNITY_PERMISSION_REQUIRED',
+    message,
+    HttpStatus.FORBIDDEN,
+  );

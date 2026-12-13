@@ -1,0 +1,50 @@
+import type { Event } from "./types";
+
+export function spotsLeft(e: Event) {
+  return e.capacity ? Math.max(e.capacity - e.registered, 0) : undefined;
+}
+
+// Tarih yardımcıları: saat dilimi kaymasın diye ISO tarihini elle ayırıyoruz.
+const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const MONTHS_SHORT = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+const DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const DAYS_SHORT = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+
+function parts(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return { y, m, d, wd: new Date(Date.UTC(y, m - 1, d)).getUTCDay() };
+}
+
+export function formatDate(iso: string) {
+  const p = parts(iso);
+  return {
+    day: p.d,
+    month: MONTHS[p.m - 1],
+    monthShort: MONTHS_SHORT[p.m - 1],
+    weekday: DAYS[p.wd],
+    weekdayShort: DAYS_SHORT[p.wd],
+    long: `${p.d} ${MONTHS[p.m - 1]} ${DAYS[p.wd]}`,
+  };
+}
+
+export function weekOf(iso: string) {
+  const p = parts(iso);
+  const monday = new Date(Date.UTC(p.y, p.m - 1, p.d - ((p.wd + 6) % 7)));
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setUTCDate(monday.getUTCDate() + i);
+    return d.toISOString().slice(0, 10);
+  });
+}
+
+export function addDays(iso: string, n: number) {
+  const p = parts(iso);
+  return new Date(Date.UTC(p.y, p.m - 1, p.d + n)).toISOString().slice(0, 10);
+}
+
+/* "7-13 Aralık" ya da ay değişiyorsa "30 Kasım-6 Aralık" */
+export function formatRange(fromIso: string, toIso: string) {
+  const a = formatDate(fromIso);
+  const b = formatDate(toIso);
+  return a.month === b.month ? `${a.day}-${b.day} ${b.month}` : `${a.day} ${a.month}-${b.day} ${b.month}`;
+}

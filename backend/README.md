@@ -78,6 +78,8 @@ docker compose exec backend node dist/database/seed/seed.cli.js   # isteğe bağ
 4. Üretilen dosyayı oku, `npx prettier --write` ile biçimlendir ve sınıfı `src/database/migrations/index.ts` listesinin **sonuna** ekle.
 5. `npm run migration:run` ve `npm run test:e2e` çalıştır.
 
+**Canlıda geri alırken dikkat:** `AddAdminPermissions` geri alınıp yeniden uygulanırsa o anki bütün yöneticiler beş izni birden alır (kısıtlanmış izinler sıfırlanır). `AddApplicationQuestions` geri alınırsa başvuru soruları ve cevapları kalıcı olarak silinir.
+
 Şema değişikliği ayrı, küçük bir PR ile gelir ve diğer backend geliştiriciye haber verilir (plan 9, 11.5). e2e testlerindeki "migration'lar entity'lerle birebir uyumlu" testi, migration'ı unutulmuş bir entity değişikliğini yakalar.
 
 ## Testler
@@ -95,12 +97,14 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 |---|---|
 | Giriş şart | `@UseGuards(JwtAuthGuard)` + `@CurrentUser() user: User` |
 | Giriş isteğe bağlı (`viewer` bloğu) | `@UseGuards(OptionalJwtAuthGuard)` + `@CurrentUser() user: User \| null` |
-| Topluluk yönetimi (`/manage/:communitySlug/...`) | Controller'ın üstüne `@UseGuards(CommunityAdminGuard)` + `@CurrentCommunity() community: Community` |
+| Topluluk yönetimi (`/manage/:communitySlug/...`) | Controller'ın üstüne `@UseGuards(CommunityAdminGuard)` + `@CurrentCommunity() community: Community`. Her uç bir izin de bildirir: `@RequireCommunityPermission(CommunityPermission.Events)` ya da her yöneticiye açıksa `@AnyCommunityAdmin()`. İkisi de yoksa uç çalışmaz (500) |
 | Platform yönetimi (`/platform/...`) | Controller'ın üstüne `@UseGuards(PlatformAdminGuard)` |
 | İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
-| Slug | `slugify('Kordon Doğa')` → `kordon-doga` |
+| Slug | `slugify('Kordon Doğa')` → `kordon-doga`. Adresten gelen slug sorgudan önce `isSlug(value)` ile süzülür; biçime uymayan değer `404` döner |
 | Şehir, kategori, renk doğrulaması | `src/modules/meta/meta.constants.ts` (`isCity`, `isCategoryKey`, `categoryLabel`) ve `communities/brand-colors.ts` |
+| Kullanıcı bu topluluğun üyesi mi, durumu ne | Modüle `imports: [MembershipsModule]`; `memberships.isApprovedMember(userId, communityId)`, `getViewerState(...)`, liste için `getViewerStates(...)` (plan 8.2) |
+| Yönetici üyeliği oluşturmak (seed, "yönetici ata") | Üyeliği yazdığın transaction'da `grantAllPermissions(manager, membership.id)` çağır; yoksa yöneticinin hiç izni olmaz (plan 3.4) |
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
 | E-postaya site bağlantısı koymak | `src/config/app-links.ts` (`communityLink`, `eventLink`, ...) |
 | Uca özel istek sınırı (giriş, kayıt, şifre sıfırlama) | `@RateLimit('login')`; işaretsiz uçlara genel sınır kendiliğinden uygulanır |
