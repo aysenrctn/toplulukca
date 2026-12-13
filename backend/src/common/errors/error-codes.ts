@@ -18,6 +18,7 @@ export const ErrorCode = {
   Forbidden: 'FORBIDDEN',
   CsrfOriginMismatch: 'CSRF_ORIGIN_MISMATCH',
   MembersOnlyEvent: 'MEMBERS_ONLY_EVENT',
+  CommunityPermissionRequired: 'COMMUNITY_PERMISSION_REQUIRED',
   // 404
   NotFound: 'NOT_FOUND',
   UserNotFound: 'USER_NOT_FOUND',

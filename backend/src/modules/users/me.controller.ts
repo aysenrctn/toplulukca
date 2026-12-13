@@ -71,7 +71,7 @@ export class MeController {
   async managedCommunities(
     @CurrentUser() user: User,
   ): Promise<{ items: ManagedCommunityResponse[] }> {
-    const communities = await this.usersService.findManagedCommunities(user.id);
-    return { items: communities.map(toManagedCommunityResponse) };
+    const managed = await this.usersService.findManagedCommunities(user.id);
+    return { items: managed.map(toManagedCommunityResponse) };
   }
 }

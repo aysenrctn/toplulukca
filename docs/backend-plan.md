@@ -132,8 +132,11 @@ Yöneticilik kullanıcının hesabına değil, **topluluk üyeliğine** bağlıd
 | `JwtAuthGuard` | Geçerli oturum var mı | Giriş gerektiren her endpoint |
 | `OptionalJwtAuthGuard` | Oturum varsa kullanıcıyı ekler, yoksa hata vermez | Herkese açık ama kişiye göre değişen yanıtlar (bkz. 14) |
 | `CommunityAdminGuard` | URL'deki `:communitySlug` topluluğunda `ADMIN` mi | `/manage/:communitySlug/...` altındaki **her şey** |
-| `@RequireCommunityPermission(...)` | Yöneticinin o topluluktaki izinleri arasında istenen izin var mı; yoksa `403 COMMUNITY_PERMISSION_REQUIRED` | `/manage/:communitySlug/...` altındaki her endpoint (hangi izin, 3.4'teki tabloda) |
+| `@RequireCommunityPermission(...)` | Yöneticinin o topluluktaki izinleri arasında istenen izin var mı; yoksa `403 COMMUNITY_PERMISSION_REQUIRED`. Kontrolü `CommunityAdminGuard` yapar; birden çok izin yazılırsa hepsi istenir | `/manage/:communitySlug/...` altındaki her endpoint (hangi izin, 3.4'teki tabloda) |
+| `@AnyCommunityAdmin()` | İzin istemez; topluluğun her yöneticisine açıktır | Yalnızca 3.4'te "her yöneticiye açık" denen endpoint'ler (panel özeti, yönetici listesi) |
 | `PlatformAdminGuard` | `is_platform_admin` mi | `/platform/...` altındaki her şey |
+
+**İzin bildirmeyen yönetim endpoint'i çalışmaz.** `/manage/...` altındaki her endpoint ya `@RequireCommunityPermission(...)` ya da `@AnyCommunityAdmin()` taşır (controller'a yazılan bütün endpoint'lerine uygulanır, endpoint'e yazılan onu ezer). İkisi de yoksa `CommunityAdminGuard` isteği geçirmez ve hata fırlatır (`500`); böylece izin yazmayı unutmak o endpoint'i her yöneticiye açmaz, ilk testte fark edilir. Yönetici olmayan kullanıcı böyle bir endpoint'te de `404`, oturumsuz istek `401` alır.
 
 Üyelik kontrolü (ör. "yalnızca üyeler kayıt olabilir") guard ile değil, ilgili servisin içinde yapılır; çünkü kural kaynağa (etkinliğe, duyuruya) göre değişir.
 
@@ -292,7 +295,9 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | granted_by | FK → users, boş olabilir | İzni veren yönetici; boşsa platform yöneticisi verdi |
 | granted_at | timestamptz | |
 
-`(membership_id, permission)` benzersizdir: aynı izin iki kez verilmez. Geri alınan izin satırı silinir.
+`(membership_id, permission)` benzersizdir: aynı izin iki kez verilmez. Geri alınan izin satırı silinir; satır güncellenmediği için `updated_at` yoktur, `created_at` yerine `granted_at` kullanılır.
+
+Tabloyu ekleyen migration, o an yönetici olan (`APPROVED` + `ADMIN`) bütün üyeliklere beş izni de verir (`granted_by` boş). Böylece izinler devreye girdiğinde mevcut yöneticilerin yetkisi değişmez.
 
 ### 5.5 `announcements`
 
@@ -447,8 +452,8 @@ Her modülde: sorumluluk, endpoint'ler, iş kuralları, hata kodları. Endpoint'
 
 Modül değil, herkesin kullandığı parçalar.
 
-- Guard'lar: `JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `PlatformAdminGuard`; izin kontrolü için `@RequireCommunityPermission(...)` (bkz. 3.4)
-- Decorator'lar: `@CurrentUser()`, `@CurrentCommunity()` (guard'ın bulduğu topluluğu verir, ikinci sorgu gerekmez)
+- Guard'lar: `JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `PlatformAdminGuard`; izin kontrolü için `@RequireCommunityPermission(...)` ve `@AnyCommunityAdmin()` (bkz. 3.2, 3.4)
+- Decorator'lar: `@CurrentUser()`, `@CurrentCommunity()` (guard'ın bulduğu topluluğu verir, ikinci sorgu gerekmez), `@CurrentPermissions()` (yöneticinin o topluluktaki izinleri; yanıtı izne göre daraltan endpoint'ler için)
 - `HttpExceptionFilter`: bölüm 6'daki tek tip hata biçimi
 - `AppException(code, message, status)`: iş kuralı hataları için
 - `PaginationQueryDto`, `paginate()` yardımcı fonksiyonu
@@ -827,7 +832,7 @@ MailService.send({ to, subject, template, data }): Promise<void>
 ```
 
 - Kullananlar: `auth` (şifre sıfırlama, anında gönderilir) ve `notifications` (zamanlanmış iş üzerinden).
-- Gönderim SMTP ile yapılır; sağlayıcı ortam değişkenleriyle değişir, koda gömülmez: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL` (e-postalardaki bağlantılar için).
+- Gönderim SMTP ile yapılır; sağlayıcı ortam değişkenleriyle değişir, koda gömülmez: `MAIL_TRANSPORT`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL` (e-postalardaki bağlantılar için).
 - **E-posta ve .ics içindeki bağlantılar** site adreslerine gider; `APP_URL` ile aşağıdaki yollar birleştirilerek üretilir:
 
 | Bağlantı | Yol | Kullanıldığı yer |
@@ -887,7 +892,7 @@ Sefa bunları `MEMBERS_ONLY` etkinlik kaydında ve üyelere özel duyuru filtres
 
 ### 8.4 Ortak kullanılan guard ve decorator'lar (sahibi: Ahmet)
 
-`JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `@RequireCommunityPermission(...)`, `@CurrentUser()`, `@CurrentCommunity()`. Bunlar Aşama 1'in **ilk işi**dir, çünkü Sefa'nın yönetim endpoint'leri bunlara bağlı.
+`JwtAuthGuard`, `OptionalJwtAuthGuard`, `CommunityAdminGuard`, `@RequireCommunityPermission(...)`, `@AnyCommunityAdmin()`, `@CurrentUser()`, `@CurrentCommunity()`, `@CurrentPermissions()`. Bunlar Aşama 1'in **ilk işi**dir, çünkü Sefa'nın yönetim endpoint'leri bunlara bağlı.
 
 ---
 

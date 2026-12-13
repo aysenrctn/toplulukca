@@ -1,4 +1,6 @@
 import request from 'supertest';
+import { CommunityPermission } from '../src/modules/memberships/community-permission.js';
+import { AdminPermission } from '../src/modules/memberships/entities/admin-permission.entity.js';
 import {
   MembershipRole,
   MembershipStatus,
@@ -7,6 +9,7 @@ import { User } from '../src/modules/users/entities/user.entity.js';
 import { sessionCookie } from './utils/auth.js';
 import { truncateAllTables } from './utils/database.js';
 import {
+  createAdmin,
   createCommunity,
   createMembership,
   createUser,
@@ -339,8 +342,11 @@ describe('/me', () => {
       const left = await createCommunity(ds, { name: 'Ayrıldığım' });
       const someoneElses = await createCommunity(ds, { name: 'Başkasının' });
       const admin = { role: MembershipRole.Admin };
-      await createMembership(ds, zeytin.id, user.id, admin);
-      await createMembership(ds, ata.id, user.id, admin);
+      await createAdmin(ds, zeytin.id, user.id, [
+        CommunityPermission.Events,
+        CommunityPermission.Members,
+      ]);
+      await createAdmin(ds, ata.id, user.id);
       await createMembership(ds, memberOnly.id, user.id);
       await createMembership(ds, pending.id, user.id, {
         status: MembershipStatus.Pending,
@@ -350,8 +356,8 @@ describe('/me', () => {
       });
       const other = await createUser(ds);
       await createMembership(ds, someoneElses.id, other.id, admin);
-      // Aynı toplulukta başka bir yönetici olması listeyi çoğaltmaz.
-      await createMembership(ds, ata.id, other.id, admin);
+      // Aynı toplulukta başka bir yönetici olması listeyi çoğaltmaz, izinleri de karışmaz.
+      await createAdmin(ds, zeytin.id, other.id, [CommunityPermission.Admins]);
 
       const response = await managed(cookie).expect(200);
 
@@ -362,6 +368,13 @@ describe('/me', () => {
             slug: ata.slug,
             name: 'Ata Kulübü',
             brandColor: ata.brandColor,
+            permissions: [
+              'MEMBERS',
+              'EVENTS',
+              'ANNOUNCEMENTS',
+              'COMMUNITY',
+              'ADMINS',
+            ],
             isActive: true,
           },
           {
@@ -369,6 +382,7 @@ describe('/me', () => {
             slug: zeytin.slug,
             name: 'Zeytin Kulübü',
             brandColor: 'sage',
+            permissions: ['MEMBERS', 'EVENTS'],
             isActive: true,
           },
         ],
@@ -401,6 +415,39 @@ describe('/me', () => {
         .update({ id: membership.id }, { role: MembershipRole.Member });
 
       expect((await managed(cookie).expect(200)).body).toEqual({ items: [] });
+    });
+
+    it('izni geri alınınca liste bir sonraki istekte güncel izinleri döner', async () => {
+      const { user, cookie } = await signedIn();
+      const community = await createCommunity(testApp.dataSource);
+      const membership = await createAdmin(
+        testApp.dataSource,
+        community.id,
+        user.id,
+        [CommunityPermission.Events, CommunityPermission.Announcements],
+      );
+
+      await testApp.dataSource.getRepository(AdminPermission).delete({
+        membershipId: membership.id,
+        permission: CommunityPermission.Events,
+      });
+
+      const response = await managed(cookie).expect(200);
+      expect(response.body).toMatchObject({
+        items: [{ id: community.id, permissions: ['ANNOUNCEMENTS'] }],
+      });
+    });
+
+    it('izni kalmamış yönetici listede boş izin listesiyle görünür', async () => {
+      const { user, cookie } = await signedIn();
+      const community = await createCommunity(testApp.dataSource);
+      await createAdmin(testApp.dataSource, community.id, user.id, []);
+
+      const response = await managed(cookie).expect(200);
+
+      expect(response.body).toMatchObject({
+        items: [{ id: community.id, permissions: [] }],
+      });
     });
 
     it('pasif topluluk da listede yer alır; isActive ile ayırt edilir', async () => {

@@ -2,13 +2,20 @@ import { Controller, Get, UseGuards } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import { CurrentCommunity } from '../src/common/decorators/current-community.decorator.js';
+import { CurrentPermissions } from '../src/common/decorators/current-permissions.decorator.js';
 import { CurrentUser } from '../src/common/decorators/current-user.decorator.js';
+import {
+  AnyCommunityAdmin,
+  RequireCommunityPermission,
+} from '../src/common/decorators/require-community-permission.decorator.js';
 import { CommunityAdminGuard } from '../src/common/guards/community-admin.guard.js';
 import { JwtAuthGuard } from '../src/common/guards/jwt-auth.guard.js';
 import { OptionalJwtAuthGuard } from '../src/common/guards/optional-jwt-auth.guard.js';
 import { PlatformAdminGuard } from '../src/common/guards/platform-admin.guard.js';
 import { SESSION_COOKIE } from '../src/common/session/session.constants.js';
 import type { Community } from '../src/modules/communities/entities/community.entity.js';
+import { CommunityPermission } from '../src/modules/memberships/community-permission.js';
+import { AdminPermission } from '../src/modules/memberships/entities/admin-permission.entity.js';
 import {
   Membership,
   MembershipRole,
@@ -18,9 +25,11 @@ import { User } from '../src/modules/users/entities/user.entity.js';
 import { sessionCookie } from './utils/auth.js';
 import { truncateAllTables } from './utils/database.js';
 import {
+  createAdmin,
   createCommunity,
   createMembership,
   createUser,
+  grantPermissions,
 } from './utils/factories.js';
 import { createTestApp, type TestApp } from './utils/test-app.js';
 
@@ -50,8 +59,53 @@ class ProbeController {
 @UseGuards(CommunityAdminGuard)
 class ManageProbeController {
   @Get()
+  @AnyCommunityAdmin()
   manage(@CurrentUser() user: User, @CurrentCommunity() community: Community) {
     return { userId: user.id, communityId: community.id, slug: community.slug };
+  }
+
+  @Get('permissions')
+  @AnyCommunityAdmin()
+  permissions(@CurrentPermissions() permissions: CommunityPermission[]) {
+    return { permissions };
+  }
+
+  @Get('events')
+  @RequireCommunityPermission(CommunityPermission.Events)
+  events() {
+    return { ok: true };
+  }
+
+  @Get('events-and-members')
+  @RequireCommunityPermission(
+    CommunityPermission.Events,
+    CommunityPermission.Members,
+  )
+  eventsAndMembers() {
+    return { ok: true };
+  }
+
+  // Bilerek izin bildirmiyor: guard böyle bir ucu kimseye açmamalı.
+  @Get('undeclared')
+  undeclared() {
+    return { ok: true };
+  }
+}
+
+// İzin controller'a yazılınca bütün uçlara uygulanır; uca yazılan onu ezer.
+@Controller('manage/:communitySlug/announcements-probe')
+@UseGuards(CommunityAdminGuard)
+@RequireCommunityPermission(CommunityPermission.Announcements)
+class AnnouncementsProbeController {
+  @Get()
+  list() {
+    return { ok: true };
+  }
+
+  @Get('open')
+  @AnyCommunityAdmin()
+  open() {
+    return { ok: true };
   }
 }
 
@@ -62,7 +116,11 @@ describe("Guard'lar", () => {
 
   beforeAll(async () => {
     testApp = await createTestApp({
-      controllers: [ProbeController, ManageProbeController],
+      controllers: [
+        ProbeController,
+        ManageProbeController,
+        AnnouncementsProbeController,
+      ],
     });
     await truncateAllTables(testApp.dataSource);
   });
@@ -379,6 +437,205 @@ describe("Guard'lar", () => {
         .get('/api/v1/manage/b-toplulugu/probe')
         .set('Cookie', await cookie(admin))
         .expect(404);
+    });
+  });
+
+  describe('Yönetici izinleri (@RequireCommunityPermission)', () => {
+    const PERMISSION_REQUIRED = {
+      statusCode: 403,
+      code: 'COMMUNITY_PERMISSION_REQUIRED',
+      message: 'Bu işlem için gereken yönetici iznine sahip değilsiniz.',
+    };
+    let community: Community;
+    let otherCommunity: Community;
+
+    const manage = (
+      path: string,
+      sessionCookieValue: string,
+      slug = community.slug,
+    ) =>
+      http()
+        .get(`/api/v1/manage/${slug}/${path}`)
+        .set('Cookie', sessionCookieValue);
+
+    const adminWith = async (
+      permissions: CommunityPermission[],
+      target: Community = community,
+    ) => {
+      const user = await createUser(testApp.dataSource);
+      const membership = await createAdmin(
+        testApp.dataSource,
+        target.id,
+        user.id,
+        permissions,
+      );
+      return { user, membership, cookie: await cookie(user) };
+    };
+
+    beforeAll(async () => {
+      community = await createCommunity(testApp.dataSource);
+      otherCommunity = await createCommunity(testApp.dataSource);
+    });
+
+    it('izni olan yöneticiyi geçirir', async () => {
+      const admin = await adminWith([CommunityPermission.Events]);
+
+      const response = await manage('probe/events', admin.cookie).expect(200);
+
+      expect(response.body).toEqual({ ok: true });
+    });
+
+    it('izni olmayan yöneticiye 403 COMMUNITY_PERMISSION_REQUIRED döner', async () => {
+      const admin = await adminWith([
+        CommunityPermission.Members,
+        CommunityPermission.Announcements,
+        CommunityPermission.Community,
+        CommunityPermission.Admins,
+      ]);
+
+      const response = await manage('probe/events', admin.cookie).expect(403);
+
+      expect(response.body).toEqual(PERMISSION_REQUIRED);
+    });
+
+    it('hiç izni olmayan yönetici yalnızca herkese açık yönetim uçlarına girer', async () => {
+      const admin = await adminWith([]);
+
+      await manage('probe', admin.cookie).expect(200);
+      await manage('probe/events', admin.cookie).expect(403);
+    });
+
+    it('başka topluluktaki izin sayılmaz', async () => {
+      const user = await createUser(testApp.dataSource);
+      await createAdmin(testApp.dataSource, community.id, user.id, [
+        CommunityPermission.Members,
+      ]);
+      await createAdmin(testApp.dataSource, otherCommunity.id, user.id, [
+        CommunityPermission.Events,
+      ]);
+      const sessionCookieValue = await cookie(user);
+
+      await manage('probe/events', sessionCookieValue).expect(403);
+      await manage(
+        'probe/events',
+        sessionCookieValue,
+        otherCommunity.slug,
+      ).expect(200);
+    });
+
+    it('birden çok izin isteyen uç hepsini ister', async () => {
+      const onlyEvents = await adminWith([CommunityPermission.Events]);
+      const both = await adminWith([
+        CommunityPermission.Members,
+        CommunityPermission.Events,
+      ]);
+
+      await manage('probe/events-and-members', onlyEvents.cookie).expect(403);
+      await manage('probe/events-and-members', both.cookie).expect(200);
+    });
+
+    it("controller'a yazılan izin bütün uçlarına uygulanır; uca yazılan onu ezer", async () => {
+      const withoutPermission = await adminWith([CommunityPermission.Events]);
+      const withPermission = await adminWith([
+        CommunityPermission.Announcements,
+      ]);
+
+      await manage('announcements-probe', withoutPermission.cookie).expect(403);
+      await manage('announcements-probe', withPermission.cookie).expect(200);
+      await manage('announcements-probe/open', withoutPermission.cookie).expect(
+        200,
+      );
+    });
+
+    it('yönetici olmayan, izin isteyen uçta da 404 alır (403 değil)', async () => {
+      const member = await createUser(testApp.dataSource);
+      await createMembership(testApp.dataSource, community.id, member.id);
+      const stranger = await createUser(testApp.dataSource);
+
+      const asMember = await manage(
+        'probe/events',
+        await cookie(member),
+      ).expect(404);
+      const asStranger = await manage(
+        'probe/events',
+        await cookie(stranger),
+      ).expect(404);
+
+      expect(asMember.body).toEqual(NOT_FOUND);
+      expect(asStranger.body).toEqual(NOT_FOUND);
+    });
+
+    it('yöneticilikten düşen eski yöneticinin kalan izin satırları yetki vermez', async () => {
+      const admin = await adminWith([CommunityPermission.Events]);
+      await testApp.dataSource
+        .getRepository(Membership)
+        .update({ id: admin.membership.id }, { role: MembershipRole.Member });
+
+      await manage('probe/events', admin.cookie).expect(404);
+    });
+
+    it('izni geri alınan yönetici aynı oturumla artık giremez (#48)', async () => {
+      const admin = await adminWith([
+        CommunityPermission.Events,
+        CommunityPermission.Members,
+      ]);
+      await manage('probe/events', admin.cookie).expect(200);
+
+      await testApp.dataSource.getRepository(AdminPermission).delete({
+        membershipId: admin.membership.id,
+        permission: CommunityPermission.Events,
+      });
+
+      const response = await manage('probe/events', admin.cookie).expect(403);
+      expect(response.body).toEqual(PERMISSION_REQUIRED);
+    });
+
+    it('sonradan verilen izin aynı oturumda hemen geçerli olur', async () => {
+      const admin = await adminWith([CommunityPermission.Members]);
+      await manage('probe/events', admin.cookie).expect(403);
+
+      await grantPermissions(testApp.dataSource, admin.membership.id, [
+        CommunityPermission.Events,
+      ]);
+
+      await manage('probe/events', admin.cookie).expect(200);
+    });
+
+    it('@CurrentPermissions izinleri sabit sırayla verir', async () => {
+      const admin = await adminWith([
+        CommunityPermission.Admins,
+        CommunityPermission.Events,
+        CommunityPermission.Members,
+      ]);
+
+      const response = await manage('probe/permissions', admin.cookie).expect(
+        200,
+      );
+
+      expect(response.body).toEqual({
+        permissions: ['MEMBERS', 'EVENTS', 'ADMINS'],
+      });
+    });
+
+    describe('izin bildirmeyen yönetim ucu', () => {
+      it('bütün izinlere sahip yöneticiye bile açılmaz', async () => {
+        const admin = await adminWith(Object.values(CommunityPermission));
+
+        const response = await manage('probe/undeclared', admin.cookie).expect(
+          500,
+        );
+
+        expect(response.body).toMatchObject({ code: 'INTERNAL_ERROR' });
+      });
+
+      it('yönetici olmayana yine 404, oturumsuz isteğe 401 döner', async () => {
+        const stranger = await createUser(testApp.dataSource);
+
+        await manage('probe/undeclared', await cookie(stranger)).expect(404);
+        await http()
+          .get(`/api/v1/manage/${community.slug}/probe/undeclared`)
+          .expect(401);
+      });
     });
   });
 });

@@ -6,6 +6,8 @@ import { EmailVerificationToken } from '../src/modules/auth/entities/email-verif
 import { PasswordResetToken } from '../src/modules/auth/entities/password-reset-token.entity.js';
 import { Event } from '../src/modules/events/entities/event.entity.js';
 import type { BrandColor } from '../src/modules/communities/brand-colors.js';
+import { CommunityPermission } from '../src/modules/memberships/community-permission.js';
+import { AdminPermission } from '../src/modules/memberships/entities/admin-permission.entity.js';
 import {
   Membership,
   MembershipRole,
@@ -18,7 +20,13 @@ import {
 import { User } from '../src/modules/users/entities/user.entity.js';
 import { truncateAllTables } from './utils/database.js';
 import { PgErrorCode, expectDbError } from './utils/expect-db-error.js';
-import { createCommunity, createEvent, createUser } from './utils/factories.js';
+import {
+  createAdmin,
+  createCommunity,
+  createEvent,
+  createUser,
+  grantPermissions,
+} from './utils/factories.js';
 import { assertTestDatabase } from './utils/test-app.js';
 
 /**
@@ -146,6 +154,95 @@ describe('Veritabanı şeması ve kuralları', () => {
       );
       const left = await repo.findOneByOrFail({ id: admin.id });
       expect(left.status).toBe(MembershipStatus.Left);
+    });
+  });
+
+  describe('admin_permissions', () => {
+    it('aynı izni aynı yöneticiye ikinci kez vermeyi reddeder', async () => {
+      const user = await createUser(dataSource);
+      const community = await createCommunity(dataSource);
+      const membership = await createAdmin(dataSource, community.id, user.id, [
+        CommunityPermission.Events,
+      ]);
+
+      await expectDbError(
+        grantPermissions(dataSource, membership.id, [
+          CommunityPermission.Events,
+        ]),
+        PgErrorCode.UniqueViolation,
+        'UQ_admin_permissions_membership_permission',
+      );
+    });
+
+    it('aynı izin farklı yöneticilere ve farklı izinler aynı yöneticiye verilebilir', async () => {
+      const community = await createCommunity(dataSource);
+      const first = await createUser(dataSource);
+      const second = await createUser(dataSource);
+      const firstMembership = await createAdmin(
+        dataSource,
+        community.id,
+        first.id,
+        [CommunityPermission.Events, CommunityPermission.Members],
+      );
+      await createAdmin(dataSource, community.id, second.id, [
+        CommunityPermission.Events,
+      ]);
+
+      const rows = await dataSource
+        .getRepository(AdminPermission)
+        .findBy({ membershipId: firstMembership.id });
+      expect(rows.map((row) => row.permission).sort()).toEqual([
+        'EVENTS',
+        'MEMBERS',
+      ]);
+    });
+
+    it('listede olmayan izni reddeder', async () => {
+      const user = await createUser(dataSource);
+      const community = await createCommunity(dataSource);
+      const membership = await createAdmin(
+        dataSource,
+        community.id,
+        user.id,
+        [],
+      );
+
+      await expect(
+        grantPermissions(dataSource, membership.id, [
+          'HER_SEY' as CommunityPermission,
+        ]),
+      ).rejects.toThrow(/admin_permissions_permission_enum/);
+    });
+
+    it('veren kişi ve verilme zamanı saklanır; platform yöneticisinin verdiğinde veren boştur', async () => {
+      const community = await createCommunity(dataSource);
+      const granter = await createUser(dataSource);
+      const admin = await createUser(dataSource);
+      const membership = await createAdmin(dataSource, community.id, admin.id, [
+        CommunityPermission.Community,
+      ]);
+      await grantPermissions(
+        dataSource,
+        membership.id,
+        [CommunityPermission.Events],
+        granter.id,
+      );
+
+      const rows = await dataSource.getRepository(AdminPermission).find({
+        where: { membershipId: membership.id },
+        order: { permission: 'ASC' },
+      });
+      const byPermission = new Map(rows.map((row) => [row.permission, row]));
+
+      expect(byPermission.get(CommunityPermission.Community)?.grantedById).toBe(
+        null,
+      );
+      expect(byPermission.get(CommunityPermission.Events)?.grantedById).toBe(
+        granter.id,
+      );
+      expect(
+        byPermission.get(CommunityPermission.Events)?.grantedAt,
+      ).toBeInstanceOf(Date);
     });
   });
 

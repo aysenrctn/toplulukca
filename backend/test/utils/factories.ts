@@ -8,6 +8,11 @@ import {
   EventStatus,
 } from '../../src/modules/events/entities/event.entity.js';
 import {
+  ALL_COMMUNITY_PERMISSIONS,
+  type CommunityPermission,
+} from '../../src/modules/memberships/community-permission.js';
+import { AdminPermission } from '../../src/modules/memberships/entities/admin-permission.entity.js';
+import {
   Membership,
   MembershipRole,
   MembershipStatus,
@@ -79,7 +84,10 @@ export function createEvent(
   });
 }
 
-/** Varsayılan: onaylı, sıradan üye. Yönetici için `role: MembershipRole.Admin` verilir. */
+/**
+ * Varsayılan: onaylı, sıradan üye. `role: MembershipRole.Admin` izinsiz bir yönetici
+ * üretir; izinleriyle birlikte yönetici için `createAdmin` kullanılır.
+ */
 export function createMembership(
   dataSource: DataSource,
   communityId: string,
@@ -93,4 +101,36 @@ export function createMembership(
     role: MembershipRole.Member,
     ...overrides,
   });
+}
+
+/** Yönetici üyeliğine izin verir. `grantedById` boşsa izni platform yöneticisi vermiş sayılır. */
+export async function grantPermissions(
+  dataSource: DataSource,
+  membershipId: string,
+  permissions: readonly CommunityPermission[] = ALL_COMMUNITY_PERMISSIONS,
+  grantedById: string | null = null,
+): Promise<void> {
+  await dataSource.getRepository(AdminPermission).insert(
+    permissions.map((permission) => ({
+      membershipId,
+      permission,
+      grantedById,
+    })),
+  );
+}
+
+/** Onaylı yönetici üyeliği ve izinleri. Varsayılan: bütün izinler (platform yöneticisinin atadığı gibi). */
+export async function createAdmin(
+  dataSource: DataSource,
+  communityId: string,
+  userId: string,
+  permissions: readonly CommunityPermission[] = ALL_COMMUNITY_PERMISSIONS,
+): Promise<Membership> {
+  const membership = await createMembership(dataSource, communityId, userId, {
+    role: MembershipRole.Admin,
+  });
+  if (permissions.length > 0) {
+    await grantPermissions(dataSource, membership.id, permissions);
+  }
+  return membership;
 }
