@@ -21,7 +21,7 @@ export const normalizeEmail = ({ value }: { value: unknown }): unknown =>
 
 export class RegisterDto {
   @Transform(normalizeEmail)
-  @IsEmail({}, { message: 'Geçerli bir e-posta adresi girin.' })
+  @IsEmail({}, { message: 'Geçerli bir e-posta adresi gir.' })
   @MaxLength(254, { message: 'E-posta adresi çok uzun.' })
   email: string;
 
@@ -37,7 +37,7 @@ export class RegisterDto {
   @Transform(trim)
   @IsString({ message: 'Ad soyad metin olmalı.' })
   @NoControlChars('Ad soyad')
-  @MinLength(2, { message: 'Adınızı ve soyadınızı yazın.' })
+  @MinLength(2, { message: 'Adını ve soyadını yaz.' })
   @MaxLength(100, { message: 'Ad soyad en fazla 100 karakter olabilir.' })
   fullName: string;
 

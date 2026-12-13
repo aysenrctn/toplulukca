@@ -22,7 +22,7 @@ const LIMITS = {
 const TOO_MANY = {
   statusCode: 429,
   code: 'TOO_MANY_REQUESTS',
-  message: 'Çok fazla istek gönderdiniz. Biraz sonra tekrar deneyin.',
+  message: 'Çok fazla istek gönderdin. Biraz sonra tekrar dene.',
 };
 
 describe('İstek sınırı', () => {

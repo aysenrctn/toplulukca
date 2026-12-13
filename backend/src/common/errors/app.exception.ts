@@ -42,17 +42,17 @@ export class AppException extends HttpException {
 
 /** Sık kullanılan hatalar için kısa yollar. */
 export const unauthenticated = (
-  message = 'Bu işlem için giriş yapmanız gerekiyor.',
+  message = 'Bu işlem için giriş yapman gerekiyor.',
 ) => new AppException('UNAUTHENTICATED', message, HttpStatus.UNAUTHORIZED);
 
-export const forbidden = (message = 'Bu işlem için yetkiniz yok.') =>
+export const forbidden = (message = 'Bu işlem için yetkin yok.') =>
   new AppException('FORBIDDEN', message, HttpStatus.FORBIDDEN);
 
-export const notFound = (message = 'Aradığınız kayıt bulunamadı.') =>
+export const notFound = (message = 'Aradığın kayıt bulunamadı.') =>
   new AppException('NOT_FOUND', message, HttpStatus.NOT_FOUND);
 
 export const communityPermissionRequired = (
-  message = 'Bu işlem için gereken yönetici iznine sahip değilsiniz.',
+  message = 'Bu işlem için gereken yönetici iznine sahip değilsin.',
 ) =>
   new AppException(
     'COMMUNITY_PERMISSION_REQUIRED',

@@ -124,7 +124,7 @@ describe('Başvuru ve üyelik', () => {
       expect(response.body).toEqual({
         statusCode: 403,
         code: 'EMAIL_NOT_VERIFIED',
-        message: 'Başvurmak için önce e-posta adresinizi doğrulayın.',
+        message: 'Başvurmak için önce e-posta adresini doğrula.',
       });
       expect(await rowsOf(user.id, community.id)).toEqual([]);
     });
@@ -174,7 +174,7 @@ describe('Başvuru ve üyelik', () => {
       expect(response.body).toEqual({
         statusCode: 409,
         code: 'MEMBERSHIP_ALREADY_PENDING',
-        message: 'Bu topluluğa zaten bekleyen bir başvurunuz var.',
+        message: 'Bu topluluğa zaten bekleyen bir başvurun var.',
       });
       expect(await rowsOf(user.id, community.id)).toHaveLength(1);
     });
@@ -343,7 +343,7 @@ describe('Başvuru ve üyelik', () => {
         expect(empty.body).toMatchObject({
           code: 'VALIDATION_ERROR',
           details: [
-            { field: 'answers.0.answer', message: 'Bu soruyu cevaplayın.' },
+            { field: 'answers.0.answer', message: 'Bu soruyu cevapla.' },
           ],
         });
         expect(await rowsOf(user.id, community.id)).toEqual([]);
@@ -1310,7 +1310,7 @@ describe('Başvuru ve üyelik', () => {
         expect(response.body).toEqual({
           statusCode: 403,
           code: 'COMMUNITY_PERMISSION_REQUIRED',
-          message: 'Bu işlem için gereken yönetici iznine sahip değilsiniz.',
+          message: 'Bu işlem için gereken yönetici iznine sahip değilsin.',
         });
         expect(JSON.stringify(response.body)).not.toContain('Gizli cevap');
       });

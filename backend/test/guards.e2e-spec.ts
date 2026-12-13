@@ -132,12 +132,12 @@ describe("Guard'lar", () => {
   const UNAUTHENTICATED = {
     statusCode: 401,
     code: 'UNAUTHENTICATED',
-    message: 'Bu işlem için giriş yapmanız gerekiyor.',
+    message: 'Bu işlem için giriş yapman gerekiyor.',
   };
   const NOT_FOUND = {
     statusCode: 404,
     code: 'NOT_FOUND',
-    message: 'Aradığınız kayıt bulunamadı.',
+    message: 'Aradığın kayıt bulunamadı.',
   };
 
   describe('JwtAuthGuard', () => {
@@ -274,7 +274,7 @@ describe("Guard'lar", () => {
       expect(response.body).toEqual({
         statusCode: 403,
         code: 'FORBIDDEN',
-        message: 'Bu işlem için yetkiniz yok.',
+        message: 'Bu işlem için yetkin yok.',
       });
     });
 
@@ -455,7 +455,7 @@ describe("Guard'lar", () => {
     const PERMISSION_REQUIRED = {
       statusCode: 403,
       code: 'COMMUNITY_PERMISSION_REQUIRED',
-      message: 'Bu işlem için gereken yönetici iznine sahip değilsiniz.',
+      message: 'Bu işlem için gereken yönetici iznine sahip değilsin.',
     };
     let community: Community;
     let otherCommunity: Community;

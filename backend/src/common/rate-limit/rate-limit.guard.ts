@@ -122,7 +122,7 @@ export class RateLimitGuard implements CanActivate {
     response.header('Retry-After', String(retryAfter));
     throw new AppException(
       ErrorCode.TooManyRequests,
-      'Çok fazla istek gönderdiniz. Biraz sonra tekrar deneyin.',
+      'Çok fazla istek gönderdin. Biraz sonra tekrar dene.',
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }

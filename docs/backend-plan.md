@@ -1198,7 +1198,7 @@ Karara bağlanan maddelerde son sütun **Karar** ile başlar. Madde numaraları 
 | 9 | Görsel yükleme: sunucu diski mi, harici depolama mı | Backend + yürütücüler | v1'de görselsiz; P1 |
 | 10 | Telefon zorunlu mu | Proje yürütücüleri | İsteğe bağlı |
 | 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | **Karar (11 Aralık 2026):** Evet. **Ayrıntı (13 Aralık 2026):** doğrulanmamış kullanıcı başvuru ve etkinlik kaydı yapamaz. Ayrıntılar 13.1'de |
-| 12 | Etkinlik kaydında "kaydınız alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
+| 12 | Etkinlik kaydında "kaydın alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
 | 13 | Tarayıcı API'ye ileride doğrudan (Next.js olmadan, farklı alan adından) bağlanacak mı | Backend + yürütücüler | Hayır; frontend API'ye Next.js üzerinden gidiyor, cookie ve CSRF koruması buna göre tasarlandı (bkz. 7.2.2). Değişirse CSRF token'ı eklenmesi gerekir |
 | 14 | Bildirim ayarları sayfasının adresi | Frontend ekibi iletecek | Adres gelene kadar e-postalarda bu bağlantı yer almaz |
 | 15 | Topluluk sayfasında yönetim kurulu adları gösterilecek mi | Proje yürütücüleri | **Karar (13 Aralık 2026):** v1'de yok. Ad ve görev, giriş yapmamış herkese (arama motorları dahil) açık kişisel veridir ve kişinin kendi onayını ister. İleride kişinin kendi profilinden "adım topluluk sayfasında görünsün" seçeneğiyle eklenebilir |
@@ -1217,7 +1217,7 @@ Aşağıdaki maddeler, kararların ilgili bölümlere (5, 7, 12) işlenmesi içi
 **#1 · Başvuruda kulübe özel sorular**
 - Kulübün sorularını ve başvurudaki cevapları tutacak alanlar gerekir (ör. `communities` üzerinde soru listesi, `memberships` üzerinde cevaplar). Şemayı etkilediği için ilk migration'a dahil edilmesi önerilir.
 - **Karar (13 Aralık 2026):** Her topluluk 0 ile 5 arasında soru seçer; isteyen hiç soru sormaz. Sorular zorunludur (gerekli olmayan bilgi hiç sorulmamalı). Soru en fazla 200, cevap en fazla 1000 karakter. Cevap, sorunun o anki metniyle birlikte saklanır. `application_note` kaldırılır. Şema: `communities.application_questions`, `memberships.application_answers` (5.3, 5.4). İlk migration'da `application_note` var ve soru/cevap alanları yok; değişiklik KAN-18'de **yeni bir migration** ile yapılır, mevcut migration düzenlenmez.
-- Frontend, soru yazma ekranında "TC kimlik numarası, adres, sağlık bilgisi gibi hassas bilgileri sormayın" uyarısı gösterir.
+- Frontend, soru yazma ekranında "TC kimlik numarası, adres, sağlık bilgisi gibi hassas bilgileri sorma" uyarısı gösterir.
 - Cevaplar kişisel veri sayılır: yalnızca o kulübün `MEMBERS` iznine sahip yöneticilerine ve başvuran kişinin kendisine döner.
 
 **#3 · Reddedilen kullanıcı tekrar başvurabilir**
