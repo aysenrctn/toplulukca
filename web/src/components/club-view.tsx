@@ -260,7 +260,7 @@ function JoinArea({
           Kulübe katıl
         </button>
         <p className="mt-2.5 text-center text-xs text-muted">
-          {club.questions > 0 && `Başvuruda ${club.questions} kısa soru var. `}Yönetim kurulu onaylayınca üye olursun.
+          {club.questions > 0 && `Başvuruda ${club.questions} kısa soru var. `}Kulübün yöneticileri onaylayınca üye olursun.
         </p>
       </>
     );
