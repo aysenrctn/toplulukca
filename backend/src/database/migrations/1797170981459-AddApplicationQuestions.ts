@@ -1,0 +1,38 @@
+import { MigrationInterface, QueryRunner } from 'typeorm';
+
+/**
+ * Plan 5.3 ve 5.4, karar #1: kulübe özel başvuru soruları.
+ * Serbest metinli `application_note` kalkar; yerini topluluğun soruları
+ * (`application_questions`) ve başvurudaki cevaplar (`application_answers`) alır.
+ * Eski notlar taşınmaz: bir soruya karşılık gelmezler.
+ */
+export class AddApplicationQuestions1797170981459 implements MigrationInterface {
+  name = 'AddApplicationQuestions1797170981459';
+
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+            ALTER TABLE "communities"
+            ADD "application_questions" jsonb NOT NULL DEFAULT '[]'
+        `);
+    await queryRunner.query(`
+            ALTER TABLE "memberships" DROP COLUMN "application_note"
+        `);
+    await queryRunner.query(`
+            ALTER TABLE "memberships"
+            ADD "application_answers" jsonb NOT NULL DEFAULT '[]'
+        `);
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+            ALTER TABLE "memberships" DROP COLUMN "application_answers"
+        `);
+    await queryRunner.query(`
+            ALTER TABLE "memberships"
+            ADD "application_note" text
+        `);
+    await queryRunner.query(`
+            ALTER TABLE "communities" DROP COLUMN "application_questions"
+        `);
+  }
+}

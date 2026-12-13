@@ -1,5 +1,6 @@
 import { InitialSchema1796991766504 } from './1796991766504-InitialSchema.js';
 import { AddAdminPermissions1797170377421 } from './1797170377421-AddAdminPermissions.js';
+import { AddApplicationQuestions1797170981459 } from './1797170981459-AddApplicationQuestions.js';
 
 /**
  * Çalıştırılacak migration'ların listesi, eski olandan yeniye.
@@ -8,4 +9,5 @@ import { AddAdminPermissions1797170377421 } from './1797170377421-AddAdminPermis
 export const migrations = [
   InitialSchema1796991766504,
   AddAdminPermissions1797170377421,
+  AddApplicationQuestions1797170981459,
 ];

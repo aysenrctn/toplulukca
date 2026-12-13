@@ -71,6 +71,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
 | Slug | `slugify('Kordon Doğa')` → `kordon-doga` |
+| Kullanıcı bu topluluğun üyesi mi, durumu ne | Modüle `imports: [MembershipsModule]`; `memberships.isApprovedMember(userId, communityId)`, `getViewerState(...)`, liste için `getViewerStates(...)` (plan 8.2) |
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
 | E-postaya site bağlantısı koymak | `src/config/app-links.ts` (`communityLink`, `eventLink`, ...) |
 | Uca özel istek sınırı (giriş, kayıt, şifre sıfırlama) | `@RateLimit('login')`; işaretsiz uçlara genel sınır kendiliğinden uygulanır |

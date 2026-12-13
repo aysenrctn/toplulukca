@@ -596,7 +596,10 @@ Kurallar:
 - **Liste öğeleri.** Her öğede `name`, `slug`, `shortDescription`, `city`, `category`, `brandColor`, `memberCount` ve oturum varsa `viewer: { membershipStatus }` bulunur. `viewer` sayfadaki tüm topluluklar için **tek toplu sorguyla** hesaplanır; öğe başına ayrı sorgu atılmaz (bkz. 14.3).
 - `slug` ve `name` yönetici tarafından değiştirilemez; yalnızca platform yöneticisi değiştirir.
 - Yanıtta üye **sayısı** döner, üye listesi dönmez.
-- **Başvuru soruları** (karar #1): `applicationQuestions` 0 ile 5 arasında sorudan oluşur; 0 soru seçen topluluk başvuruda hiçbir şey sormaz. Soru metni boş olamaz, en fazla 200 karakterdir. Sorular herkese açık topluluk yanıtında döner (başvuru formu için). Soru değiştirmek, bekleyen başvuruların cevaplarına dokunmaz.
+- **Topluluk sayfası yanıtı:** `id`, `slug`, `name`, `shortDescription`, `description`, `city`, `category` (anahtar), `coverImageUrl`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency`, `memberCount`, `applicationQuestions`, `viewer`. Pasif topluluk, yöneticisi dahil herkese `404` döner (yöneticisi paneli kullanır).
+- **Panel özeti yanıtı:** `{ memberCount, applications: { pendingCount, oldestPendingAppliedAt } | null, upcomingEvents: [{ slug, title, startsAt, status }] | null }`. `applications` yalnızca `MEMBERS`, `upcomingEvents` yalnızca `EVENTS` izni olan yöneticiye dolu döner; izni yoksa `null`. Yaklaşan etkinlikler: bitmemiş ve iptal edilmemiş (taslaklar dahil) en yakın 5 etkinlik.
+- **`PATCH /manage/:communitySlug/community` şimdilik yalnızca `applicationQuestions` alır** (13 Aralık 2026). Sayfa bilgileri (tanıtım, şehir, kategori vb.) şehir ve kategori listeleri (`/meta`, 7.11) eklenince bu endpoint'e girer. Yanıt: `{ applicationQuestions }`.
+- **Başvuru soruları** (karar #1): `applicationQuestions` 0 ile 5 arasında sorudan oluşur; 0 soru seçen topluluk başvuruda hiçbir şey sormaz. Soru metni boş olamaz, en fazla 200 karakterdir. Sorular herkese açık topluluk yanıtında döner (başvuru formu için). Soru değiştirmek, bekleyen başvuruların cevaplarına dokunmaz. Güncellemede gövde `[{ id?, text }]` biçimindedir ve listenin tamamının yerine geçer: `id` var olan bir soruyla eşleşiyorsa o soru düzenlenmiş sayılır ve kimliğini korur; `id` yoksa ya da eşleşmiyorsa soru yenidir ve kimliğini sunucu verir.
 
 ### 7.5 `memberships` · P0 · US-04, US-05, US-11
 
@@ -632,6 +635,12 @@ Kurallar:
 - Topluluğun **son yöneticisi** ayrılamaz.
 - Yöneticiye başvuranın adı ve başvuru cevapları gösterilir; e-posta ve telefon gösterilmez (karar #6). Cevaplar kişisel veridir: yalnızca o topluluğun `MEMBERS` iznine sahip yöneticilerine ve başvuran kişinin kendisine döner.
 - Yönetici işlemlerinin kuralları 3.4'te.
+- **Başvuru yanıtı** `viewer` bloğuyla aynı biçimdedir: `{ membershipStatus, role, appliedAt }` (bkz. 14.1). Pasif topluluğa başvuru `404` döner.
+- **Geri çekilen başvuru** satırı `LEFT` olur (ayrılmayla aynı durum); kullanıcı `viewer` bloğunda `NONE` görür ve yeniden başvurabilir. Geri çekme ve ayrılma `204` döner; bekleyen başvuru ya da onaylı üyelik yoksa `404`.
+- **Yönetici ayrılırken** rolü `MEMBER` olur ve izin satırları silinir. Yönetici kadrosunu değiştiren işlemler topluluk satırını kilitler (`SELECT ... FOR UPDATE`); aynı anda ayrılmak isteyen son iki yöneticiden yalnızca biri ayrılabilir.
+- **`GET /me/memberships`** sayfalanır, en yeni başvuru önce gelir. Topluluk başına kullanıcının **en son** satırı döner; ayrıldığı ya da başvurusunu geri çektiği topluluklar listede yer almaz.
+- **Üye listesi öğesi:** `{ id, fullName, role, joinedAt }`; ada göre sıralı, sayfalı. `id` üyelik kimliğidir (üyeyle ilgili yönetim işlemlerinde yolda kullanılır). E-posta ve telefon dönmez.
+- **Başvuru listesi öğesi:** `{ id, status, appliedAt, decidedAt, applicant: { fullName }, answers: [{ questionId, question, answer }] }`. `status` süzgeci `PENDING` (varsayılan), `APPROVED` ya da `REJECTED` olabilir; bekleyenlerde en eski, diğerlerinde en yeni başvuru önce gelir.
 
 Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLICATION_ALREADY_DECIDED`, `LAST_ADMIN_CANNOT_LEAVE`, `EMAIL_NOT_VERIFIED`, `COMMUNITY_PERMISSION_REQUIRED`, `PERMISSION_NOT_GRANTABLE`, `LAST_ADMIN_MANAGER`.
 

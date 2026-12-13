@@ -1,5 +1,6 @@
 import { Check, Column, Entity, Index } from 'typeorm';
 import { AppBaseEntity } from '../../../common/entities/app-base.entity.js';
+import type { ApplicationQuestion } from '../application-question.js';
 import { BRAND_COLORS, type BrandColor } from '../brand-colors.js';
 
 const brandColorList = BRAND_COLORS.map((color) => `'${color}'`).join(', ');
@@ -52,6 +53,10 @@ export class Community extends AppBaseEntity {
   /** Pasif topluluk keşifte görünmez. */
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
+
+  /** Başvuru soruları: 0 ile 5 arasında, hepsi zorunlu (plan 5.3, karar #1). */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  applicationQuestions: ApplicationQuestion[];
 
   /** Ad, şehir ve kategori adının normalizeSearch() ile üretilmiş hâli (plan 7.4). */
   @Column({ type: 'text' })

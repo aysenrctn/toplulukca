@@ -18,6 +18,7 @@ export const ErrorCode = {
   Forbidden: 'FORBIDDEN',
   CsrfOriginMismatch: 'CSRF_ORIGIN_MISMATCH',
   MembersOnlyEvent: 'MEMBERS_ONLY_EVENT',
+  EmailNotVerified: 'EMAIL_NOT_VERIFIED',
   CommunityPermissionRequired: 'COMMUNITY_PERMISSION_REQUIRED',
   // 404
   NotFound: 'NOT_FOUND',
@@ -30,6 +31,7 @@ export const ErrorCode = {
   ApplicationAlreadyDecided: 'APPLICATION_ALREADY_DECIDED',
   LastAdminCannotLeave: 'LAST_ADMIN_CANNOT_LEAVE',
   LastAdminCannotBeRemoved: 'LAST_ADMIN_CANNOT_BE_REMOVED',
+  LastAdminManager: 'LAST_ADMIN_MANAGER',
   EventNotEditable: 'EVENT_NOT_EDITABLE',
   CapacityBelowRegistrations: 'CAPACITY_BELOW_REGISTRATIONS',
   EventNotOpen: 'EVENT_NOT_OPEN',

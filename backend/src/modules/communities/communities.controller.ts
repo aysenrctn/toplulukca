@@ -1,0 +1,39 @@
+import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard.js';
+import { toViewerMembershipResponse } from '../memberships/dto/membership-responses.dto.js';
+import { MembershipsService } from '../memberships/memberships.service.js';
+import type { User } from '../users/entities/user.entity.js';
+import { CommunitiesService } from './communities.service.js';
+import {
+  type CommunityResponse,
+  toCommunityResponse,
+} from './dto/community-responses.dto.js';
+
+/** Herkese açık topluluk uçları (plan 7.4). */
+@Controller('communities')
+export class CommunitiesController {
+  constructor(
+    private readonly communities: CommunitiesService,
+    private readonly memberships: MembershipsService,
+  ) {}
+
+  /** Topluluk sayfası. Oturum varsa `viewer` bloğu kullanıcının durumunu taşır (plan 14.1). */
+  @Get(':slug')
+  @UseGuards(OptionalJwtAuthGuard)
+  async findOne(
+    @Param('slug') slug: string,
+    @CurrentUser() user: User | null,
+  ): Promise<CommunityResponse> {
+    const community = await this.communities.findActiveBySlug(slug);
+    const [memberCount, viewerState] = await Promise.all([
+      this.communities.countMembers(community.id),
+      user ? this.memberships.getViewerState(user.id, community.id) : null,
+    ]);
+    return toCommunityResponse(
+      community,
+      memberCount,
+      viewerState ? toViewerMembershipResponse(viewerState) : null,
+    );
+  }
+}
