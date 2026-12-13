@@ -1,17 +1,21 @@
-# Yerel geliştirme ortamı.
-# Uygulama servisleri (web/api) teknoloji yığını seçildiğinde buraya eklenecek.
+# Yerel geliştirme ortamı: veritabanı, backend (API) ve Mailpit (sahte posta kutusu).
+# Başlatmak için: cp .env.example .env && docker compose up -d --build
+#   API:          http://localhost:3000/api/v1/health   (port: BACKEND_PORT)
+#   API dokümanı: http://localhost:3000/api/docs
+#   Posta kutusu: http://localhost:8025                 (port: MAILPIT_UI_PORT)
+# Portlar varsayılan olarak yalnızca bu bilgisayara açıktır (BIND_ADDRESS, bkz. .env.example).
+# Frontend servisi frontend ekibi tarafından eklenecek.
 services:
   db:
     image: postgres:17-alpine
     container_name: toplulukca-db
     restart: unless-stopped
-    env_file: .env
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${BIND_ADDRESS:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -19,6 +23,58 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # Geliştirmede gönderilen e-postalar gerçek adrese gitmez, burada görüntülenir (plan 7.13).
+  mailpit:
+    image: axllent/mailpit:v1.35
+    container_name: toplulukca-mailpit
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${MAILPIT_UI_PORT:-8025}:8025"
+      # Backend'i Docker dışında (npm run start:dev) çalıştıranlar için SMTP: localhost:1025
+      - "${BIND_ADDRESS:-127.0.0.1}:${MAILPIT_SMTP_PORT:-1025}:1025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: toplulukca-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    environment:
+      # Geliştirme ortamı: API dokümanı açık, e-postalar Mailpit'e gider.
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Boşsa konteyner her başladığında rastgele bir anahtar üretilir (eski oturumlar düşer).
+      JWT_SECRET: ${JWT_SECRET:-}
+      APP_URL: ${APP_URL:-http://localhost:3001}
+      MAIL_TRANSPORT: smtp
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      MAIL_FROM: Toplulukça <bildirim@toplulukca.localhost>
+      SWAGGER_ENABLED: "true"
+      # Yalnızca seed komutu okur: docker compose exec backend node dist/database/seed/seed.cli.js
+      SEED_PLATFORM_ADMIN_EMAIL: ${SEED_PLATFORM_ADMIN_EMAIL:-yonetici@toplulukca.localhost}
+      SEED_PLATFORM_ADMIN_PASSWORD: ${SEED_PLATFORM_ADMIN_PASSWORD:-}
+      SEED_PLATFORM_ADMIN_NAME: ${SEED_PLATFORM_ADMIN_NAME:-Platform Yöneticisi}
+    # Açılışta bekleyen migration'lar çalıştırılır, sonra API başlar.
+    command:
+      - sh
+      - -c
+      - |
+        export JWT_SECRET="$${JWT_SECRET:-$$(node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('base64url'))")}"
+        node node_modules/typeorm/cli.js -d dist/database/data-source.js migration:run &&
+        exec node dist/main.js
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-3000}:3000"
 
 volumes:
   db-data:

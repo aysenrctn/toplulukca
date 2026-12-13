@@ -21,8 +21,34 @@ cp .env.example .env      # kullanıcı adı/parola kökteki .env ile aynı olma
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 npm install
 npm run migration:run     # tabloları oluşturur
+npm run seed              # platform yöneticisi + 2 örnek topluluk (önce .env'de SEED_* satırları)
 npm run start:dev         # http://localhost:3000/api/v1/health
 ```
+
+API dokümanı (Swagger) geliştirmede `http://localhost:3000/api/docs` adresindedir; ham OpenAPI JSON `/api/docs-json`. Yalnızca `.env`'de `SWAGGER_ENABLED=true` yazılıysa açılır (örnek dosyada açık); canlıda (`NODE_ENV=production`) her durumda kapalıdır. DTO alanları, `nest-cli.json`'daki Swagger eklentisiyle derleme sırasında kendiliğinden belgelenir. Dokümandan yalnızca `GET` uçları denenebilir: durum değiştiren istekler CSRF kontrolü gereği yalnızca `APP_URL` adresinden kabul edilir.
+
+## Docker ile çalıştırma
+
+Backend'i bilgisayara Node kurmadan, veritabanı ve Mailpit'le birlikte açmak için repo kökünde:
+
+```bash
+cp .env.example .env
+docker compose up -d --build --wait
+docker compose exec backend node dist/database/seed/seed.cli.js   # isteğe bağlı
+```
+
+| Servis | Adres |
+|---|---|
+| API | `http://localhost:3000/api/v1/health` (port: `BACKEND_PORT`) |
+| API dokümanı | `http://localhost:3000/api/docs` |
+| Mailpit (gönderilen e-postalar) | `http://localhost:8025` |
+
+- Portlar varsayılan olarak yalnızca bu bilgisayara açıktır (`BIND_ADDRESS=127.0.0.1`); aynı ağdaki başkası veritabanına ya da Mailpit'teki şifre sıfırlama bağlantılarına ulaşamaz. Telefondan denemek için kökteki `.env`'de geçici olarak `BIND_ADDRESS=0.0.0.0` yazın.
+- Seed, adresi doğrulanmamış bir hesabı platform yöneticisi yapmaz; seed'den sonra `SEED_PLATFORM_ADMIN_PASSWORD` satırı `.env`'den silinebilir.
+- Backend konteyneri açılışta bekleyen migration'ları çalıştırır, sonra API'yi başlatır.
+- `JWT_SECRET` kökteki `.env`'de boşsa konteyner her başladığında rastgele üretilir; yeniden başlatınca oturumlar düşer.
+- Backend'i Docker dışında (`npm run start:dev`) çalıştırırken e-postaları Mailpit'te görmek için `backend/.env`'de: `MAIL_TRANSPORT=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025`.
+- İmajda (`backend/Dockerfile`) `NODE_ENV=production` vardır ve migration çalıştırılmaz; canlıda migration ayrı bir adımdır.
 
 ## Komutlar
 
@@ -38,6 +64,7 @@ npm run start:dev         # http://localhost:3000/api/v1/health
 | `npm run migration:revert` | Son migration'ı geri alır |
 | `npm run migration:show` | Hangi migration'ların çalıştığını gösterir |
 | `npm run migration:generate -- src/database/migrations/<Ad>` | Entity değişikliğinden migration üretir |
+| `npm run seed` | Platform yöneticisini ve örnek toplulukları oluşturur; tekrar çalıştırmak güvenlidir (var olanı değiştirmez) |
 
 ## Şema değişikliği nasıl yapılır
 
@@ -71,6 +98,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
 | Slug | `slugify('Kordon Doğa')` → `kordon-doga` |
+| Şehir, kategori, renk doğrulaması | `src/modules/meta/meta.constants.ts` (`isCity`, `isCategoryKey`, `categoryLabel`) ve `communities/brand-colors.ts` |
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
 | E-postaya site bağlantısı koymak | `src/config/app-links.ts` (`communityLink`, `eventLink`, ...) |
 | Uca özel istek sınırı (giriş, kayıt, şifre sıfırlama) | `@RateLimit('login')`; işaretsiz uçlara genel sınır kendiliğinden uygulanır |
