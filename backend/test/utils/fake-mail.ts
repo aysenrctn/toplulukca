@@ -16,7 +16,15 @@ export class FakeMailService {
 
   send(options: SentMail): Promise<void> {
     if (this.failing) {
-      return Promise.reject(new Error('Posta sunucusuna bağlanılamadı (test)'));
+      // Gerçek posta sunucusu alıcıyı reddettiğinde nodemailer'ın hatası adresi içerir.
+      return Promise.reject(
+        Object.assign(
+          new Error(
+            `Can't send mail - all recipients were rejected: 550 5.1.1 <${options.to}>: user unknown`,
+          ),
+          { code: 'EENVELOPE', responseCode: 550, command: 'RCPT TO' },
+        ),
+      );
     }
     this.sent.push(options);
     return Promise.resolve();

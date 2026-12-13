@@ -10,6 +10,12 @@ describe('PasswordService', () => {
     expect(hash).not.toContain('cok-gizli-sifre');
   });
 
+  it('hash ayarları açıkça yazılan değerlerdir (kütüphane güncellemesi değiştiremez)', async () => {
+    const hash = await service.hash('cok-gizli-sifre');
+
+    expect(hash).toMatch(/^\$argon2id\$v=19\$m=65536,t=3,p=4\$/);
+  });
+
   it('aynı şifre her seferinde farklı hash üretir (tuz)', async () => {
     expect(await service.hash('ayni-sifre')).not.toBe(
       await service.hash('ayni-sifre'),

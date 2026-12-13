@@ -9,7 +9,7 @@
 3. Değişikliklerinizi küçük, anlamlı commit'lerle yapın.
 4. Dalınızı push edin ve `main` dalına bir **pull request** açın.
 5. PR en az **1 onay** aldıktan sonra birleştirilir. `main` dalına doğrudan push yasaktır.
-6. CI kontrolleri (repo hijyeni, Docker ortamı, PR başlığı) geçmeden birleştirme yapılmaz.
+6. CI kontrolleri (repo hijyeni, Docker ortamı, PR başlığı, backend lint/derleme/testler, web lint/tip/derleme) geçmeden birleştirme yapılmaz. Backend ve web kontrolleri, PR kendi klasörlerine dokunmuyorsa adımlarını atlayıp başarılı biter.
 
 ## Dal adları
 

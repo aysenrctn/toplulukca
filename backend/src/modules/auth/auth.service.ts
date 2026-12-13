@@ -9,6 +9,7 @@ import {
   passwordResetLink,
 } from '../../config/app-links.js';
 import type { EnvironmentVariables } from '../../config/env.validation.js';
+import { describeMailError } from '../mail/mail-error.js';
 import { MailService, type SendMailOptions } from '../mail/mail.service.js';
 import type { MailTemplateName } from '../mail/templates/index.js';
 import { User } from '../users/entities/user.entity.js';
@@ -139,6 +140,7 @@ export class AuthService {
   /**
    * Token'la yeni şifre belirler. Token tek kullanımlıktır; şifre değişince kullanıcının
    * bütün oturumları düşer ve yeni şifreyle giriş yapması gerekir (plan 7.2.1).
+   * E-postadaki bağlantıyı açan kişi adresin sahibi olduğu için adres doğrulanmış sayılır.
    */
   async resetPassword(token: string, newPassword: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
@@ -164,10 +166,13 @@ export class AuthService {
         {
           passwordHash: await this.passwords.hash(newPassword),
           tokenVersion: () => 'token_version + 1',
+          emailVerifiedAt: () => 'COALESCE(email_verified_at, now())',
         },
       );
-      // Aynı kullanıcıya gönderilmiş başka sıfırlama bağlantısı kaldıysa o da kapanır.
+      // Aynı kullanıcıya gönderilmiş başka sıfırlama bağlantısı kaldıysa o da kapanır;
+      // adres artık doğrulanmış olduğu için bekleyen doğrulama bağlantıları da.
       await this.tokens.invalidateAll(manager, PasswordResetToken, user.id);
+      await this.tokens.invalidateAll(manager, EmailVerificationToken, user.id);
     });
   }
 
@@ -179,7 +184,11 @@ export class AuthService {
         EmailVerificationToken,
         token,
       );
-      if (!userId) {
+      // Hesap silinmişse bağlantı da geçersizdir (şifre sıfırlamayla aynı davranış).
+      const user = userId
+        ? await manager.findOneBy(User, { id: userId, deletedAt: IsNull() })
+        : null;
+      if (!user) {
         throw new AppException(
           ErrorCode.VerificationTokenInvalid,
           'Doğrulama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.',
@@ -187,9 +196,10 @@ export class AuthService {
         );
       }
 
+      // Adres bu arada (ör. şifre sıfırlamayla) doğrulandıysa tarih değişmez.
       await manager.update(
         User,
-        { id: userId, emailVerifiedAt: IsNull(), deletedAt: IsNull() },
+        { id: user.id, emailVerifiedAt: IsNull() },
         { emailVerifiedAt: () => 'now()' },
       );
     });
@@ -239,7 +249,8 @@ export class AuthService {
    * E-postayı isteği bekletmeden gönderir. Posta sunucusu yavaş ya da kapalıysa istek yine
    * aynı sürede ve aynı yanıtla biter: hem kullanıcı beklemez hem de yanıttan adresin kayıtlı
    * olup olmadığı anlaşılmaz. Hata loglanır; kullanıcı yeni bağlantı isteyebilir.
-   * Loga e-posta adresi ve bağlantı yazılmaz.
+   * Loga e-posta adresi ve bağlantı yazılmaz: hatanın mesajı değil, yalnızca kodları yazılır
+   * (bkz. describeMailError).
    */
   private sendInBackground<Name extends MailTemplateName>(
     user: User,
@@ -247,8 +258,7 @@ export class AuthService {
   ): void {
     this.mail.send(options).catch((error: unknown) => {
       this.logger.error(
-        `E-posta gönderilemedi (şablon ${options.template}, kullanıcı ${user.id})`,
-        error instanceof Error ? error.stack : undefined,
+        `E-posta gönderilemedi (şablon ${options.template}, kullanıcı ${user.id}, ${describeMailError(error)})`,
       );
     });
   }
