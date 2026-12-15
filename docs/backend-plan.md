@@ -777,10 +777,12 @@ Hata kodları: `EMAIL_NOT_VERIFIED`, `EVENT_NOT_OPEN`, `REGISTRATION_CLOSED`, `M
 Kurallar:
 - Kullanıcı yalnızca **kendi** bildirimlerini görür ve işaretler.
 - Her bildirimde `type`, `createdAt`, `readAt`, `communityName`, `communitySlug` ve etkinlikle ilgiliyse `eventTitle`, `eventSlug` döner. Ad ve başlık saklanmaz; okuma anında ilişkili kayıtlardan, sayfa için tek sorguyla getirilir.
-- Bildirimi başka modüller oluşturur (bkz. bölüm 8).
+- Bildirimi başka modüller oluşturur (bkz. bölüm 8). Silinmiş hesaba bildirim yazılmaz.
+- `unread-count` yanıtı `{ "count": 3 }`; iki işaretleme ucu `204` döner. Zaten okunmuş bildirimi yeniden işaretlemek okunma tarihini değiştirmez. Başkasının bildirimi ya da biçimsiz kimlik `404` döner.
 
 E-posta gönderimi:
-- Her bildirim iki kanaldan gider: platform içi kayıt **ve** e-posta. Dört tür için de geçerlidir: üyelik kabul, üyelik ret, etkinlik iptali, etkinlikte tarih/yer değişikliği.
+- Her bildirim iki kanaldan gider: platform içi kayıt **ve** e-posta. Dört tür için de geçerlidir: üyelik kabul, üyelik ret, etkinlik iptali, etkinlikte tarih/yer değişikliği. `ADMIN_PERMISSIONS_CHANGED` yalnızca platform içidir (satır `SKIPPED` yazılır).
+- Doğrulanmamış adrese e-posta gitmez (13.1, #11): satır `SKIPPED` yazılır. Gönderim anında da bakılır; kullanıcı bu arada e-posta bildirimini kapattıysa ya da hesabını sildiyse satır `SKIPPED` olur.
 - **E-posta isteğin içinde gönderilmez.** Bildirim satırı `email_status = PENDING` olarak yazılır; arka planda çalışan zamanlanmış iş (dakikada bir) bekleyenleri alır, gönderir ve `SENT` yapar. Böylece e-posta sunucusu yavaş ya da kapalıyken yöneticinin "onayla" isteği beklemez ve hata vermez.
 - Gönderim başarısız olursa `email_attempts` artar; 3 denemeden sonra `FAILED` olur ve loglanır. Platform içi bildirim bundan etkilenmez.
 - Kullanıcı `email_notifications_enabled = false` yaptıysa satır `SKIPPED` olarak yazılır.
@@ -882,9 +884,12 @@ Topluluk kapağı ve etkinlik görseli yükleme. Yöntem açık (bkz. 13). v1'in
 notifyMembershipDecision(tx, { userId, communityId, approved: boolean }): Promise<void>
 notifyEventCancelled(tx, { eventId }): Promise<void>   // kayıtlı herkese
 notifyEventUpdated(tx, { eventId }): Promise<void>     // kayıtlı herkese
+notifyAdminPermissionsChanged(tx, { communityId, userId }): Promise<void>  // ilgili kişiye ve bütün yöneticilere (3.4)
 ```
 
-`tx` çağıranın transaction'ına ait `EntityManager`'dır; bildirim, kararla birlikte ya hep ya hiç yazılır. Sefa bu servisi bitirene kadar Ahmet aynı imzayla boş bir sürüm (stub) kullanır.
+`tx` çağıranın transaction'ına ait `EntityManager`'dır; bildirim, kararla birlikte ya hep ya hiç yazılır. Servis `NotificationsModule`'dedir; kullanan modül `imports: [NotificationsModule]` ekler.
+
+- `notifyAdminPermissionsChanged`: `userId` yönetici yapılan, izni değişen ya da yöneticiliği bırakan kişidir. O kişiye ve o anda topluluğun onaylı yöneticisi olan herkese (değişikliği yapan dahil) birer satır yazılır. Bu yüzden değişiklik yazıldıktan **sonra**, aynı transaction'da çağrılır; yeni yönetici de böylece listede sayılır.
 
 ### 8.2 `MembershipsService` (sahibi: Ahmet, çağıran: Sefa)
 

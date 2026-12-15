@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CommunitiesModule } from './modules/communities/communities.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { UsersModule } from './modules/users/users.module.js';
     UsersModule,
     MembershipsModule,
     CommunitiesModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

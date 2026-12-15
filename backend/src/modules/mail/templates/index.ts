@@ -1,4 +1,8 @@
 import { type RenderedMail, renderLayout } from './layout.js';
+import {
+  type NotificationMailData,
+  notificationMailTemplates,
+} from './notifications.js';
 
 /**
  * Şablonlar ve her birinin beklediği veri (plan 7.13).
@@ -6,7 +10,8 @@ import { type RenderedMail, renderLayout } from './layout.js';
  * Yeni şablon eklemek için: buraya verisinin tipini, aşağıdaki `mailTemplates`'e
  * metnini yazın. `MailService.send` çağrısında şablon adı ve veri derleme sırasında denetlenir.
  */
-export interface MailTemplateData {
+// Bildirim şablonları (membership-approved, event-cancelled, ...) notifications.ts içindedir.
+export interface MailTemplateData extends NotificationMailData {
   'password-reset': { fullName: string; link: string; validForHours: number };
   'email-verification': {
     fullName: string;
@@ -20,6 +25,8 @@ export type MailTemplateName = keyof MailTemplateData;
 export const mailTemplates: {
   [Name in MailTemplateName]: (data: MailTemplateData[Name]) => RenderedMail;
 } = {
+  ...notificationMailTemplates,
+
   'password-reset': ({ fullName, link, validForHours }) =>
     renderLayout({
       fullName,
