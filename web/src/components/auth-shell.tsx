@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Logo } from "./logo";
 import { Ribbon } from "./ribbon";
-import { Logo } from "./site-header";
 import { Icon } from "./ui";
 
 const POINTS = [
@@ -18,7 +18,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <div className="flex">
           <Logo />
         </div>
-        <div className="mx-auto w-full max-w-lg pt-6 lg:my-auto lg:pt-0">
+        <div className="mx-auto w-full max-w-lg pt-6 lg:my-auto lg:pt-24">
           <p className="font-display text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] text-balance lg:text-5xl">
             Başvuruların ve kayıtların tek hesapta
           </p>

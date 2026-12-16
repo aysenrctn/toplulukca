@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { independenceNote } from "@/config/institution";
 import { isAuthPath } from "@/lib/chrome";
+import { LogoArt } from "./logo";
 
 const link = "underline-offset-4 hover:underline focus-visible:outline-on-accent";
 
@@ -15,8 +16,9 @@ export function SiteFooter() {
     <footer className="bg-night text-on-accent">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-md">
-          <p className="font-display text-lg font-semibold">toplulukça</p>
-          <p className="mt-2 text-sm">{independenceNote}</p>
+          <LogoArt className="h-6" />
+          <span className="sr-only">Toplulukça</span>
+          <p className="mt-4 text-sm">{independenceNote}</p>
           <p className="mt-3 text-xs">Gizlilik ve KVKK aydınlatma metni yayından önce eklenecek.</p>
         </div>
         <nav aria-label="Alt menü" className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">

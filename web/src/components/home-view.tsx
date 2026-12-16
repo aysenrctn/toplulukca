@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "./session";
 import { ClubMark, MembershipPill, buttonClass } from "./ui";
+import { WaveHero } from "./wave";
 import { WeekPlanner } from "./week-planner";
 import { ClubBoard } from "./club-board";
 import type { Announcement, Club, Event } from "@/lib/types";
@@ -54,35 +55,37 @@ export function AgendaView({
   const shown = loggedIn ? weekEvents : weekEvents.map((e) => ({ ...e, registration: "none" as const }));
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pt-8 pb-20 sm:pt-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-4xl font-medium sm:text-5xl">{title}</h1>
-          <p className="mt-2 max-w-xl text-ink-2">
-            {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} kulüp etkinliği
-            var.{!loggedIn && " Göz atmak için hesap gerekmez."}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setOffset((o) => o - 1)}
-            className={buttonClass("outline", "sm")}
-          >
-            Önceki hafta
-          </button>
-          {offset !== 0 && (
-            <button type="button" onClick={() => setOffset(0)} className={buttonClass("ghost", "sm")}>
-              Bu hafta
+    <main>
+      <WaveHero compact>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-4xl leading-[1.06] font-semibold sm:text-[54px]">{title}</h1>
+            <p className="mt-3 max-w-xl text-lg text-ink-2">
+              {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} kulüp etkinliği
+              var.{!loggedIn && " Göz atmak için hesap gerekmez."}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setOffset((o) => o - 1)}
+              className={buttonClass("outline", "sm")}
+            >
+              Önceki hafta
             </button>
-          )}
-          <button type="button" onClick={() => setOffset((o) => o + 1)} className={buttonClass("outline", "sm")}>
-            Sonraki hafta
-          </button>
+            {offset !== 0 && (
+              <button type="button" onClick={() => setOffset(0)} className={buttonClass("ghost", "sm")}>
+                Bu hafta
+              </button>
+            )}
+            <button type="button" onClick={() => setOffset((o) => o + 1)} className={buttonClass("outline", "sm")}>
+              Sonraki hafta
+            </button>
+          </div>
         </div>
-      </div>
+      </WaveHero>
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_320px]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-20 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0">
           <WeekPlanner key={week[0]} days={week} events={shown} clubs={clubs} today={TODAY} />
         </div>

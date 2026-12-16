@@ -16,18 +16,20 @@ Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-ski
 - **Ürün:** BANÜ öğrencilerinin kulüp bulup başvurduğu, etkinliğe kayıt olduğu kampüs panosu.
 - **Karakter:** sıcak, derli toplu, biraz oyuncu.
 - **Dünya:** kampüs ilan panosu ve cep ajandası: pastel kâğıtlar, takvim yaprağı, kulüp odası kapısındaki baş harfler.
-- **Renkli anlar:** ana sayfadaki pembe başlık bloğu ve "Bu hafta kampüste" kutusu; kulübün kendi pastel işareti ve kulüp sayfasının kapağı. Renk bunlarda toplanır, çevredeki kartlar, menü ve düğmeler sakin kalır.
+- **Renkli anlar:** dalgalı başlıklar (genel sayfalarda pembe, kulüp ve etkinlik sayfasında kulübün rengi) ve kulüp işareti. Renk bunlarda toplanır, çevredeki kartlar, menü ve düğmeler sakin kalır.
 - **İmza:** takvim yaprağı (`DateLeaf`). Tarihin göründüğü listelerde kullanılır, başka süs eklenmez.
 
 ### Dalga (seçilen tasarım)
 
 Aşağıdaki parçalar bu belgenin genel kurallarından bilinçli istisnalardır; yalnızca yazılan yerlerde kullanılır.
 
-- **Dalgalı başlık** (`WaveHero`): ziyaretçinin ana sayfası, `/kulupler` ve `/topluluk-ac`. Pembe zemin alt kenarda beyaza karışır, keskin çizgi yok. Üst menü bu sayfalarda en üstteyken saydam, kaydırınca düz beyaz (`isWavePath`, `src/lib/chrome.ts`). Yandaki dalgalar `md` altında, yıldızlar `lg` altında gizlenir. Buradaki h1 600 kalınlıktadır.
+- **Dalgalı başlık** (`WaveHero`): üst menüsü olan bütün sayfaların başlığı (404 hariç). Ana sayfa (ziyaretçi), `/kulupler` ve `/topluluk-ac` uzun hâlini; ajanda, kulüp ve etkinlik sayfası yıldızsız kısa hâlini (`compact`) kullanır. Kulüp ve etkinlik sayfasında renk kulübündür (`tint`), diğerlerinde pembe. Zemin alt kenarda beyaza karışır, keskin çizgi yok. Üst menü bu sayfalarda en üstteyken saydam, kaydırınca düz beyaz (`isWavePath`, `src/lib/chrome.ts`). Yandaki dalgalar `md` altında, yıldızlar `lg` altında gizlenir. Buradaki h1 600 kalınlıktadır.
 - **Dalgalı bölüm** (`WaveBand`): üstü ve altı dalgalı `blush` zemin; sayfada en fazla bir kez.
-- **Kayan şerit** (`Ribbon`): yalnızca ziyaretçinin ana sayfasında ve giriş sayfalarının pembe yarısında. Sürekli animasyon yasağının tek istisnası; süstür (`aria-hidden`), üzerine gelince durur, `prefers-reduced-motion` açıksa kaymaz.
+- **Kayan şerit** (`Ribbon`): yalnızca ziyaretçinin ana sayfasında ve giriş sayfalarının pembe yarısında. Sürekli animasyon yasağının tek istisnası; süstür (`aria-hidden`), üzerine gelince durur, `prefers-reduced-motion` açıksa kaymaz. Her yerde ahududu ve `soft`. Üst şeritte kulüpler, alt şeritte onların etkinlikleri yazar; “Keşfet, Başvur” gibi işlem adları yazılmaz.
 - **Giriş sayfaları** (`AuthShell`): sol yarı pembe tanıtım, sağ yarı form; üst menü ve alt bilgi yok.
+- **Kulüp kimliği tek kaynaktan**: kulübün rengi her yerde `club.tint`, işareti her yerde `ClubMark`'tır: şimdilik baş harfleri, logo yükleme gelince kulübün kendi logosu. Kulüp adına hazır ikon seçilmez. Kategori rengi yalnızca haftanın listesindeki kategori rozetinde. Kulüp kartı beyazdır: renk yalnızca işarette durur, kategori düz yazıdır. Kulüp renk seçmediyse kategorisinin rengini alır. Renkli zeminin üstündeki işaretin kutusu beyazdır (`onTint`).
 - **Haftanın listesi**: kulüp panosunda tarih, takvim yaprağı yerine ahududu gün sayısıyla yazılır. Üyelere özel etkinliğin yeri bu listede gösterilmez.
+- **Logo** (`LogoArt`, `src/components/logo.tsx`): üç kişilik sembol ve kendi yazısı; arka plansız kullanılır, renkleri ve oranı değiştirilmez. Açık zeminde yazı `plum`, koyu zeminde `on-accent`. Sekme ikonu (`app/icon.svg`) yalnızca semboldür.
 - **Alt bilgi** koyu (`night`), yazılar `on-accent`.
 
 ## Renkler (`src/app/globals.css` → `@theme`)
@@ -44,7 +46,7 @@ Aşağıdaki parçalar bu belgenin genel kurallarından bilinçli istisnalardır
 | `field` | `#958389` | Form alanı kenarı (beyazda 3.6:1). Pembe zeminde `muted` |
 | `pink`, `peach`, `sage`, `butter`, `lilac`, `coral`, `mint`, `sand` | pasteller | Kulüp ve kategori renkleri, renk blokları |
 | `blush` | `#fbe8ec` | Dalgalı bölümün zemini, seçili özellik kutusu |
-| `sun` / `meadow` | `#ffd45c` / `#c6ebd3` | Yalnızca ana sayfadaki kayan şerit |
+| `plum` | `#6e2e49` | Yalnızca logonun yazısı |
 | `night` | `#23262e` | Yalnızca alt bilgi zemini |
 
 `--color-left` token'ı Tailwind'in `text-left` sınıfını renge çevirir; sola hizalamak için `text-start` yazın.
@@ -61,7 +63,7 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - Arayüz metni (düğme, çip, rozet, sekme): Figtree **500**. 600 yalnızca liste öğesi adı gibi seyrek vurgularda.
 - Metin: **Figtree**, gövde 16 px, satır yüksekliği 1.5.
 - Saat, sayı, kapasite: `tabular-nums`.
-- 12 px altı yazı yok (küçük kulüp işaretindeki baş harfler 11 px; istisna).
+- 12 px altı yazı yok.
 - Veri setinin önerdiği Poppins / Plus Jakarta Sans çok yaygın olduğu için seçilmedi.
 
 ## Biçim
@@ -71,7 +73,7 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - Kenarlık: kart ve ayraçlarda `border-line` (#ece2de). Çerçeveli düğmenin kenarı `field` (beyazda 3.6:1), üzerine gelince `ink-2`.
 - İkon: tek set, 1.6 çizgi kalınlığı (`Icon`), metin içinde 16 px (`size-4`); üst menüde, arama kutusunda ve kendi kutusunda tek başına duran ikonlarda 20 px (`size-5`). Rengi metninin rengi. Emoji ikon yok.
 - Kategori rengi kartın başlık bandına değil, başlığın yanındaki küçük kareye konur; pastel renk kulüp işaretlerinde ve renkli anlarda kalır.
-- Ahududu: ana aksiyon, seçili sekme çizgisi, takvim yaprağındaki ay adı. Liste satırlarındaki düğmeler `outline`; ekranda tek ahududu düğme.
+- Ahududu: ana aksiyon, seçili sekme çizgisi, takvim yaprağındaki ay adı, etkinlik listelerindeki gün ve saat. Liste satırlarındaki düğmeler `outline`; ekranda tek ahududu düğme.
 - Üst menü düz beyaz (`bg-surface`), dalgalı sayfaların en üstünde saydam; bulanıklık (backdrop-blur) yok.
 
 ## Etkileşim
@@ -122,7 +124,7 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - **Sayma düzeneği yok**: koltuk başına nokta yerine sayı yazıyla + tek parça çubuk.
 - **Etkileşimsiz kutuda üzerine gelme efekti yok**; efekt yalnızca tıklanabilir öğede.
 - Aralıklarda kısa tire: "7-13 Aralık", "15:30-17:30"; tırnaklar “ ”.
-- Odak halkası anında görünür (geçişe girmez), form alanları odakta kenar değil halka gösterir.
+- Odak halkası anında görünür (geçişe girmez), öğenin kendi köşesini izler; arama kutusunda halka tek ve dışarıdadır (içteki alan `outline-none`), form alanları odakta kenar değil halka gösterir.
 
 ## unslop tabanı
 

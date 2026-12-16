@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { EventRow } from "./event-row";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useDialogFocus, useEscape, useSession } from "./session";
-import { ClubMark, Icon, Pill, buttonClass, cx, tintBg } from "./ui";
+import { ClubMark, Icon, Pill, buttonClass, cx } from "./ui";
+import { WaveHero } from "./wave";
 import type { Announcement, Club, Event, Membership } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
@@ -42,162 +43,166 @@ export function ClubView({
 
   return (
     <>
-      <div className={cx("texture-lines h-36 sm:h-44", tintBg[club.tint])} />
-
-      <main className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[330px_1fr]">
-        {/* Sol: kulüp kartı */}
-        <aside className="-mt-14 lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-2xl border border-line bg-surface p-6">
-            <div className="-mt-16 mb-4">
-              <span className="inline-block rounded-[32px] border-4 border-surface">
-                <ClubMark club={club} size="xl" />
-              </span>
+      <main>
+        {/* Başlık kulübün kendi renginde */}
+        <WaveHero compact tint={club.tint}>
+          <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-7">
+            <ClubMark club={club} size="xl" onTint />
+            <div className="min-w-0">
+              <h1 className="max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-[54px]">{club.name}</h1>
+              <p className="mt-3 text-lg text-ink-2">
+                {club.category}, {club.members} üye
+              </p>
             </div>
-            <h1 className="text-[26px] leading-tight font-semibold">{club.name}</h1>
-            <p className="mt-2 text-sm text-muted">
-              {club.category}, {club.members} üye
-            </p>
-            <p className="mt-4 text-ink-2">{club.summary}</p>
-
-            <div className="mt-6">
-              <JoinArea
-                status={status}
-                club={club}
-                appliedAt={appliedAt}
-                onJoin={() => (loggedIn ? setApplying(true) : setPrompt(true))}
-                onWithdraw={() => setStatus("none")}
-              />
-            </div>
-
-            <dl className="mt-6 space-y-3 border-t border-line-2 pt-5 text-sm">
-              <Fact label="Kimler katılabilir">{club.requirement}</Fact>
-              <Fact label="Ne sıklıkla">{club.frequency}</Fact>
-              <Fact label="Kulüp odası">{club.room}</Fact>
-            </dl>
-
           </div>
-        </aside>
+        </WaveHero>
 
-        {/* Sağ: sekmeler */}
-        <section className="lg:pt-8">
-          <h2 className="sr-only">Kulübün içeriği</h2>
-          <div
-            role="tablist"
-            aria-label="Kulüp sayfası bölümleri"
-            className="flex gap-6 border-b border-line"
-            onKeyDown={(e) => {
-              // Sekmeler arasında ok tuşları, Home ve End ile gezinme
-              const i = tabs.findIndex((t) => t.id === tab);
-              const next =
-                e.key === "ArrowRight" ? (i + 1) % tabs.length
-                : e.key === "ArrowLeft" ? (i - 1 + tabs.length) % tabs.length
-                : e.key === "Home" ? 0
-                : e.key === "End" ? tabs.length - 1
-                : -1;
-              if (next < 0) return;
-              e.preventDefault();
-              setTab(tabs[next].id);
-              document.getElementById(`sekme-${tabs[next].id}`)?.focus();
-            }}
-          >
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                id={`sekme-${t.id}`}
-                aria-selected={tab === t.id}
-                aria-controls={tab === t.id ? `bolum-${t.id}` : undefined}
-                tabIndex={tab === t.id ? 0 : -1}
-                onClick={() => setTab(t.id)}
-                className={cx(
-                  "-mb-px border-b-2 pb-3 text-[15px] font-medium transition-colors",
-                  tab === t.id ? "border-berry text-ink" : "border-transparent text-muted hover:text-ink-2",
-                )}
-              >
-                {t.label}
-                {t.count !== undefined && <span className="ml-1.5 text-muted">{t.count}</span>}
-              </button>
-            ))}
-          </div>
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-24 lg:grid-cols-[330px_minmax(0,1fr)]">
+          {/* Sol: katılma kartı */}
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-2xl border border-line bg-surface p-6">
+              <p className="text-ink-2">{club.summary}</p>
 
-          <div role="tabpanel" id={`bolum-${tab}`} aria-labelledby={`sekme-${tab}`} tabIndex={0}>
-          {tab === "events" && (
-            <div className="mt-6">
-              <div className="flex flex-col gap-3">
-                {upcoming.map((e) => (
-                  <div key={e.slug}>
-                    <p className="mb-2 text-sm font-semibold text-ink-2">{formatDate(e.date).long}</p>
-                    <EventRow event={e} club={club} />
-                  </div>
-                ))}
-                {!upcoming.length && (
-                  <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-muted">
-                    Yaklaşan etkinlik yok. Yeni etkinlikler eklendiğinde burada görünecek.
-                  </p>
-                )}
+              <div className="mt-6">
+                <JoinArea
+                  status={status}
+                  club={club}
+                  appliedAt={appliedAt}
+                  onJoin={() => (loggedIn ? setApplying(true) : setPrompt(true))}
+                  onWithdraw={() => setStatus("none")}
+                />
               </div>
-              {past.length > 0 && (
-                <>
-                  <h2 className="mt-10 font-display text-lg font-semibold">Geçmiş etkinlikler</h2>
-                  <ul className="mt-3 divide-y divide-line-2">
-                    {past.map((e) => (
-                      <li key={e.slug} className="flex items-center gap-4 py-3 text-sm">
-                        <span className="w-24 text-muted">
-                          {formatDate(e.date).day} {formatDate(e.date).month}
-                        </span>
-                        <span className={cx("flex-1 font-medium", e.cancelled && "text-muted line-through")}>
-                          {e.title}
-                        </span>
-                        {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <span className="text-muted">{e.registered} kişi kayıtlıydı</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          )}
 
-          {tab === "news" && (
-            <div className="mt-6 flex flex-col gap-3">
-              {news.map((a) =>
-                a.membersOnly && (!isMember || a.body === undefined) ? (
-                  <div
-                    key={a.title}
-                    className="flex items-center gap-4 rounded-2xl border border-dashed border-line bg-soft p-5"
-                  >
-                    <span className="grid size-10 place-items-center rounded-full bg-line-2 text-ink-2">
-                      <Icon name="lock" />
-                    </span>
-                    <div>
-                      <p className="font-semibold">Üyelere özel bir duyuru</p>
-                      <p className="text-sm text-muted">Kulübe katılınca okuyabilirsin.</p>
-                    </div>
-                  </div>
-                ) : (
-                  <article key={a.title} className="rounded-2xl border border-line bg-surface p-5">
-                    <p className="flex items-center gap-2 text-xs text-muted">
-                      {formatDate(a.date).day} {formatDate(a.date).month}
-                      {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
-                    </p>
-                    <h3 className="mt-1.5 text-lg font-semibold">{a.title}</h3>
-                    <p className="mt-1 text-ink-2">{a.body}</p>
-                  </article>
-                ),
-              )}
-              {!news.length && <p className="text-muted">Henüz duyuru yok</p>}
-            </div>
-          )}
+              <dl className="mt-6 space-y-3 border-t border-line-2 pt-5 text-sm">
+                <Fact label="Kimler katılabilir">{club.requirement}</Fact>
+                <Fact label="Ne sıklıkla">{club.frequency}</Fact>
+                <Fact label="Kulüp odası">{club.room}</Fact>
+              </dl>
 
-          {tab === "about" && (
-            <div className="mt-6 max-w-prose space-y-4 text-[16px] leading-relaxed text-ink-2">
-              {club.about.map((p) => (
-                <p key={p}>{p}</p>
+            </div>
+          </aside>
+
+          {/* Sağ: sekmeler */}
+          <section className="min-w-0">
+            <h2 className="sr-only">Kulübün içeriği</h2>
+            <div
+              role="tablist"
+              aria-label="Kulüp sayfası bölümleri"
+              className="flex gap-6 border-b border-line"
+              onKeyDown={(e) => {
+                // Sekmeler arasında ok tuşları, Home ve End ile gezinme
+                const i = tabs.findIndex((t) => t.id === tab);
+                const next =
+                  e.key === "ArrowRight" ? (i + 1) % tabs.length
+                  : e.key === "ArrowLeft" ? (i - 1 + tabs.length) % tabs.length
+                  : e.key === "Home" ? 0
+                  : e.key === "End" ? tabs.length - 1
+                  : -1;
+                if (next < 0) return;
+                e.preventDefault();
+                setTab(tabs[next].id);
+                document.getElementById(`sekme-${tabs[next].id}`)?.focus();
+              }}
+            >
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  id={`sekme-${t.id}`}
+                  aria-selected={tab === t.id}
+                  aria-controls={tab === t.id ? `bolum-${t.id}` : undefined}
+                  tabIndex={tab === t.id ? 0 : -1}
+                  onClick={() => setTab(t.id)}
+                  className={cx(
+                    "-mb-px border-b-2 pb-3 text-[15px] font-medium transition-colors",
+                    tab === t.id ? "border-berry text-ink" : "border-transparent text-muted hover:text-ink-2",
+                  )}
+                >
+                  {t.label}
+                  {t.count !== undefined && <span className="ml-1.5 text-muted">{t.count}</span>}
+                </button>
               ))}
             </div>
-          )}
-          </div>
-        </section>
+
+            <div role="tabpanel" id={`bolum-${tab}`} aria-labelledby={`sekme-${tab}`} tabIndex={0}>
+            {tab === "events" && (
+              <div className="mt-6">
+                <div className="flex flex-col gap-3">
+                  {upcoming.map((e) => (
+                    <div key={e.slug}>
+                      <p className="mb-2 text-sm font-semibold text-ink-2">{formatDate(e.date).long}</p>
+                      <EventRow event={e} club={club} />
+                    </div>
+                  ))}
+                  {!upcoming.length && (
+                    <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-muted">
+                      Yaklaşan etkinlik yok. Yeni etkinlikler eklendiğinde burada görünecek.
+                    </p>
+                  )}
+                </div>
+                {past.length > 0 && (
+                  <>
+                    <h2 className="mt-10 font-display text-lg font-semibold">Geçmiş etkinlikler</h2>
+                    <ul className="mt-3 divide-y divide-line-2">
+                      {past.map((e) => (
+                        <li key={e.slug} className="flex items-center gap-4 py-3 text-sm">
+                          <span className="w-24 text-muted">
+                            {formatDate(e.date).day} {formatDate(e.date).month}
+                          </span>
+                          <span className={cx("flex-1 font-medium", e.cancelled && "text-muted line-through")}>
+                            {e.title}
+                          </span>
+                          {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <span className="text-muted">{e.registered} kişi kayıtlıydı</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+
+            {tab === "news" && (
+              <div className="mt-6 flex flex-col gap-3">
+                {news.map((a) =>
+                  a.membersOnly && (!isMember || a.body === undefined) ? (
+                    <div
+                      key={a.title}
+                      className="flex items-center gap-4 rounded-2xl border border-dashed border-line bg-soft p-5"
+                    >
+                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-line-2 text-ink-2">
+                        <Icon name="lock" />
+                      </span>
+                      <div>
+                        <p className="font-semibold">Üyelere özel bir duyuru</p>
+                        <p className="text-sm text-muted">Kulübe katılınca okuyabilirsin.</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <article key={a.title} className="rounded-2xl border border-line bg-surface p-5">
+                      <p className="flex items-center gap-2 text-xs text-muted">
+                        {formatDate(a.date).day} {formatDate(a.date).month}
+                        {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
+                      </p>
+                      <h3 className="mt-1.5 text-lg font-semibold">{a.title}</h3>
+                      <p className="mt-1 text-ink-2">{a.body}</p>
+                    </article>
+                  ),
+                )}
+                {!news.length && <p className="text-muted">Henüz duyuru yok</p>}
+              </div>
+            )}
+
+            {tab === "about" && (
+              <div className="mt-6 max-w-prose space-y-4 text-[16px] leading-relaxed text-ink-2">
+                {club.about.map((p) => (
+                  <p key={p}>{p}</p>
+                ))}
+              </div>
+            )}
+            </div>
+          </section>
+        </div>
       </main>
 
       {prompt && <AuthPrompt club={club} action="Kulübe başvurmak" onClose={() => setPrompt(false)} />}

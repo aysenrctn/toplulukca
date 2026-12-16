@@ -38,7 +38,7 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
       )}
     >
       <div className="w-14 shrink-0 pt-0.5 sm:w-16">
-        <p className={cx("font-display text-xl font-medium tabular-nums", event.cancelled && "text-muted line-through")}>
+        <p className={cx("font-display text-xl font-semibold tabular-nums", event.cancelled ? "text-muted line-through" : "text-berry")}>
           {event.start}
         </p>
         <p className="text-xs text-muted">{duration(event)}</p>

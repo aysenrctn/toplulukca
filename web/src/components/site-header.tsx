@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccountMenu, NotificationsMenu } from "./header-menus";
+import { Logo } from "./logo";
 import { useSession } from "./session";
 import { Icon, buttonClass, cx } from "./ui";
 import { institution } from "@/config/institution";
@@ -20,18 +21,6 @@ const memberNav = [
   { href: "/kulupler", label: "Kulüpler" },
 ];
 
-export function Logo() {
-  return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="Toplulukça ana sayfa">
-      <span aria-hidden className="relative h-6 w-9">
-        <span className="absolute top-0 left-0 size-6 rounded-full bg-berry" />
-        <span className="absolute top-0 left-3 size-6 rounded-full bg-[#f0a48e] mix-blend-multiply" />
-      </span>
-      <span className="font-display text-[21px] font-semibold text-berry">toplulukça</span>
-    </Link>
-  );
-}
-
 export function SiteHeader({ user, notifications }: { user: CurrentUser; notifications: Notification[] }) {
   const path = usePathname();
   const { loggedIn } = useSession();
@@ -43,7 +32,7 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-  const clear = isWavePath(path, loggedIn) && !scrolled;
+  const clear = isWavePath(path) && !scrolled;
   const nav = loggedIn ? memberNav : visitorNav;
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 

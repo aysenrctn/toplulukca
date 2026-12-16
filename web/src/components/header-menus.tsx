@@ -129,7 +129,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
   return (
     <Popover
       label="Hesap menüsü"
-      triggerClass="grid size-11 place-items-center rounded-full bg-lilac text-sm font-semibold text-ink transition-transform active:scale-[0.97]"
+      triggerClass="grid size-11 place-items-center rounded-full border border-line bg-surface text-sm font-semibold text-ink transition-transform active:scale-[0.97]"
       trigger={user.initials}
     >
       {(close) => (

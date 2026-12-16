@@ -9,7 +9,7 @@ import { TODAY } from "@/mocks/today";
 import { AboutBand, OpenCommunityBand } from "./landing-sections";
 import { Ribbon } from "./ribbon";
 import { useSession } from "./session";
-import { Icon, MembershipPill, buttonClass, categoryTint, cx, tintBg } from "./ui";
+import { ClubMark, Icon, MembershipPill, buttonClass, categoryTint, cx, tintBg } from "./ui";
 import { WaveHero } from "./wave";
 
 // Kategori çiplerindeki çizgi ikonlar; sıra çiplerin sırasıdır.
@@ -52,7 +52,7 @@ export function ClubBoard({
   const { loggedIn } = useSession();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<Category | null>(null);
-  const [showAll, setShowAll] = useState(!landing);
+  const [showAll, setShowAll] = useState(false);
 
   const upcoming = useMemo(
     () =>
@@ -70,7 +70,9 @@ export function ClubBoard({
       .filter((c) => !needle || `${c.name} ${c.category} ${c.summary}`.toLocaleLowerCase("tr").includes(needle));
   }, [clubs, q, cat]);
 
-  const shortened = !showAll && !cat && q.trim() === "" && results.length > FEATURED;
+  // Ana sayfada, süzgeç yokken liste kısaltılıp açılabilir.
+  const collapsible = landing && !cat && q.trim() === "" && results.length > FEATURED;
+  const shortened = collapsible && !showAll;
   const shown = shortened ? results.slice(0, FEATURED) : results;
 
   return (
@@ -85,7 +87,7 @@ export function ClubBoard({
         </p>
         <form
           role="search"
-          className="mt-8 flex max-w-xl items-center gap-3 rounded-full border border-muted bg-surface py-1.5 pr-1.5 pl-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-berry"
+          className="mt-8 flex max-w-xl items-center gap-3 rounded-full border border-muted bg-surface py-1.5 pr-1.5 pl-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry"
           onSubmit={(e) => {
             e.preventDefault();
             document.getElementById("kulup-listesi")?.scrollIntoView();
@@ -153,10 +155,19 @@ export function ClubBoard({
           </div>
         )}
 
-        {shortened && (
+        {collapsible && (
           <p className="mt-7 text-center">
-            <button type="button" onClick={() => setShowAll(true)} className={buttonClass("outline")}>
-              {clubs.length} kulübün tamamını göster
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => {
+                // Liste kısalınca sayfa aşağıda kalmasın, listenin başına dönülür.
+                if (showAll) document.getElementById("kulup-listesi")?.scrollIntoView();
+                setShowAll(!showAll);
+              }}
+              className={buttonClass("outline")}
+            >
+              {showAll ? "Daha az göster" : `${clubs.length} kulübün tamamını göster`}
             </button>
           </p>
         )}
@@ -183,31 +194,27 @@ export function ClubBoard({
 }
 
 function ClubCard({ club, next, loggedIn }: { club: Club; next?: Event; loggedIn: boolean }) {
-  const tint = tintBg[categoryTint[club.category]];
   const date = next && formatDate(next.date);
   return (
-    <article className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-berry">
-      <div aria-hidden className={cx("h-32", tint)} />
-      <div className="flex flex-1 flex-col p-4.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-          <span className={cx("rounded-full px-2.5 py-0.5 font-semibold", tint)}>{club.category}</span>
-          {loggedIn && club.membership !== "none" ? (
-            <MembershipPill status={club.membership} />
-          ) : (
-            <span className="font-medium whitespace-nowrap text-ink-2 tabular-nums">{club.members} üye</span>
-          )}
-        </div>
-        <h3 className="mt-3.5 text-[21px] leading-[1.18] font-semibold text-balance">
-          <Link href={`/k/${club.slug}`} className="after:absolute after:inset-0 after:rounded-2xl">
-            {club.name}
-          </Link>
-        </h3>
-        <p className="mt-2 mb-4 text-[15px] leading-snug text-ink-2">{club.summary}</p>
-        <p className="mt-auto flex items-start gap-2 border-t border-line-2 pt-3.5 text-sm">
-          <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
-          {next && date ? `${date.day} ${date.month}, ${next.title}` : "Yaklaşan etkinlik yok"}
-        </p>
+    <article className="relative flex h-full flex-col rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-berry">
+      {/* Renk yalnızca işarette: kart beyaz kalır, kulüp yine de rengiyle tanınır */}
+      <div className="flex items-start justify-between gap-2">
+        <ClubMark club={club} size="lg" />
+        {loggedIn && <MembershipPill status={club.membership} />}
       </div>
+      <h3 className="mt-4 text-[21px] leading-[1.18] font-semibold text-balance">
+        <Link href={`/k/${club.slug}`} className="after:absolute after:inset-0 after:rounded-2xl">
+          {club.name}
+        </Link>
+      </h3>
+      <p className="mt-1 text-sm text-muted tabular-nums">
+        {club.category}, {club.members} üye
+      </p>
+      <p className="mt-3 mb-4 text-[15px] leading-snug text-ink-2">{club.summary}</p>
+      <p className="mt-auto flex items-start gap-2 border-t border-line-2 pt-4 text-sm">
+        <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
+        {next && date ? `${date.day} ${date.month}, ${next.title}` : "Yaklaşan etkinlik yok"}
+      </p>
     </article>
   );
 }

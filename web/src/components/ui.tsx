@@ -28,26 +28,31 @@ export function cx(...c: (string | false | undefined | null)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-/* Kulüp işareti: pastel zemin, koyu baş harfler */
+/*
+  Kulüp işareti: kulübün rengi ve baş harfleri, her sayfada aynı. Renkli zeminin üstünde (`onTint`) kutusu beyazdır.
+  Logo yüklenebilir olunca baş harflerin yerine burada gösterilecek.
+*/
 export function ClubMark({
   club,
   size = "md",
+  onTint,
 }: {
   club: Pick<Club, "initials" | "tint">;
   size?: "sm" | "md" | "lg" | "xl";
+  onTint?: boolean;
 }) {
   const s = {
-    sm: "size-7 text-[11px] rounded-lg",
-    md: "size-10 text-sm rounded-xl",
-    lg: "size-14 text-lg rounded-2xl",
-    xl: "size-24 text-3xl rounded-[28px]",
+    sm: "size-8 rounded-lg text-xs",
+    md: "size-10 rounded-xl text-sm",
+    lg: "size-16 rounded-2xl text-xl",
+    xl: "size-24 rounded-3xl text-3xl sm:size-28 sm:text-4xl",
   }[size];
   return (
     <span
       aria-hidden
       className={cx(
         "inline-grid shrink-0 place-items-center font-display font-semibold text-ink",
-        tintBg[club.tint],
+        onTint ? "bg-surface" : tintBg[club.tint],
         s,
       )}
     >

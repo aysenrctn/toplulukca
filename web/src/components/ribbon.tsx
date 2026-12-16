@@ -1,6 +1,5 @@
 import { cx } from "./ui";
 
-const STEPS = ["Keşfet", "Başvur", "Kaydol", "Takvime ekle", "Katıl", "Tanış"];
 const CLUBS = [
   "Yazılım ve Bilişim",
   "Robotik",
@@ -12,6 +11,19 @@ const CLUBS = [
   "Tiyatro",
   "Müzik",
   "Satranç",
+];
+// Üst şeritteki kulüplerin yaptığı işler
+const ACTIVITIES = [
+  "Kodlama atölyesi",
+  "Doğa yürüyüşü",
+  "Fotoğraf sergisi",
+  "Kampüs konseri",
+  "Satranç turnuvası",
+  "Liman gezisi",
+  "Yardım kermesi",
+  "Mezun sohbeti",
+  "Doğaçlama gecesi",
+  "Lehim atölyesi",
 ];
 
 /*
@@ -26,18 +38,16 @@ export function Ribbon({ variant = "page" }: { variant?: "page" | "panel" }) {
         items={CLUBS}
         star
         className={cx(
-          "font-display font-semibold",
-          panel
-            ? "top-7 -rotate-[2.5deg] bg-berry py-2.5 text-[22px] text-on-accent [--star:var(--color-pink)]"
-            : "top-14 -rotate-3 bg-sun py-3 text-[27px] [--star:#ff6f9c]",
+          "bg-berry font-display font-semibold text-on-accent [--star:var(--color-pink)]",
+          panel ? "top-7 -rotate-[2.5deg] py-2.5 text-[22px]" : "top-14 -rotate-3 py-3 text-[27px]",
         )}
       />
       <Band
-        items={[...STEPS, ...STEPS]}
+        items={ACTIVITIES}
         reverse
         className={cx(
-          "font-bold",
-          panel ? "top-24 -rotate-[0.5deg] bg-soft py-2.5 text-base" : "top-19 rotate-[2.5deg] bg-meadow py-2.5 text-lg",
+          "bg-soft py-2.5 font-bold",
+          panel ? "top-24 -rotate-[0.5deg] text-base" : "top-19 rotate-[2.5deg] text-lg",
         )}
       />
     </div>
