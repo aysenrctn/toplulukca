@@ -1,4 +1,5 @@
-import { ClubBoard } from "@/components/club-board";
+import { Suspense } from "react";
+import { ClubBoard, SearchedClubBoard } from "@/components/club-board";
 import { weekOf } from "@/lib/format";
 import { TODAY, clubs, events } from "@/mocks/data";
 import { eventsForViewer } from "@/mocks/viewer";
@@ -6,5 +7,10 @@ import { eventsForViewer } from "@/mocks/viewer";
 export const metadata = { title: "Kulüpler" };
 
 export default function ClubsPage() {
-  return <ClubBoard clubs={clubs} events={eventsForViewer(events)} days={weekOf(TODAY)} />;
+  const props = { clubs, events: eventsForViewer(events), days: weekOf(TODAY) };
+  return (
+    <Suspense fallback={<ClubBoard {...props} />}>
+      <SearchedClubBoard {...props} />
+    </Suspense>
+  );
 }

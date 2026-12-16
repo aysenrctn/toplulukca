@@ -1,5 +1,6 @@
 "use client";
 
+import Form from "next/form";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -11,9 +12,9 @@ import { institution } from "@/config/institution";
 import { isAuthPath, isWavePath } from "@/lib/chrome";
 import type { CurrentUser, Notification } from "@/lib/types";
 
-// Ana sayfa ziyaretçide kulüp panosu, giriş yapmış öğrencide haftalık ajanda.
+// Ana sayfa giriş yapmış öğrencide haftalık ajandadır; ziyaretçi ana sayfaya logodan döner.
 const visitorNav = [
-  { href: "/", label: "Kulüpler" },
+  { href: "/kulupler", label: "Kulüpler" },
   { href: "/bu-hafta", label: "Bu hafta" },
 ];
 const memberNav = [
@@ -34,7 +35,10 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
   }, []);
   const clear = isWavePath(path) && !scrolled;
   const nav = loggedIn ? memberNav : visitorNav;
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const active = (href: string) =>
+    href === "/kulupler" ? path === href || path.startsWith("/k/") : path === href || (href === "/" && path === "/bu-hafta");
+  // Kendi arama kutusu olan sayfalarda menüde ikinci bir arama gösterilmez.
+  const ownSearch = path === "/kulupler" || (path === "/" && !loggedIn);
 
   if (isAuthPath(path)) return null;
 
@@ -70,13 +74,22 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
           ))}
         </nav>
         <div className="flex-1" />
-        <Link
-          href="/kulupler"
-          className="hidden h-11 w-64 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm text-muted transition-[color,background-color,border-color] hover:border-ink-2 lg:flex"
-        >
-          <Icon name="search" />
-          Kulüp ara
-        </Link>
+        {!ownSearch && (
+          <Form
+            action="/kulupler"
+            role="search"
+            className="hidden h-11 w-64 items-center gap-2 rounded-full border border-field bg-surface px-4 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry lg:flex"
+          >
+            <Icon name="search" className="size-5 shrink-0 text-muted" />
+            <input
+              type="search"
+              name="q"
+              aria-label="Kulüp ara"
+              placeholder="Kulüp ara"
+              className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+            />
+          </Form>
+        )}
         {loggedIn ? (
           <div className="flex items-center gap-1">
             <NotificationsMenu initial={notifications} />

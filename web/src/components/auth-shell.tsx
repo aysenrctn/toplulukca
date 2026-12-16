@@ -19,10 +19,10 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <Logo />
         </div>
         <div className="mx-auto w-full max-w-lg pt-6 lg:my-auto lg:pt-24">
-          <p className="font-display text-[32px] leading-[1.08] font-semibold tracking-[-0.02em] text-balance lg:text-5xl">
+          <p className="font-display text-3xl leading-[1.08] font-semibold tracking-[-0.02em] text-balance lg:text-5xl">
             Başvuruların ve kayıtların tek hesapta
           </p>
-          <ul className="mt-7 grid gap-3.5 text-[17px] max-lg:hidden">
+          <ul className="mt-7 grid gap-3.5 text-lg max-lg:hidden">
             {POINTS.map((p) => (
               <li key={p.text} className="flex items-center gap-2.5">
                 <Icon name={p.icon} className="size-5 shrink-0" />

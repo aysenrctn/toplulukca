@@ -39,7 +39,7 @@ export function Ribbon({ variant = "page" }: { variant?: "page" | "panel" }) {
         star
         className={cx(
           "bg-berry font-display font-semibold text-on-accent [--star:var(--color-pink)]",
-          panel ? "top-7 -rotate-[2.5deg] py-2.5 text-[22px]" : "top-14 -rotate-3 py-3 text-[27px]",
+          panel ? "top-7 -rotate-[2.5deg] py-2.5 text-xl" : "top-14 -rotate-3 py-3 text-2xl",
         )}
       />
       <Band

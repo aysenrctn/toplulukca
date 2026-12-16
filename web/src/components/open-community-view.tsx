@@ -7,9 +7,9 @@ import { WaveBand, WaveHero } from "./wave";
 
 const AUDIENCES: { name: string; tint: Tint; text: string }[] = [
   { name: "Öğrenci kulüpleri", tint: "pink", text: "Dönem başı yüzlerce başvuruyu tek listede karara bağla." },
-  { name: "Teknoloji toplulukları", tint: "lilac", text: "Atölye kontenjanı dolduğu anda kayıt kendiliğinden kapansın." },
-  { name: "Gönüllü ekipler", tint: "coral", text: "Kimin gerçekten geldiğini yoklamayla takip et." },
-  { name: "Yeni kurulanlar", tint: "sage", text: "Kampüse yeni gelenler seni keşfet sayfasından bulsun." },
+  { name: "Teknoloji kulüpleri", tint: "lilac", text: "Atölye kontenjanı dolduğu anda kayıt kendiliğinden kapansın." },
+  { name: "Gönüllülük kulüpleri", tint: "coral", text: "Kimin gerçekten geldiğini yoklamayla takip et." },
+  { name: "Yeni kurulan kulüpler", tint: "sage", text: "Kampüse yeni gelenler seni keşfet sayfasından bulsun." },
 ];
 
 type Row = { name: string; status: string; tint: Tint };
@@ -58,7 +58,7 @@ const FEATURES: { title: string; short: string; long: string; rows: Row[] }[] = 
   {
     title: "Birden çok yönetici",
     short: "Yetkiyi paylaş.",
-    long: "Topluluğuna başka yöneticiler ekle. Her yönetici yalnızca kendi topluluğunun verisini görür.",
+    long: "Kulübüne başka yöneticiler ekle. Her yönetici yalnızca kendi kulübünün verisini görür.",
     rows: [
       { name: "Elif Y.", status: "Yönetici", tint: "butter" },
       { name: "Okan E.", status: "Yönetici", tint: "butter" },
@@ -77,23 +77,23 @@ const FEATURES: { title: string; short: string; long: string; rows: Row[] }[] = 
 ];
 
 const START = [
-  { title: "Talep gönder", text: "Topluluğunun adını ve ne yaptığını aşağıdaki formdan yaz." },
-  { title: "Alanın açılır", text: "Platform ekibi topluluk alanını açar ve seni ilk yönetici olarak atar." },
+  { title: "Talep gönder", text: "Kulübünün adını ve ne yaptığını aşağıdaki formdan yaz." },
+  { title: "Alanın açılır", text: "Platform ekibi kulübünün alanını açar ve seni ilk yönetici olarak atar." },
   { title: "İlk etkinliğini yayımla", text: "Sayfanı tamamla, bir duyuru ve bir etkinlik paylaş, başvuruları almaya başla." },
 ];
 
 const FAQ = [
   {
     q: "Toplulukça ücretli mi?",
-    a: "Toplulukça açık kaynak bir proje. Pilot döneminde topluluklardan ücret alınmıyor; sonraki kullanım koşulları pilot bittiğinde paylaşılacak.",
+    a: "Toplulukça açık kaynak bir proje. Pilot döneminde kulüplerden ücret alınmıyor; sonraki kullanım koşulları pilot bittiğinde paylaşılacak.",
   },
   {
-    q: "Başka bir topluluğun yöneticisi bizim üyelerimizi görebilir mi?",
-    a: "Hayır. Her yönetici yalnızca kendi topluluğunun başvurularını, üyelerini ve katılım listelerini görür.",
+    q: "Başka bir kulübün yöneticisi bizim üyelerimizi görebilir mi?",
+    a: "Hayır. Her yönetici yalnızca kendi kulübünün başvurularını, üyelerini ve katılım listelerini görür.",
   },
   {
     q: "Üyelerin hesap açması gerekiyor mu?",
-    a: "Topluluk sayfanı ve herkese açık etkinliklerini herkes hesapsız görür. Başvurmak ve etkinliğe kaydolmak için hesap gerekir.",
+    a: "Kulüp sayfanı ve herkese açık etkinliklerini herkes hesapsız görür. Başvurmak ve etkinliğe kaydolmak için hesap gerekir.",
   },
   {
     q: "Mobil uygulama var mı?",
@@ -105,23 +105,23 @@ const FAQ = [
   },
 ];
 
-const heading = "text-3xl leading-tight font-semibold sm:text-[40px]";
+const heading = "text-3xl leading-tight font-semibold sm:text-4xl";
 
-/* Topluluk açma tanıtımı: kimler için, neler yapılır, nasıl başlanır, talep formu */
+/* Kulüp açma tanıtımı: kimler için, neler yapılır, nasıl başlanır, talep formu */
 export function OpenCommunityView() {
   return (
     <main>
       <WaveHero>
-        <h1 className="max-w-3xl text-[38px] leading-[1.06] font-semibold sm:text-5xl lg:text-[62px]">
+        <h1 className="max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-5xl">
           Başvuruları, duyuruları ve etkinlikleri tablolardan kurtar
         </h1>
         <p className="mt-5 max-w-[50ch] text-lg text-ink-2 sm:text-xl">
-          Toplulukça, öğrenci kulüplerinin ve gönüllü ekiplerin günlük işini tek sayfada toplar. Üyelerin de neye
+          Toplulukça, öğrenci kulüplerinin günlük işini tek sayfada toplar. Üyelerin de neye
           başvurduğunu ve nereye kaydolduğunu tek yerden görür.
         </p>
         <div className="mt-8 flex flex-wrap gap-2.5">
           <a href="#talep" className={buttonClass("primary")}>
-            Topluluk açma talebi gönder
+            Kulüp açma talebi gönder
           </a>
           <a href="#ozellikler" className={buttonClass("outline")}>
             Neler yapabildiğine bak
@@ -158,7 +158,7 @@ export function OpenCommunityView() {
                   >
                     {i + 1}
                   </span>
-                  <h3 className="mt-4 text-[22px] leading-tight font-semibold">{s.title}</h3>
+                  <h3 className="mt-4 text-xl leading-tight font-semibold">{s.title}</h3>
                   <p className="mt-1.5 text-ink-2">{s.text}</p>
                 </li>
               ))}
@@ -193,8 +193,8 @@ export function OpenCommunityView() {
       <section id="talep" className="mx-auto max-w-6xl px-5 py-20">
         <div className="grid gap-8 rounded-2xl border border-line px-5 py-7 sm:p-12 lg:grid-cols-[1fr_1.6fr] lg:gap-14">
           <div>
-            <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">Topluluk açma talebi</h2>
-            <p className="mt-3 text-[17px] text-ink-2">
+            <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">Kulüp açma talebi</h2>
+            <p className="mt-3 text-lg text-ink-2">
               Talebini platform ekibi inceler ve sana <span className="whitespace-nowrap">e-postayla</span> döner.
             </p>
           </div>
@@ -224,19 +224,19 @@ function Features() {
                 i === selected ? "border-berry bg-blush" : "border-line bg-surface hover:border-ink-2",
               )}
             >
-              <span className="block text-[17px] font-semibold">{f.title}</span>
+              <span className="block text-lg font-semibold">{f.title}</span>
               <span className="mt-1 block text-sm leading-snug text-ink-2">{f.short}</span>
             </button>
           ))}
         </div>
         <div aria-live="polite" className="min-h-85 rounded-2xl bg-pink p-5 sm:p-7.5">
-          <h3 className="text-[26px] leading-tight font-semibold">{current.title}</h3>
-          <p className="mt-2 text-[17px] text-ink-2">{current.long}</p>
+          <h3 className="text-2xl leading-tight font-semibold">{current.title}</h3>
+          <p className="mt-2 text-lg text-ink-2">{current.long}</p>
           <ul className="mt-5.5 grid gap-2">
             {current.rows.map((r) => (
               <li key={r.name} className="flex items-center justify-between gap-3 rounded-xl bg-surface px-4 py-3">
                 <span className="font-medium">{r.name}</span>
-                <span className={cx("shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold", tintBg[r.tint])}>
+                <span className={cx("shrink-0 rounded-full px-3 py-1 text-sm font-semibold", tintBg[r.tint])}>
                   {r.status}
                 </span>
               </li>
@@ -254,15 +254,15 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validate(field: FieldName, value: string) {
   const v = value.trim();
-  if (field === "community") return v ? "" : "Topluluğunun adını yaz.";
-  if (field === "about") return v ? "" : "Topluluğunun ne yaptığını bir iki cümleyle yaz.";
+  if (field === "community") return v ? "" : "Kulübünün adını yaz.";
+  if (field === "about") return v ? "" : "Kulübünün ne yaptığını bir iki cümleyle yaz.";
   if (!v) return "E-posta adresini yaz.";
   return EMAIL.test(v) ? "" : "Bu e-posta adresi eksik görünüyor. Örnek: ad@ornek.com";
 }
 
 /*
-  Form henüz bir sunucuya bağlı değil: backend planında topluluk açma talebi ucu yok,
-  topluluğu platform yöneticisi açıyor. Bu yüzden başarı mesajı verilmez (MASTER.md: sahte "gönderildi" yok).
+  Form henüz bir sunucuya bağlı değil: backend planında kulüp açma talebi ucu yok,
+  kulübü platform yöneticisi açıyor. Bu yüzden başarı mesajı verilmez (MASTER.md: sahte "gönderildi" yok).
 */
 function RequestForm() {
   const form = useRef<HTMLFormElement>(null);
@@ -296,7 +296,7 @@ function RequestForm() {
 
   return (
     <form ref={form} noValidate data-endpoint="" onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
-      <Field name="community" label="Topluluk adı" error={errors.community}>
+      <Field name="community" label="Kulüp adı" error={errors.community}>
         <input {...bind("community")} maxLength={120} />
       </Field>
       <Field name="category" label="İlgi alanı">
@@ -309,14 +309,14 @@ function RequestForm() {
       <Field name="email" label="E-posta" error={errors.email} wide>
         <input {...bind("email")} type="email" autoComplete="email" />
       </Field>
-      <Field name="about" label="Topluluğun ne yapıyor?" error={errors.about} wide>
+      <Field name="about" label="Kulübün ne yapıyor?" error={errors.about} wide>
         <textarea {...bind("about")} rows={3} maxLength={1000} />
       </Field>
       <div className="sm:col-span-2">
         <button type="submit" className={buttonClass("primary")}>
           Talebi gönder
         </button>
-        <p role="status" className="mt-3 text-xs text-muted">
+        <p role="status" className="mt-3 text-sm text-muted">
           {notSent
             ? "Gönderilmedi: bu form henüz sunucuya bağlı değil. Bağlandığında talebin platform ekibine iletilecek."
             : "Önizleme: bu form henüz sunucuya bağlı değil."}

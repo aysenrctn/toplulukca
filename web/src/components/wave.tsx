@@ -15,7 +15,7 @@ const SPARKS = [
   Dalgalı başlık: pembe zemin alt kenarda katman katman beyaza karışır, keskin çizgi yoktur.
   Zemin üst menünün arkasına uzanır (menü bu sayfalarda en üstteyken saydamdır, bkz. SiteHeader);
   uzama payı menünün yüksekliğidir: mobilde iki satır, md ve üstünde tek satır.
-  `tint` kulübün rengidir (kulüp ve etkinlik sayfası); `compact` iç sayfaların kısa başlığıdır, yıldızı yoktur.
+  `tint` kulübün rengidir (kulüp ve etkinlik sayfası); `compact` iç sayfaların alçak başlığıdır: yıldız ve yan dalga yoktur, yalnızca alt kenar dalgalıdır.
 */
 export function WaveHero({
   children,
@@ -60,11 +60,15 @@ export function WaveHero({
         </defs>
         <rect width="1440" height="620" fill={`url(#${id}-ground)`} />
         {/* Yandaki dalgalar dar ekranda sıkışıp keskinleşir, orada gösterilmez */}
-        <g className="max-md:hidden">
+        <g className={compact ? "hidden" : "max-md:hidden"}>
           <path d="M620 620C760 470 900 420 1030 300C1160 180 1290 170 1440 90V620Z" fill={`url(#${id}-far)`} />
           <path d="M760 620C880 520 1000 500 1110 400C1220 300 1320 310 1440 240V620Z" fill={`url(#${id}-near)`} />
         </g>
-        <g fill="var(--color-paper)">
+        <g fill="var(--color-paper)" className={cx(!compact && "hidden")}>
+          <path opacity=".55" d="M0 530C220 596 430 596 660 566C880 538 1040 512 1200 534C1310 549 1380 570 1440 562V621H0Z" />
+          <path d="M0 576C240 616 470 612 720 594C940 578 1090 560 1240 575C1330 584 1390 598 1440 594V621H0Z" />
+        </g>
+        <g fill="var(--color-paper)" className={cx(compact && "hidden")}>
           <path opacity=".45" d="M0 470C180 560 380 590 600 540C820 490 960 420 1140 450C1270 472 1360 520 1440 500V620H0Z" />
           <path opacity=".6" d="M0 520C220 600 430 600 660 560C880 522 1040 480 1200 510C1310 530 1380 560 1440 548V620H0Z" />
           <path d="M0 560C240 622 470 618 720 590C940 566 1090 540 1240 562C1330 576 1390 594 1440 588V621H0Z" />
@@ -89,7 +93,7 @@ export function WaveHero({
       <div
         className={cx(
           "mx-auto max-w-6xl px-5",
-          compact ? "pt-6 pb-24 sm:pt-10 sm:pb-28" : "pt-10 pb-32 sm:pt-18 sm:pb-42",
+          compact ? "pt-6 pb-16 sm:pt-8 sm:pb-18" : "pt-10 pb-32 sm:pt-18 sm:pb-42",
         )}
       >
         {children}

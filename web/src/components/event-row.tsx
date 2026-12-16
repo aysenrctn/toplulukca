@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useSession } from "./session";
-import { ClubMark, EventPill, Icon, buttonClass, cx } from "./ui";
+import { ClubMark, EventPill, Icon, Pill, buttonClass, cx } from "./ui";
 import type { Club, Event } from "@/lib/types";
 import { spotsLeft } from "@/lib/format";
+import { TODAY } from "@/mocks/today";
 
 function duration(e: Event) {
   const [sh, sm] = e.start.split(":").map(Number);
@@ -21,12 +22,14 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
   const placeVisible =
     event.place !== undefined && (!event.membersOnly || (loggedIn && (club.membership === "member" || club.membership === "admin")));
   const left = spotsLeft(event);
-  const canRegister = !event.cancelled && event.registration === "none" && left !== 0;
+  const past = event.date < TODAY;
+  const canRegister = !past && !event.cancelled && event.registration === "none" && left !== 0;
+  const pill = past && !event.cancelled ? <Pill>Sona erdi</Pill> : <EventPill event={event} />;
 
   const action = canRegister && (
-    // Listede her satır ahududu düğme olmaz: ana aksiyon etkinlik sayfasındaki kayıt kartında.
+    // Kayıt etkinlik sayfasındaki kartta yapılır; bu düğme yalnızca oraya götürür, adı da öyle.
     <Link href={`/e/${event.slug}`} className={buttonClass("outline", "sm")}>
-      {event.membersOnly ? "İncele" : "Kayıt ol"}
+      İncele
     </Link>
   );
 
@@ -38,14 +41,14 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
       )}
     >
       <div className="w-14 shrink-0 pt-0.5 sm:w-16">
-        <p className={cx("font-display text-xl font-semibold tabular-nums", event.cancelled ? "text-muted line-through" : "text-berry")}>
+        <p className={cx("font-display text-xl font-semibold tabular-nums", event.cancelled ? "text-muted line-through" : past ? "text-muted" : "text-berry")}>
           {event.start}
         </p>
-        <p className="text-xs text-muted">{duration(event)}</p>
+        <p className="text-sm text-muted">{duration(event)}</p>
       </div>
 
       <div className="min-w-0 flex-1">
-        <Link href={`/k/${club.slug}`} className="flex items-center gap-2 text-[13px] text-ink-2 hover:underline">
+        <Link href={`/k/${club.slug}`} className="flex items-center gap-2 text-sm text-ink-2 hover:underline">
           <ClubMark club={club} size="sm" />
           {club.short}
         </Link>
@@ -57,7 +60,7 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
             {event.title}
           </Link>
         </h3>
-        <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+        <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           <span className="inline-flex items-center gap-1.5">
             <Icon name="pin" />
             {placeVisible ? event.place : "Konum üyelere açık"}
@@ -74,13 +77,13 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
         </p>
 
         <div className="mt-3 flex items-center justify-between gap-3 sm:hidden">
-          <EventPill event={event} />
+          {pill}
           {action}
         </div>
       </div>
 
       <div className="hidden shrink-0 flex-col items-end justify-between gap-3 sm:flex">
-        <EventPill event={event} />
+        {pill}
         {action}
       </div>
     </article>

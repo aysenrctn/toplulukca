@@ -57,7 +57,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
           </nav>
           <h1
             className={cx(
-              "mt-5 max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-[54px]",
+              "mt-5 max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-5xl",
               state === "cancelled" && "text-ink-2 line-through decoration-2",
             )}
           >
@@ -100,7 +100,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
             <section className="mt-10 max-w-prose">
               <h2 className="text-2xl font-semibold">Neler yapacağız?</h2>
-              <div className="mt-3 space-y-3 text-[16px] leading-relaxed text-ink-2">
+              <div className="mt-3 space-y-3 text-base leading-relaxed text-ink-2">
                 {event.description.map((p) => (
                   <p key={p}>{p}</p>
                 ))}
@@ -231,7 +231,7 @@ function RegisterBox({
         </button>
       )}
 
-      <p className="mt-5 border-t border-line-2 pt-4 text-xs leading-relaxed text-muted">
+      <p className="mt-5 border-t border-line-2 pt-4 text-sm leading-relaxed text-muted">
         Kayıt ücretsiz. Gelemeyeceksen kaydını iptal et, yerin başka birine açılsın.
       </p>
     </>

@@ -103,7 +103,7 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
                     <ClubMark club={n.club} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className={cx("block text-sm", !n.read && "font-semibold")}>{n.text}</span>
-                      <span className="text-xs text-muted">
+                      <span className="text-sm text-muted">
                         {d.day} {d.month}
                       </span>
                     </span>

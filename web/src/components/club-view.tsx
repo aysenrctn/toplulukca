@@ -49,7 +49,7 @@ export function ClubView({
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-7">
             <ClubMark club={club} size="xl" onTint />
             <div className="min-w-0">
-              <h1 className="max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-[54px]">{club.name}</h1>
+              <h1 className="max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-5xl">{club.name}</h1>
               <p className="mt-3 text-lg text-ink-2">
                 {club.category}, {club.members} üye
               </p>
@@ -115,7 +115,7 @@ export function ClubView({
                   tabIndex={tab === t.id ? 0 : -1}
                   onClick={() => setTab(t.id)}
                   className={cx(
-                    "-mb-px border-b-2 pb-3 text-[15px] font-medium transition-colors",
+                    "-mb-px border-b-2 pb-3 text-base font-medium transition-colors",
                     tab === t.id ? "border-berry text-ink" : "border-transparent text-muted hover:text-ink-2",
                   )}
                 >
@@ -180,7 +180,7 @@ export function ClubView({
                     </div>
                   ) : (
                     <article key={a.title} className="rounded-2xl border border-line bg-surface p-5">
-                      <p className="flex items-center gap-2 text-xs text-muted">
+                      <p className="flex items-center gap-2 text-sm text-muted">
                         {formatDate(a.date).day} {formatDate(a.date).month}
                         {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
                       </p>
@@ -194,7 +194,7 @@ export function ClubView({
             )}
 
             {tab === "about" && (
-              <div className="mt-6 max-w-prose space-y-4 text-[16px] leading-relaxed text-ink-2">
+              <div className="mt-6 max-w-prose space-y-4 text-base leading-relaxed text-ink-2">
                 {club.about.map((p) => (
                   <p key={p}>{p}</p>
                 ))}
@@ -239,7 +239,7 @@ export function ClubView({
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-xs text-muted">{label}</dt>
+      <dt className="text-sm text-muted">{label}</dt>
       <dd className="mt-0.5 text-ink">{children}</dd>
     </div>
   );
@@ -264,7 +264,7 @@ function JoinArea({
         <button type="button" onClick={onJoin} className={cx(buttonClass("primary", "lg"), "w-full")}>
           Kulübe katıl
         </button>
-        <p className="mt-2.5 text-center text-xs text-muted">
+        <p className="mt-2.5 text-center text-sm text-muted">
           {club.questions > 0 && `Başvuruda ${club.questions} kısa soru var. `}Kulübün yöneticileri onaylayınca üye olursun.
         </p>
       </>
@@ -295,7 +295,7 @@ function JoinArea({
       <button type="button" disabled className={cx(buttonClass("dark", "sm"), "mt-3")}>
         Yönetim paneli
       </button>
-      <p className="mt-2 text-xs text-ink-2">Yönetim paneli sonraki adımda hazırlanacak.</p>
+      <p className="mt-2 text-sm text-ink-2">Yönetim paneli sonraki adımda hazırlanacak.</p>
     </div>
   );
 }
@@ -397,7 +397,7 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
               />
             </label>
           ))}
-          <p className="text-xs text-muted">
+          <p className="text-sm text-muted">
             {questions.length > 0 &&
               "Cevaplarını yalnızca bu kulübün yöneticileri görür. Sağlık bilgisi gibi hassas bilgiler yazma. "}
             Önizleme: başvuru henüz bir sunucuya gönderilmez,

@@ -118,7 +118,7 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
 
   return (
     <AuthShell>
-      <h1 className="text-[34px] leading-tight font-semibold">{c.title}</h1>
+      <h1 className="text-3xl leading-tight font-semibold">{c.title}</h1>
       <p className="mt-2 text-ink-2">{c.lead}</p>
 
       <form ref={form} noValidate data-endpoint="" className="mt-8 flex flex-col gap-5" onSubmit={onSubmit}>
@@ -186,7 +186,7 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
         >
           {sending ? "Gönderiliyor…" : c.submit}
         </button>
-        <p role="status" className="text-xs text-muted">
+        <p role="status" className="text-sm text-muted">
           {notSent
             ? mode === "newPassword"
               ? "Kaydedilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca yeni şifren bu bağlantıyla kaydedilecek."
@@ -290,7 +290,7 @@ function Field({
         </p>
       )}
       {hint && !error && (
-        <p id={`${name}-ipucu`} className="text-xs text-muted">
+        <p id={`${name}-ipucu`} className="text-sm text-muted">
           {hint}
         </p>
       )}

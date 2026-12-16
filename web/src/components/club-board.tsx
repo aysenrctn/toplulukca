@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { institution } from "@/config/institution";
 import { formatDate } from "@/lib/format";
@@ -35,22 +36,24 @@ function featuredFirst(clubs: Club[]) {
 
 /*
   Kulüp panosu: dalgalı başlık, ilgi alanına göre kulüp kartları, haftanın etkinlikleri.
-  Ziyaretçinin ana sayfası (`landing`) dört kartla başlar ve altında tanıtım bölümleri vardır;
-  /kulupler bütün kulüplerle açılır.
+  Ziyaretçinin ana sayfası (`landing`) dört kartla başlar, altında haftanın etkinlikleri ve tanıtım vardır;
+  /kulupler kısa başlıkla ve bütün kulüplerle açılır.
 */
 export function ClubBoard({
   clubs,
   events,
   days,
   landing,
+  initialQuery = "",
 }: {
   clubs: Club[];
   events: Event[];
   days: string[];
   landing?: boolean;
+  initialQuery?: string;
 }) {
   const { loggedIn } = useSession();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [cat, setCat] = useState<Category | null>(null);
   const [showAll, setShowAll] = useState(false);
 
@@ -75,46 +78,64 @@ export function ClubBoard({
   const shortened = collapsible && !showAll;
   const shown = shortened ? results.slice(0, FEATURED) : results;
 
+  const search = (
+    <form
+      role="search"
+      className="mt-6 flex max-w-xl items-center gap-3 rounded-full border border-muted bg-surface py-1.5 pr-1.5 pl-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry"
+      onSubmit={(e) => {
+        e.preventDefault();
+        document.getElementById("kulup-listesi")?.scrollIntoView();
+      }}
+    >
+      <Icon name="search" className="size-5 shrink-0 text-muted" />
+      <input
+        type="search"
+        aria-label="Kulüp ara"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Kulüp adı ya da ilgi alanı"
+        className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
+      />
+      <button type="submit" className={buttonClass("primary")}>
+        Ara
+      </button>
+    </form>
+  );
+
   return (
     <main>
-      <WaveHero>
-        <h1 className="max-w-2xl text-[42px] leading-[1.04] font-semibold sm:text-6xl lg:text-7xl">
-          {clubs.length} öğrenci kulübü, <br />
-          tek yerde
-        </h1>
-        <p className="mt-5 max-w-[40ch] text-lg text-ink-2 sm:text-xl">
-          {institution.name} kulüplerini ve etkinliklerini keşfet, ilgini çekene başvur.
-        </p>
-        <form
-          role="search"
-          className="mt-8 flex max-w-xl items-center gap-3 rounded-full border border-muted bg-surface py-1.5 pr-1.5 pl-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry"
-          onSubmit={(e) => {
-            e.preventDefault();
-            document.getElementById("kulup-listesi")?.scrollIntoView();
-          }}
-        >
-          <Icon name="search" className="size-5 shrink-0 text-muted" />
-          <input
-            type="search"
-            aria-label="Kulüp ara"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Kulüp adı ya da ilgi alanı"
-            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
-          />
-          <button type="submit" className={buttonClass("primary")}>
-            Keşfet
-          </button>
-        </form>
-      </WaveHero>
+      {landing ? (
+        <WaveHero>
+          <h1 className="max-w-2xl text-4xl leading-[1.04] font-semibold sm:text-6xl">
+            {clubs.length} öğrenci kulübü, <br />
+            tek yerde
+          </h1>
+          <p className="mt-5 max-w-[40ch] text-lg text-ink-2 sm:text-xl">
+            {institution.name} kulüplerini ve etkinliklerini keşfet, ilgini çekene başvur.
+          </p>
+          {search}
+        </WaveHero>
+      ) : (
+        <WaveHero compact>
+          <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">Kulüpler</h1>
+          <p className="mt-3 max-w-xl text-lg text-ink-2">
+            {institution.shortName} öğrenci kulüplerine göz at. Kulüp sayfalarını görmek için hesap gerekmez.
+          </p>
+          {search}
+        </WaveHero>
+      )}
 
-      <section id="kulup-listesi" className="mx-auto max-w-6xl px-5 pt-2">
+      <section id="kulup-listesi" className={cx("mx-auto max-w-6xl px-5 pt-2", !landing && "pb-20")}>
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-3xl leading-tight font-semibold sm:text-[40px]">İlgi alanına göre keşfet</h2>
-            <p className="mt-1.5 text-ink-2">Kulüp sayfalarını ve etkinlikleri hesap açmadan görebilirsin.</p>
-          </div>
-          <p aria-live="polite" className="text-[15px] font-semibold text-ink-2 tabular-nums">
+          {landing ? (
+            <div>
+              <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">İlgi alanına göre keşfet</h2>
+              <p className="mt-1 text-ink-2">Kulüp sayfalarını ve etkinlikleri hesap açmadan görebilirsin.</p>
+            </div>
+          ) : (
+            <h2 className="text-2xl font-semibold">İlgi alanları</h2>
+          )}
+          <p aria-live="polite" className="text-base font-semibold text-ink-2 tabular-nums">
             {results.length} kulüp
           </p>
         </div>
@@ -131,7 +152,7 @@ export function ClubBoard({
         </div>
 
         {shown.length > 0 ? (
-          <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-6 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {shown.map((c) => (
               <li key={c.slug} className="min-w-0">
                 <ClubCard club={c} next={upcoming.find((e) => e.club === c.slug)} loggedIn={loggedIn} />
@@ -179,12 +200,15 @@ export function ClubBoard({
         </div>
       )}
 
-      <WeekList events={week} clubs={clubs} className={landing ? "pt-10" : "pt-20 pb-20"} />
-
       {landing && (
         <>
+          <WeekList events={week} clubs={clubs} className="pt-10" />
           <div className="mt-15">
-            <AboutBand clubCount={clubs.length} categoryCount={categories.length} eventCount={week.length} />
+            <AboutBand
+              clubCount={clubs.length}
+              categoryCount={categories.length}
+              eventCount={events.filter((e) => days.includes(e.date) && !e.cancelled).length}
+            />
           </div>
           <OpenCommunityBand />
         </>
@@ -193,28 +217,43 @@ export function ClubBoard({
   );
 }
 
+/* Mobilde tek satırlık sıkı görünüm (işaret solda, tanıtım yazısı yok), sm ve üstünde kart */
 function ClubCard({ club, next, loggedIn }: { club: Club; next?: Event; loggedIn: boolean }) {
   const date = next && formatDate(next.date);
   return (
-    <article className="relative flex h-full flex-col rounded-2xl border border-line bg-surface p-5 transition-colors hover:border-berry">
+    <article className="relative flex h-full gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-berry sm:flex-col sm:gap-0 sm:p-5">
       {/* Renk yalnızca işarette: kart beyaz kalır, kulüp yine de rengiyle tanınır */}
-      <div className="flex items-start justify-between gap-2">
-        <ClubMark club={club} size="lg" />
-        {loggedIn && <MembershipPill status={club.membership} />}
+      <ClubMark club={club} size="lg" />
+      {loggedIn && (
+        <div className="absolute top-5 right-5 max-sm:hidden">
+          <MembershipPill status={club.membership} />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h3 className="text-lg leading-tight font-semibold text-balance sm:mt-4 sm:text-xl">
+          <Link href={`/k/${club.slug}`} className="after:absolute after:inset-0 after:rounded-2xl">
+            {club.name}
+          </Link>
+        </h3>
+        <p className="mt-1 text-sm text-muted tabular-nums">
+          {club.category}, {club.members} üye
+        </p>
+        <p className="mt-3 mb-4 leading-snug text-ink-2 max-sm:hidden">{club.summary}</p>
+        {loggedIn && club.membership !== "none" && (
+          <div className="mt-2 sm:hidden">
+            <MembershipPill status={club.membership} />
+          </div>
+        )}
+        <p
+          className={cx(
+            "flex items-start gap-2 text-sm max-sm:mt-2 sm:mt-auto sm:border-t sm:border-line-2 sm:pt-4",
+            !next && "max-sm:hidden",
+          )}
+        >
+          <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
+          {next && date ? `${date.day} ${date.month}, ${next.title}` : "Yaklaşan etkinlik yok"}
+        </p>
       </div>
-      <h3 className="mt-4 text-[21px] leading-[1.18] font-semibold text-balance">
-        <Link href={`/k/${club.slug}`} className="after:absolute after:inset-0 after:rounded-2xl">
-          {club.name}
-        </Link>
-      </h3>
-      <p className="mt-1 text-sm text-muted tabular-nums">
-        {club.category}, {club.members} üye
-      </p>
-      <p className="mt-3 mb-4 text-[15px] leading-snug text-ink-2">{club.summary}</p>
-      <p className="mt-auto flex items-start gap-2 border-t border-line-2 pt-4 text-sm">
-        <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
-        {next && date ? `${date.day} ${date.month}, ${next.title}` : "Yaklaşan etkinlik yok"}
-      </p>
     </article>
   );
 }
@@ -223,7 +262,7 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
   return (
     <section className={cx("mx-auto max-w-6xl px-5", className)}>
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5">
-        <h2 className="flex items-center gap-3.5 text-3xl leading-tight font-semibold sm:text-[40px]">
+        <h2 className="flex items-center gap-3.5 text-3xl leading-tight font-semibold sm:text-4xl">
           <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-berry text-on-accent">
             <Icon name="calendar" className="size-5.5" />
           </span>
@@ -241,10 +280,10 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
             return (
               <li key={e.slug} className="group relative flex items-center gap-4 py-5 sm:gap-6">
                 <time dateTime={e.date} className="w-20 shrink-0 text-center">
-                  <span className="block font-display text-[34px] leading-none font-semibold text-berry tabular-nums">
+                  <span className="block font-display text-3xl leading-none font-semibold text-berry tabular-nums">
                     {d.day}
                   </span>
-                  <span className="mt-1.5 block text-[13px] font-semibold">{d.weekday}</span>
+                  <span className="mt-1.5 block text-sm font-semibold">{d.weekday}</span>
                 </time>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-xl leading-tight font-semibold">
@@ -255,7 +294,7 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
                       {e.title}
                     </Link>
                   </h3>
-                  <p className="mt-1.5 flex flex-wrap gap-x-4.5 gap-y-1 text-[15px] text-ink-2">
+                  <p className="mt-1.5 flex flex-wrap gap-x-4.5 gap-y-1 text-base text-ink-2">
                     <Fact icon="users">{club.short}</Fact>
                     {/* Üyelere özel etkinliğin yeri bu listede hiç yazmaz; üye etkinlik sayfasında görür */}
                     <Fact icon="pin">{e.membersOnly || !e.place ? "Konum üyelere açık" : e.place}</Fact>
@@ -264,7 +303,7 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
                 </div>
                 <span
                   className={cx(
-                    "shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold max-md:hidden",
+                    "shrink-0 rounded-full px-3 py-1 text-sm font-semibold max-md:hidden",
                     tintBg[categoryTint[club.category]],
                   )}
                 >
@@ -309,7 +348,7 @@ function Chip({
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[15px] font-medium transition-[background-color,border-color,transform] active:scale-[0.97]",
+        "inline-flex h-11 items-center gap-2 rounded-full border px-4 text-base font-medium transition-[background-color,border-color,transform] active:scale-[0.97]",
         on ? "border-ink bg-ink text-on-accent" : "border-line bg-surface hover:border-ink-2",
       )}
     >
@@ -328,4 +367,10 @@ function Chip({
       {children}
     </button>
   );
+}
+
+/* /kulupler?q=...: üst menüdeki aramadan gelen sözcükle açılır */
+export function SearchedClubBoard(props: { clubs: Club[]; events: Event[]; days: string[] }) {
+  const q = useSearchParams().get("q") ?? "";
+  return <ClubBoard key={q} {...props} initialQuery={q} />;
 }

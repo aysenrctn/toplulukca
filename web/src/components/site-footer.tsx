@@ -6,7 +6,7 @@ import { independenceNote } from "@/config/institution";
 import { isAuthPath } from "@/lib/chrome";
 import { LogoArt } from "./logo";
 
-const link = "underline-offset-4 hover:underline focus-visible:outline-on-accent";
+const link = "inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-on-accent";
 
 export function SiteFooter() {
   const path = usePathname();
@@ -21,7 +21,7 @@ export function SiteFooter() {
           <p className="mt-4 text-sm">{independenceNote}</p>
           <p className="mt-3 text-xs">Gizlilik ve KVKK aydınlatma metni yayından önce eklenecek.</p>
         </div>
-        <nav aria-label="Alt menü" className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
+        <nav aria-label="Alt menü" className="flex flex-wrap gap-x-6 text-sm sm:-mt-2.5 font-medium">
           <Link href="/kulupler" className={link}>
             Kulüpler
           </Link>
@@ -29,7 +29,7 @@ export function SiteFooter() {
             Bu hafta
           </Link>
           <Link href="/topluluk-ac" className={link}>
-            Topluluk aç
+            Kulüp aç
           </Link>
           <a href="https://github.com/aysenrctn/toplulukca" className={link}>
             Kaynak kodu

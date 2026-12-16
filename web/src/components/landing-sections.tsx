@@ -1,12 +1,13 @@
 import Link from "next/link";
+import { CountUp } from "./count-up";
 import { buttonClass, cx } from "./ui";
 import { WaveBand } from "./wave";
 
 const STEPS = [
-  { title: "Keşfet", text: "İlgi alanına göre kulüpleri gez." },
-  { title: "Başvur", text: "Hesap aç, beğendiğin kulübe başvurunu gönder." },
-  { title: "Kaydol", text: "Kabul edilince etkinliklere tek tıkla kaydol." },
-  { title: "Katıl", text: "Buluşmaya git, yeni insanlarla tanış." },
+  { title: "Keşfet", text: "İlgi alanına göre kulüplere göz at." },
+  { title: "Başvur", text: "Hesap aç, beğendiğin kulübe başvur." },
+  { title: "Kaydol", text: "Herkese açık etkinliklere üye olmadan da kaydol." },
+  { title: "Katıl", text: "Günü gelince orada ol, yeni insanlarla tanış." },
 ];
 
 /* Ziyaretçi ana sayfasında: dört adım ve "Toplulukça nedir?" */
@@ -22,35 +23,54 @@ export function AboutBand({
   return (
     <WaveBand>
       <section>
-        <h2 className="text-center text-3xl leading-tight font-semibold text-balance sm:text-[40px]">
-          Dört adımda topluluğun içindesin
+        <h2 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl lg:text-center">
+          Dört adımda kulübün içindesin
         </h2>
-        <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/*
+          Adımlar dalgalı bir çizginin üstündeki duraklardır; dar ekranda çizgi dikey iner.
+          Çizgi 4 eşit sütunun ortalarından geçer: 1. ve 3. durak altta, 2. ve 4. durak üstte.
+        */}
+        <ol className="relative mt-8 lg:mt-10 lg:grid lg:grid-cols-4">
+          <svg
+            viewBox="0 0 800 112"
+            preserveAspectRatio="none"
+            aria-hidden
+            className="absolute inset-x-0 top-0 h-28 w-full fill-none stroke-berry/35 max-lg:hidden"
+          >
+            <path
+              d="M100 80C180 80 220 32 300 32C380 32 420 80 500 80C580 80 620 32 700 32"
+              strokeWidth="3"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
           {STEPS.map((s, i) => (
-            <li key={s.title} className="rounded-2xl bg-surface px-5 py-6 text-center">
-              {/* Kaçıncı adım olduğunu yıldızlar gösterir; ekran okuyucuya sırayı liste verir */}
-              <span aria-hidden className="flex justify-center gap-1">
-                {STEPS.map((star, n) => (
-                  <svg
-                    key={star.title}
-                    viewBox="0 0 24 24"
-                    className={cx("size-5.5", n <= i ? "fill-berry" : "fill-[#f3c9d3]")}
-                  >
-                    <path d="M12 2.6l2.8 6 6.6.8-4.9 4.5 1.3 6.5L12 17.1l-5.8 3.3 1.3-6.5L2.6 9.4l6.6-.8z" />
-                  </svg>
-                ))}
+            <li
+              key={s.title}
+              className={cx(
+                "group relative flex gap-5 pb-8 last:pb-0 lg:flex-col lg:items-center lg:gap-4 lg:px-5 lg:pb-0 lg:text-center",
+                i % 2 === 0 && "lg:pt-12",
+              )}
+            >
+              <span aria-hidden className="absolute top-12 bottom-0 left-6 w-0.5 bg-berry/35 group-last:hidden lg:hidden" />
+              <span
+                aria-hidden
+                className="relative grid size-12 shrink-0 place-items-center rounded-full bg-berry font-display text-2xl font-semibold text-on-accent tabular-nums lg:size-16 lg:text-3xl"
+              >
+                {i + 1}
               </span>
-              <h3 className="mt-3.5 inline-block rounded-full bg-pink px-4 py-1 text-[17px] font-semibold">{s.title}</h3>
-              <p className="mt-2.5 text-ink-2">{s.text}</p>
+              <div>
+                <h3 className="text-2xl leading-tight font-semibold">{s.title}</h3>
+                <p className="mt-1 max-w-[26ch] text-lg leading-snug text-ink-2">{s.text}</p>
+              </div>
             </li>
           ))}
         </ol>
       </section>
 
-      <section className="mt-18 flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
+      <section className="mt-20 flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
         <div>
-          <h2 className="text-3xl leading-tight font-semibold sm:text-[40px]">Toplulukça nedir?</h2>
-          <p className="mt-3.5 max-w-[54ch] text-lg text-ink-2">
+          <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">Toplulukça nedir?</h2>
+          <p className="mt-3 max-w-[54ch] text-lg text-ink-2">
             Kulüplerin üyelik başvurularını, duyurularını ve etkinliklerini tek yerde topladığı açık kaynak bir
             platform. Sen de hangi kulübe başvurduğunu, nereye kaydolduğunu tek hesaptan görürsün.
           </p>
@@ -58,7 +78,7 @@ export function AboutBand({
         <dl className="grid shrink-0 grid-cols-3 gap-3 lg:w-84">
           <Stat value={clubCount} label="kulüp" />
           <Stat value={categoryCount} label="ilgi alanı" />
-          <Stat value={eventCount} label="yeni etkinlik" />
+          <Stat value={eventCount} label="etkinlik bu hafta" />
         </dl>
       </section>
     </WaveBand>
@@ -68,25 +88,27 @@ export function AboutBand({
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex flex-col-reverse justify-end gap-2 rounded-2xl bg-surface px-2 py-5 text-center">
-      <dt className="text-sm font-semibold">{label}</dt>
-      <dd className="font-display text-[40px] leading-none font-semibold text-berry tabular-nums">{value}</dd>
+      <dt className="text-sm font-semibold text-balance">{label}</dt>
+      <dd className="font-display text-4xl leading-none font-semibold text-berry tabular-nums">
+        <CountUp value={value} />
+      </dd>
     </div>
   );
 }
 
-/* Topluluk yöneticilerine: /topluluk-ac sayfasına geçiş */
+/* Kulüp yöneticilerine: /topluluk-ac sayfasına geçiş */
 export function OpenCommunityBand() {
   return (
     <section className="mx-auto max-w-6xl px-5 pt-5 pb-20">
       <div className="flex flex-col items-start gap-7 rounded-2xl bg-berry px-6 py-8 text-on-accent sm:px-12 sm:py-11 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-3xl leading-tight font-semibold sm:text-[38px]">Bir topluluk mu yönetiyorsun?</h2>
+          <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">Bir kulüp mü yönetiyorsun?</h2>
           <p className="mt-3 max-w-[46ch] text-lg">
             Başvuruları, duyuruları ve etkinlikleri tablolardan kurtar. Alanını açalım, ilk yönetici sen ol.
           </p>
         </div>
         <Link href="/topluluk-ac" className={cx(buttonClass("outline"), "focus-visible:outline-on-accent")}>
-          Topluluk aç
+          Kulüp aç
         </Link>
       </div>
     </section>

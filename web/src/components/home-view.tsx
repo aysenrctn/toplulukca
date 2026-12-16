@@ -59,7 +59,7 @@ export function AgendaView({
       <WaveHero compact>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-4xl leading-[1.06] font-semibold sm:text-[54px]">{title}</h1>
+            <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">{title}</h1>
             <p className="mt-3 max-w-xl text-lg text-ink-2">
               {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} kulüp etkinliği
               var.{!loggedIn && " Göz atmak için hesap gerekmez."}
@@ -122,7 +122,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
         <Link href="/kayit" className={`${buttonClass("primary")} mt-5 w-full`}>
           Hesap aç
         </Link>
-        <p className="mt-2.5 text-center text-xs text-ink-2">
+        <p className="mt-2.5 text-center text-sm text-ink-2">
           Hesabın var mı?{" "}
           <Link href="/giris" className="font-medium underline underline-offset-2">
             Giriş yap
@@ -143,7 +143,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
               <Link href={`/k/${c.slug}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soft">
                 <ClubMark club={c} size="sm" />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.short}</span>
-                <span className="text-xs text-muted">{c.members} üye</span>
+                <span className="text-sm text-muted">{c.members} üye</span>
               </Link>
             </li>
           ))}
@@ -216,7 +216,7 @@ function MemberAside({
             <Link key={c.slug} href={`/k/${c.slug}`} className="rounded-xl border border-line p-3 transition-colors hover:border-ink-2">
               <ClubMark club={c} size="sm" />
               <p className="mt-2 text-sm leading-tight font-semibold">{c.short}</p>
-              <p className="mt-0.5 text-xs text-muted">{c.members} üye</p>
+              <p className="mt-0.5 text-sm text-muted">{c.members} üye</p>
             </Link>
           ))}
         </div>
@@ -235,7 +235,7 @@ function NewsList({ title, items, clubs }: { title: string; items: Announcement[
           const d = formatDate(a.date);
           return (
             <article key={a.title} className="py-3">
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 {clubs.find((c) => c.slug === a.club)!.short}, <time dateTime={a.date}>{d.day} {d.month}</time>
               </p>
               <p className="mt-0.5 text-sm font-semibold">{a.title}</p>

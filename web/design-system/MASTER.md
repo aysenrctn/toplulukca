@@ -23,11 +23,13 @@ Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-ski
 
 Aşağıdaki parçalar bu belgenin genel kurallarından bilinçli istisnalardır; yalnızca yazılan yerlerde kullanılır.
 
-- **Dalgalı başlık** (`WaveHero`): üst menüsü olan bütün sayfaların başlığı (404 hariç). Ana sayfa (ziyaretçi), `/kulupler` ve `/topluluk-ac` uzun hâlini; ajanda, kulüp ve etkinlik sayfası yıldızsız kısa hâlini (`compact`) kullanır. Kulüp ve etkinlik sayfasında renk kulübündür (`tint`), diğerlerinde pembe. Zemin alt kenarda beyaza karışır, keskin çizgi yok. Üst menü bu sayfalarda en üstteyken saydam, kaydırınca düz beyaz (`isWavePath`, `src/lib/chrome.ts`). Yandaki dalgalar `md` altında, yıldızlar `lg` altında gizlenir. Buradaki h1 600 kalınlıktadır.
+- **Dalgalı başlık** (`WaveHero`): üst menüsü olan bütün sayfaların başlığı (404 hariç). Ana sayfa (ziyaretçi) ve `/topluluk-ac` uzun hâlini; `/kulupler`, ajanda, kulüp ve etkinlik sayfası alçak hâlini (`compact`: yıldız ve yan dalga yok, yalnızca alt kenar dalgalı) kullanır. Kulüp ve etkinlik sayfasında renk kulübündür (`tint`), diğerlerinde pembe. Zemin alt kenarda beyaza karışır, keskin çizgi yok. Üst menü bu sayfalarda en üstteyken saydam, kaydırınca düz beyaz (`isWavePath`, `src/lib/chrome.ts`). Yandaki dalgalar `md` altında, yıldızlar `lg` altında gizlenir. Buradaki h1 600 kalınlıktadır.
 - **Dalgalı bölüm** (`WaveBand`): üstü ve altı dalgalı `blush` zemin; sayfada en fazla bir kez.
 - **Kayan şerit** (`Ribbon`): yalnızca ziyaretçinin ana sayfasında ve giriş sayfalarının pembe yarısında. Sürekli animasyon yasağının tek istisnası; süstür (`aria-hidden`), üzerine gelince durur, `prefers-reduced-motion` açıksa kaymaz. Her yerde ahududu ve `soft`. Üst şeritte kulüpler, alt şeritte onların etkinlikleri yazar; “Keşfet, Başvur” gibi işlem adları yazılmaz.
 - **Giriş sayfaları** (`AuthShell`): sol yarı pembe tanıtım, sağ yarı form; üst menü ve alt bilgi yok.
 - **Kulüp kimliği tek kaynaktan**: kulübün rengi her yerde `club.tint`, işareti her yerde `ClubMark`'tır: şimdilik baş harfleri, logo yükleme gelince kulübün kendi logosu. Kulüp adına hazır ikon seçilmez. Kategori rengi yalnızca haftanın listesindeki kategori rozetinde. Kulüp kartı beyazdır: renk yalnızca işarette durur, kategori düz yazıdır. Kulüp renk seçmediyse kategorisinin rengini alır. Renkli zeminin üstündeki işaretin kutusu beyazdır (`onTint`).
+- **Dört adım** (`AboutBand`): kutu yok; adımlar tek bir dalgalı çizginin üstündeki numaralı duraklardır, dar ekranda çizgi dikey iner. Puan gibi okunan yıldız ve kart içi örnek parçalar denendi, beğenilmedi.
+- **Sayan sayı** (`CountUp`): yalnızca “Toplulukça nedir?” kutularında; ekrana ilk girişte bir kez sayar, hareket azaltma açıksa saymaz.
 - **Haftanın listesi**: kulüp panosunda tarih, takvim yaprağı yerine ahududu gün sayısıyla yazılır. Üyelere özel etkinliğin yeri bu listede gösterilmez.
 - **Logo** (`LogoArt`, `src/components/logo.tsx`): üç kişilik sembol ve kendi yazısı; arka plansız kullanılır, renkleri ve oranı değiştirilmez. Açık zeminde yazı `plum`, koyu zeminde `on-accent`. Sekme ikonu (`app/icon.svg`) yalnızca semboldür.
 - **Alt bilgi** koyu (`night`), yazılar `on-accent`.
@@ -61,6 +63,7 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 
 - Başlık: **Bricolage Grotesque**. Büyük sayfa başlığı (h1, 36 px ve üstü) **500**, kart ve bölüm başlıkları **600**. 700 ve üstü kullanılmaz; hiyerarşi kalınlıkla değil boyut ve renkle kurulur. Harf aralığı h1'de `-0.02em`, h2/h3'te `-0.01em`, 16 px altında 0. h1'de `text-wrap: balance`.
 - Arayüz metni (düğme, çip, rozet, sekme): Figtree **500**. 600 yalnızca liste öğesi adı gibi seyrek vurgularda.
+- Boyutlar yalnızca Tailwind basamakları: 12, 14, 16, 18, 20, 24, 30, 36, 48, 60 px; `text-[..px]` yazılmaz (kayan şerit ve logo dahil). Ana sayfa h1'i 60, diğer sayfaların h1'i 48, mobilde ikisi de 36. 12 px yalnızca rozet, takvim yaprağı, gün kutusu ve küçük işarette; açıklama metni en az 14.
 - Metin: **Figtree**, gövde 16 px, satır yüksekliği 1.5.
 - Saat, sayı, kapasite: `tabular-nums`.
 - 12 px altı yazı yok.
@@ -96,6 +99,10 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - **404:** Markalı sayfa (`app/not-found.tsx`), kulüplere ve haftaya dönüş.
 
 ## Metin
+
+- Arayüzde “topluluk” değil **“kulüp”** denir (ürün adı Toplulukça hariç).
+- Düğme ne yapıyorsa onu söyler: listede “İncele” (sayfayı açar), “Kayıt ol” yalnızca kaydı yapan düğmede; arama düğmesi “Ara”.
+- Sayının etiketi sayılan şeyi söyler (“etkinlik bu hafta”, “yeni etkinlik” değil).
 
 - Ara başlıklar **cümle düzeninde** ("Kulüplerin"). Büyük harfli, harf aralığı açılmış etiketler kullanılmaz.
 - Ünlem yok, "Oops" yok, "keşfet / yükselt / sorunsuz" gibi pazarlama dili yok. Kısa ve somut: "Bu sayfayı bulamadık."
