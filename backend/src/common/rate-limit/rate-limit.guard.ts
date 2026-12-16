@@ -19,13 +19,12 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 
 /**
  * Başarılı isteği IP başına toplam sayaca yazılmayan uçlar (plan 7.2.3, karar #20).
- * `register` ve `forgot-password` burada yoktur, her istekleri sayılır: ikisi de oturumsuz
- * çağrılır ve e-posta gönderir; `forgot-password` adres kayıtlı olmasa da 204 döner.
+ * `register`, `forgot-password` ve `resend-verification` burada yoktur, her istekleri sayılır:
+ * üçü de e-posta gönderir. `forgot-password` ayrıca adres kayıtlı olmasa da 204 döner.
  */
 const SUCCESS_NOT_COUNTED: ReadonlySet<RateLimitKind> = new Set<RateLimitKind>([
   'login',
   'reset-password',
-  'resend-verification',
   'change-password',
 ]);
 

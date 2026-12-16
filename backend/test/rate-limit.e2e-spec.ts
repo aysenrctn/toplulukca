@@ -251,19 +251,40 @@ describe('İstek sınırı', () => {
       await login('dokuzuncu@example.com').expect(429);
     });
 
-    it('oturumlu uçlardaki başarılı istekler toplam sayaca yazılmaz', async () => {
-      // 5 kullanıcı × 2 başarılı yeniden gönderme = 10 istek; toplam sınır 8.
-      for (let i = 0; i < 5; i++) {
+    it('doğrulama e-postasını yeniden gönderme istekleri her zaman sayılır (çok hesapla e-posta yağdırılamaz)', async () => {
+      const resend = (cookie: string) =>
+        http().post('/api/v1/auth/resend-verification').set('Cookie', cookie);
+      // Kullanıcı başına sınır 2; 4 hesap × 2 istek toplam sınırı (8) doldurur.
+      for (let i = 0; i < 4; i++) {
         const cookie = await sessionCookie(
           testApp.app,
           await createUser(testApp.dataSource),
         );
         for (let j = 0; j < 2; j++) {
-          await http()
-            .post('/api/v1/auth/resend-verification')
-            .set('Cookie', cookie)
-            .expect(204);
+          await resend(cookie).expect(204);
         }
+      }
+
+      const fifth = await createUser(testApp.dataSource);
+      await resend(await sessionCookie(testApp.app, fifth)).expect(429);
+      expect(testApp.mail.sentTo(fifth.email)).toHaveLength(0);
+    });
+
+    it('başarılı şifre değiştirme toplam sayaca yazılmaz', async () => {
+      const passwordHash = await testApp.app
+        .get(PasswordService)
+        .hash('guclu-bir-sifre');
+      // 10 başarılı istek; toplam sınır 8.
+      for (let i = 0; i < 10; i++) {
+        const user = await createUser(testApp.dataSource, { passwordHash });
+        await http()
+          .patch('/api/v1/me/password')
+          .set('Cookie', await sessionCookie(testApp.app, user))
+          .send({
+            currentPassword: 'guclu-bir-sifre',
+            newPassword: 'yeni-guclu-sifre',
+          })
+          .expect(204);
       }
 
       await login('kisi@example.com').expect(401);
