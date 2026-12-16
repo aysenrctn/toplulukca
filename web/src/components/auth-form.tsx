@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AuthShell } from "./auth-shell";
 import { useSession } from "./session";
 import { buttonClass, cx } from "./ui";
 
@@ -116,8 +117,8 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const c = copy[mode];
 
   return (
-    <main className="mx-auto max-w-sm px-5 pt-14 pb-20">
-      <h1 className="text-3xl font-semibold">{c.title}</h1>
+    <AuthShell>
+      <h1 className="text-[34px] leading-tight font-semibold">{c.title}</h1>
       <p className="mt-2 text-ink-2">{c.lead}</p>
 
       <form ref={form} noValidate data-endpoint="" className="mt-8 flex flex-col gap-5" onSubmit={onSubmit}>
@@ -217,7 +218,7 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
           </Link>
         )}
       </p>
-    </main>
+    </AuthShell>
   );
 }
 

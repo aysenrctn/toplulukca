@@ -41,7 +41,7 @@ const headerNotifications = notifications.map((n) => {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="tr" className={`${heading.variable} ${body.variable}`}>
-      <body className="min-h-screen">
+      <body className="flex min-h-screen flex-col">
         <a
           href="#icerik"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-on-accent"
@@ -50,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <SessionProvider>
           <SiteHeader user={currentUser} notifications={headerNotifications} />
-          <div id="icerik" tabIndex={-1} className="outline-none">
+          <div id="icerik" tabIndex={-1} className="flex-1 outline-none">
             {children}
           </div>
           <SiteFooter />

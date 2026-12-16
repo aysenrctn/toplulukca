@@ -21,7 +21,7 @@ type Props = {
 export function HomeView(props: Props) {
   const { loggedIn } = useSession();
   if (!loggedIn) {
-    return <ClubBoard clubs={props.clubs} weekEvents={props.events.filter((e) => props.days.includes(e.date))} />;
+    return <ClubBoard landing clubs={props.clubs} events={props.events} days={props.days} />;
   }
   return <AgendaView {...props} />;
 }

@@ -4,11 +4,10 @@ export default function Loading() {
   return (
     <div role="status" aria-label="Etkinlik yükleniyor" className="mx-auto max-w-6xl px-5 pt-6 pb-20">
       <Skeleton className="h-5 w-32" />
-      <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_340px]">
+      <Skeleton className="mt-4 h-44 rounded-3xl" />
+      <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_340px]">
         <div>
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="mt-5 h-12 w-4/5" />
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Skeleton className="h-20 rounded-2xl" />
             <Skeleton className="h-20 rounded-2xl" />
           </div>

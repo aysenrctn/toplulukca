@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthForm } from "@/components/auth-form";
+import { AuthShell } from "@/components/auth-shell";
 import { Skeleton } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Şifreni sıfırla", referrer: "no-referrer" };
@@ -26,11 +27,13 @@ async function ResetForm({ searchParams }: Pick<PageProps<"/sifre-sifirla">, "se
 
 function FormSkeleton() {
   return (
-    <div role="status" aria-label="Sayfa yükleniyor" className="mx-auto max-w-sm px-5 pt-14 pb-20">
-      <Skeleton className="h-9 w-3/5" />
-      <Skeleton className="mt-3 h-4 w-full" />
-      <Skeleton className="mt-8 h-12 w-full" />
-      <Skeleton className="mt-5 h-12 w-full rounded-full" />
-    </div>
+    <AuthShell>
+      <div role="status" aria-label="Sayfa yükleniyor">
+        <Skeleton className="h-9 w-3/5" />
+        <Skeleton className="mt-3 h-4 w-full" />
+        <Skeleton className="mt-8 h-12 w-full" />
+        <Skeleton className="mt-5 h-12 w-full rounded-full" />
+      </div>
+    </AuthShell>
   );
 }
