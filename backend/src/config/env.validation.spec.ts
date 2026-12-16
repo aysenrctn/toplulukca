@@ -102,6 +102,29 @@ describe('validateEnv', () => {
     );
   });
 
+  it('SWAGGER_ENABLED: verilmezse kapalı (NODE_ENV unutulsa bile), yalnızca "true" açar', () => {
+    const base = {
+      DATABASE_URL: validUrl,
+      JWT_SECRET: secret,
+      APP_URL: appUrl,
+      MAIL_TRANSPORT: 'console',
+    };
+
+    expect(validateEnv(base).SWAGGER_ENABLED).toBe('false');
+    expect(validateEnv({ ...base, SWAGGER_ENABLED: '' }).SWAGGER_ENABLED).toBe(
+      'false',
+    );
+    expect(
+      validateEnv({ ...base, SWAGGER_ENABLED: 'true' }).SWAGGER_ENABLED,
+    ).toBe('true');
+    expect(
+      validateEnv({ ...base, SWAGGER_ENABLED: 'false' }).SWAGGER_ENABLED,
+    ).toBe('false');
+    expect(() => validateEnv({ ...base, SWAGGER_ENABLED: 'evet' })).toThrow(
+      /SWAGGER_ENABLED/,
+    );
+  });
+
   it('istek sınırları: verilmezse plandaki varsayılanlar, verilirse sayıya çevrilir', () => {
     const base = {
       DATABASE_URL: validUrl,

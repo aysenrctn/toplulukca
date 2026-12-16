@@ -10,9 +10,10 @@ NestJS + TypeScript, PostgreSQL 17, TypeORM. Ayrıntılı plan: [`docs/backend-p
 ## İlk kurulum
 
 ```bash
-# repo kökünde: veritabanını başlat
+# repo kökünde: yalnızca veritabanını ve Mailpit'i başlat
+# (backend'i burada npm ile çalıştıracağız; "docker compose up -d" backend'i de 3000'de açar ve port çakışır)
 cp .env.example .env
-docker compose up -d db
+docker compose up -d db mailpit
 
 # backend klasöründe
 cd backend
@@ -21,8 +22,35 @@ cp .env.example .env      # kullanıcı adı/parola kökteki .env ile aynı olma
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 npm install
 npm run migration:run     # tabloları oluşturur
+npm run seed              # platform yöneticisi; SEED_SAMPLE_DATA=true ise 2 örnek topluluk (önce .env'de SEED_* satırları)
 npm run start:dev         # http://localhost:3000/api/v1/health
 ```
+
+API dokümanı (Swagger) geliştirmede `http://localhost:3000/api/docs` adresindedir; ham OpenAPI JSON `/api/docs-json`. Yalnızca `.env`'de `SWAGGER_ENABLED=true` yazılıysa açılır (örnek dosyada açık); canlıda (`NODE_ENV=production`) her durumda kapalıdır. DTO alanları, `nest-cli.json`'daki Swagger eklentisiyle derleme sırasında kendiliğinden belgelenir. Dokümandan yalnızca `GET` uçları denenebilir: durum değiştiren istekler CSRF kontrolü gereği yalnızca `APP_URL` adresinden kabul edilir.
+
+## Docker ile çalıştırma
+
+`docker-compose.yml` **yalnızca yerel geliştirme içindir**; canlıda kullanılmaz (içinde `NODE_ENV=development`, açık Swagger ve her açılışta değişebilen `JWT_SECRET` var). Backend'i bilgisayara Node kurmadan, veritabanı ve Mailpit'le birlikte açmak için repo kökünde:
+
+```bash
+cp .env.example .env
+docker compose up -d --build --wait
+docker compose exec backend node dist/database/seed/seed.cli.js   # isteğe bağlı
+```
+
+| Servis | Adres |
+|---|---|
+| API | `http://localhost:3000/api/v1/health` (port: `BACKEND_PORT`) |
+| API dokümanı | `http://localhost:3000/api/docs` |
+| Mailpit (gönderilen e-postalar) | `http://localhost:8025` |
+
+- Portlar yalnızca bu bilgisayara açıktır. Veritabanı ve Mailpit her zaman öyle kalır; aynı ağdaki başkası veritabanına ya da Mailpit'teki şifre sıfırlama bağlantılarına ulaşamaz. Frontend'i telefondan denemek için yalnızca API ağa açılabilir: kökteki `.env`'de geçici olarak `BACKEND_BIND_ADDRESS=0.0.0.0`, iş bitince `127.0.0.1`.
+- Seed, adresi doğrulanmamış bir hesabı platform yöneticisi yapmaz. Örnek topluluklar yalnızca `SEED_SAMPLE_DATA=true` iken oluşur (compose'da açık).
+- Seed'den sonra `SEED_PLATFORM_ADMIN_PASSWORD` satırını kökteki `.env`'den silin ve `docker compose up -d` çalıştırın: şifre, konteyner yeniden oluşturulana kadar ortamında kalır (`docker inspect` ile görülebilir).
+- Backend konteyneri açılışta bekleyen migration'ları çalıştırır, sonra API'yi başlatır.
+- `JWT_SECRET` kökteki `.env`'de boşsa konteyner her başladığında rastgele üretilir; yeniden başlatınca oturumlar düşer.
+- Backend'i Docker dışında (`npm run start:dev`) çalıştırırken e-postaları Mailpit'te görmek için `backend/.env`'de: `MAIL_TRANSPORT=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025`.
+- İmajda (`backend/Dockerfile`) `NODE_ENV=production` vardır ve migration çalıştırılmaz; canlıda migration ayrı bir adımdır.
 
 ## Komutlar
 
@@ -38,6 +66,7 @@ npm run start:dev         # http://localhost:3000/api/v1/health
 | `npm run migration:revert` | Son migration'ı geri alır |
 | `npm run migration:show` | Hangi migration'ların çalıştığını gösterir |
 | `npm run migration:generate -- src/database/migrations/<Ad>` | Entity değişikliğinden migration üretir |
+| `npm run seed` | Platform yöneticisini ve örnek toplulukları oluşturur; tekrar çalıştırmak güvenlidir (var olanı değiştirmez) |
 
 ## Şema değişikliği nasıl yapılır
 
@@ -73,6 +102,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
 | Slug | `slugify('Kordon Doğa')` → `kordon-doga`. Adresten gelen slug sorgudan önce `isSlug(value)` ile süzülür; biçime uymayan değer `404` döner |
+| Şehir, kategori, renk doğrulaması | `src/modules/meta/meta.constants.ts` (`isCity`, `isCategoryKey`, `categoryLabel`) ve `communities/brand-colors.ts` |
 | Kullanıcı bu topluluğun üyesi mi, durumu ne | Modüle `imports: [MembershipsModule]`; `memberships.isApprovedMember(userId, communityId)`, `getViewerState(...)`, liste için `getViewerStates(...)` (plan 8.2) |
 | Yönetici üyeliği oluşturmak (seed, "yönetici ata") | Üyeliği yazdığın transaction'da `grantAllPermissions(manager, membership.id)` çağır; yoksa yöneticinin hiç izni olmaz (plan 3.4) |
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
