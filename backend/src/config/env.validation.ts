@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -127,6 +128,17 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   MAIL_FROM: string = 'Toplulukça <bildirim@toplulukca.localhost>';
+
+  /**
+   * API dokümanı (`/api/docs`). Yalnızca açıkça `true` yazılırsa açılır: NODE_ENV unutulsa
+   * bile canlıda kendiliğinden açık kalmaz. Geliştirme .env örneğinde ve compose'da açıktır.
+   * Metin olarak tutulur; "false" yazısı Boolean'a çevrilince `true` olurdu.
+   */
+  @IsOptional()
+  @IsIn(['true', 'false'], {
+    message: 'SWAGGER_ENABLED true ya da false olmalı',
+  })
+  SWAGGER_ENABLED: 'true' | 'false' = 'false';
 }
 
 export function validateEnv(
