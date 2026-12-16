@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useSession } from "./session";
-import { ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
+import { DateLeaf, Icon, Pill, buttonClass, cx, tintBg } from "./ui";
 import type { Club, Event } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { downloadIcs } from "@/lib/ics";
@@ -53,29 +53,31 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
           </Link>
         </nav>
 
-        <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_340px]">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <ClubMark club={club} size="sm" />
-              <span className="text-sm font-medium text-ink-2">{club.name}</span>
-              {event.membersOnly && <Pill>Üyelere özel</Pill>}
-            </div>
-            <h1
-              className={cx(
-                "mt-4 text-4xl leading-[1.1] font-medium sm:text-5xl",
-                state === "cancelled" && "text-muted line-through decoration-2",
-              )}
-            >
-              {event.title}
-            </h1>
+        {/* Kapak: kulübün kendi rengi */}
+        <div className={cx("texture-lines mt-4 rounded-3xl px-6 py-9 sm:px-12 sm:py-11", tintBg[club.tint])}>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-[15px] font-medium text-ink-2">{club.name}</span>
+            {event.membersOnly && <Pill>Üyelere özel</Pill>}
+          </div>
+          <h1
+            className={cx(
+              "mt-2.5 max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-[54px]",
+              state === "cancelled" && "text-ink-2 line-through decoration-2",
+            )}
+          >
+            {event.title}
+          </h1>
+        </div>
 
+        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0">
             {state === "cancelled" && (
-              <div className="mt-6 rounded-2xl bg-no-soft p-4 text-sm">
+              <div className="mb-6 rounded-2xl bg-no-soft p-4 text-sm">
                 <p className="font-semibold text-no">Bu etkinlik iptal edildi</p>
               </div>
             )}
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4">
                 <DateLeaf iso={event.date} />
                 <div>
@@ -96,7 +98,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
             </div>
 
             <section className="mt-10 max-w-prose">
-              <h2 className="text-lg font-semibold">Neler yapacağız?</h2>
+              <h2 className="text-2xl font-semibold">Neler yapacağız?</h2>
               <div className="mt-3 space-y-3 text-[16px] leading-relaxed text-ink-2">
                 {event.description.map((p) => (
                   <p key={p}>{p}</p>
@@ -106,13 +108,25 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
             {event.program && (
               <section className="mt-10 max-w-prose">
-                <h2 className="text-lg font-semibold">Akış</h2>
-                <ol className="mt-4 border-l-2 border-pink">
+                <h2 className="flex items-center gap-3 text-2xl font-semibold">
+                  <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-berry text-on-accent">
+                    <Icon name="clock" className="size-5" />
+                  </span>
+                  Program
+                </h2>
+                <ol className="mt-6">
                   {event.program.map((p) => (
-                    <li key={p.time} className="relative pb-4 pl-6 last:pb-0">
-                      <span className="absolute top-1.5 -left-[7px] size-3 rounded-full border-2 border-paper bg-berry" />
-                      <span className="text-sm font-semibold text-muted">{p.time}</span>
-                      <p className="font-medium">{p.text}</p>
+                    <li key={p.time} className="group relative flex gap-5 pb-6 last:pb-0">
+                      <span className="w-14 shrink-0 font-display text-xl leading-6 font-semibold text-berry tabular-nums">
+                        {p.time}
+                      </span>
+                      <span aria-hidden className="mt-1.5 size-3 shrink-0 rounded-full bg-berry" />
+                      {/* Adımları bağlayan çizgi, noktaların ortasından geçer */}
+                      <span
+                        aria-hidden
+                        className="absolute top-4 -bottom-2 left-[81px] w-0.5 bg-berry/30 group-last:hidden"
+                      />
+                      <p className="font-semibold">{p.text}</p>
                     </li>
                   ))}
                 </ol>
@@ -120,13 +134,10 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
             )}
 
             {event.bring && (
-              <section className="mt-10 flex max-w-prose items-start gap-3 rounded-2xl bg-butter/60 p-4">
-                <Icon name="bag" className="mt-0.5 size-5 shrink-0" />
-                <p>
-                  <span className="font-semibold">Yanına al: </span>
-                  {event.bring}
-                </p>
-              </section>
+              <p className="mt-9 max-w-prose">
+                <span className="font-semibold">Yanına al: </span>
+                {event.bring}
+              </p>
             )}
           </div>
 

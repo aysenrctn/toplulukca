@@ -35,6 +35,7 @@ Giriş yapma şimdilik sahtedir: sağ alttaki "Ziyaretçi / Giriş yapmış" dü
 | `/` | Ziyaretçi: kulüp panosu (arama + kategori filtresi). Giriş yapmış: haftalık ajanda |
 | `/bu-hafta` | Kampüste bu hafta (haftalık ajanda) |
 | `/kulupler` | Kulüp panosu |
+| `/topluluk-ac` | Topluluk açma tanıtımı ve talep formu (henüz sunucuya bağlı değil) |
 | `/k/[slug]` | Kulüp sayfası, ör. `/k/yazilim-bilisim` |
 | `/e/[slug]` | Etkinlik sayfası, ör. `/e/git-github-atolyesi` |
 | `/giris`, `/kayit` | Giriş yap, hesap aç |

@@ -19,6 +19,17 @@ Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-ski
 - **Renkli anlar:** ana sayfadaki pembe başlık bloğu ve "Bu hafta kampüste" kutusu; kulübün kendi pastel işareti ve kulüp sayfasının kapağı. Renk bunlarda toplanır, çevredeki kartlar, menü ve düğmeler sakin kalır.
 - **İmza:** takvim yaprağı (`DateLeaf`). Tarihin göründüğü listelerde kullanılır, başka süs eklenmez.
 
+### Dalga (seçilen tasarım)
+
+Aşağıdaki parçalar bu belgenin genel kurallarından bilinçli istisnalardır; yalnızca yazılan yerlerde kullanılır.
+
+- **Dalgalı başlık** (`WaveHero`): ziyaretçinin ana sayfası, `/kulupler` ve `/topluluk-ac`. Pembe zemin alt kenarda beyaza karışır, keskin çizgi yok. Üst menü bu sayfalarda en üstteyken saydam, kaydırınca düz beyaz (`isWavePath`, `src/lib/chrome.ts`). Yandaki dalgalar `md` altında, yıldızlar `lg` altında gizlenir. Buradaki h1 600 kalınlıktadır.
+- **Dalgalı bölüm** (`WaveBand`): üstü ve altı dalgalı `blush` zemin; sayfada en fazla bir kez.
+- **Kayan şerit** (`Ribbon`): yalnızca ziyaretçinin ana sayfasında ve giriş sayfalarının pembe yarısında. Sürekli animasyon yasağının tek istisnası; süstür (`aria-hidden`), üzerine gelince durur, `prefers-reduced-motion` açıksa kaymaz.
+- **Giriş sayfaları** (`AuthShell`): sol yarı pembe tanıtım, sağ yarı form; üst menü ve alt bilgi yok.
+- **Haftanın listesi**: kulüp panosunda tarih, takvim yaprağı yerine ahududu gün sayısıyla yazılır. Üyelere özel etkinliğin yeri bu listede gösterilmez.
+- **Alt bilgi** koyu (`night`), yazılar `on-accent`.
+
 ## Renkler (`src/app/globals.css` → `@theme`)
 
 | Token | Değer | Kullanım |
@@ -32,6 +43,11 @@ Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-ski
 | `on-accent` | `#ffffff` | Ahududu ve koyu zemin üstündeki yazı. Bileşende `text-white` / `bg-white` yazmayın; `surface` ve `on-accent` kullanın |
 | `field` | `#958389` | Form alanı kenarı (beyazda 3.6:1). Pembe zeminde `muted` |
 | `pink`, `peach`, `sage`, `butter`, `lilac`, `coral`, `mint`, `sand` | pasteller | Kulüp ve kategori renkleri, renk blokları |
+| `blush` | `#fbe8ec` | Dalgalı bölümün zemini, seçili özellik kutusu |
+| `sun` / `meadow` | `#ffd45c` / `#c6ebd3` | Yalnızca ana sayfadaki kayan şerit |
+| `night` | `#23262e` | Yalnızca alt bilgi zemini |
+
+`--color-left` token'ı Tailwind'in `text-left` sınıfını renge çevirir; sola hizalamak için `text-start` yazın.
 
 **Mavi yok.** Bilgi rozetleri dahil.
 
@@ -56,13 +72,13 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - İkon: tek set, 1.6 çizgi kalınlığı (`Icon`), metin içinde 16 px (`size-4`); üst menüde, arama kutusunda ve kendi kutusunda tek başına duran ikonlarda 20 px (`size-5`). Rengi metninin rengi. Emoji ikon yok.
 - Kategori rengi kartın başlık bandına değil, başlığın yanındaki küçük kareye konur; pastel renk kulüp işaretlerinde ve renkli anlarda kalır.
 - Ahududu: ana aksiyon, seçili sekme çizgisi, takvim yaprağındaki ay adı. Liste satırlarındaki düğmeler `outline`; ekranda tek ahududu düğme.
-- Üst menü düz beyaz (`bg-surface`), bulanıklık (backdrop-blur) yok.
+- Üst menü düz beyaz (`bg-surface`), dalgalı sayfaların en üstünde saydam; bulanıklık (backdrop-blur) yok.
 
 ## Etkileşim
 
 - Dokunma alanı: düğmeler en az 36 px (`sm`), varsayılan 44 px (`md`). Üst menü ikonları 44 px.
 - Basınca `active:scale-[0.97]`. Üzerine gelince yalnızca renk ya da zemin değişir; döndürme, büyütme, kaydırma yok. Geçişler tek ayardan gelir: 200 ms, `cubic-bezier(0.16, 1, 0.3, 1)` (`--default-transition-*`). Bileşende ayrıca `duration-*` / `ease-*` yazmayın. Yalnızca `transform`, `opacity`, renk ve gölge animasyonu.
-- Listeler ilk açılışta hafifçe sırayla girer: `className="stagger"` ve `style={{ "--i": index }}` (40 ms aralık). Sürekli dönen, nabız atan animasyon yok.
+- Listeler ilk açılışta hafifçe sırayla girer: `className="stagger"` ve `style={{ "--i": index }}` (40 ms aralık). Sürekli dönen, nabız atan animasyon yok (tek istisna: kayan şerit).
 - `prefers-reduced-motion` açıksa tüm animasyonlar kapanır (`globals.css`).
 - Pencereler Esc ile ve dışına tıklayınca kapanır (`useEscape`).
 - Ziyaretçi bir işlem yapmak isterse önce hesap istenir (`AuthPrompt`); keşif hesapsız çalışır.
