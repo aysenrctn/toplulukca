@@ -1,4 +1,6 @@
+import type { Paginated } from '../../../common/utils/paginate.js';
 import type { ViewerMembershipResponse } from '../../memberships/dto/membership-responses.dto.js';
+import type { CategoryKey } from '../../meta/meta.constants.js';
 import type { EventStatus } from '../../events/entities/event.entity.js';
 import type { ApplicationQuestion } from '../application-question.js';
 import type { BrandColor } from '../brand-colors.js';
@@ -50,10 +52,59 @@ export function toCommunityResponse(
   };
 }
 
+/** Keşif listesinin öğesi (plan 7.4, 14.3). Ayrıntılar topluluk sayfasında. */
+export interface CommunityListItemResponse {
+  slug: string;
+  name: string;
+  shortDescription: string;
+  city: string;
+  category: string;
+  brandColor: BrandColor;
+  memberCount: number;
+  /** Oturum yoksa `null`. */
+  viewer: Pick<ViewerMembershipResponse, 'membershipStatus'> | null;
+}
+
+/** Her kategorideki topluluk sayısı; boş kategoriler de `0` ile yer alır. */
+export type CategoryCounts = Record<CategoryKey, number>;
+
+export interface CommunityListResponse {
+  items: CommunityListItemResponse[];
+  meta: Paginated<never>['meta'] & { categoryCounts: CategoryCounts };
+}
+
+/** Yöneticinin düzenleyebildiği alanlar; `PATCH /manage/:communitySlug/community` yanıtı. */
+export type EditableCommunityResponse = Pick<
+  CommunityResponse,
+  | 'shortDescription'
+  | 'description'
+  | 'city'
+  | 'category'
+  | 'brandColor'
+  | 'audience'
+  | 'joinCondition'
+  | 'meetingFrequency'
+  | 'applicationQuestions'
+>;
+
+export function toEditableCommunityResponse(
+  community: Community,
+): EditableCommunityResponse {
+  return {
+    shortDescription: community.shortDescription,
+    description: community.description,
+    city: community.city,
+    category: community.category,
+    brandColor: community.brandColor,
+    audience: community.audience,
+    joinCondition: community.joinCondition,
+    meetingFrequency: community.meetingFrequency,
+    applicationQuestions: toQuestions(community.applicationQuestions),
+  };
+}
+
 /** Saklanan sorulardan yalnızca sözleşmedeki alanları alır. */
-export function toQuestions(
-  questions: ApplicationQuestion[],
-): ApplicationQuestion[] {
+function toQuestions(questions: ApplicationQuestion[]): ApplicationQuestion[] {
   return questions.map(({ id, text }) => ({ id, text }));
 }
 
