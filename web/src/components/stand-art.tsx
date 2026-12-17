@@ -1,4 +1,9 @@
+"use client";
+
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { BERRY, Box, Face, INK, LEAF, LEAF_DARK, Laptop, PAPER, PLUM, at, mix, points } from "./iso";
+import m from "./stand-art.module.css";
+import { cx } from "./ui";
 
 /*
   Giriş sayfalarının çizimi: kampüste kurulmuş bir topluluk tanıtım standı. Süstür, ekran okuyucudan gizlidir.
@@ -7,9 +12,32 @@ const POST: [string, string, string] = [PLUM, PLUM, mix("plum", 82, "ink")];
 
 const STRIPES = [0, 1, 2, 3, 4, 5, 6];
 
-export function StandArt({ className }: { className?: string }) {
+// Kuruluş bir kez oynar: giriş, kayıt ve şifre sayfaları arasında gezince çizim hazır gelir.
+let played = false;
+
+/* Sırası gelince yukarıdan düşen parça. Kendi `transform`u olan çizimi sarar, onu ezmez. */
+function Drop({ i, children }: { i: number; children: ReactNode }) {
   return (
-    <svg viewBox="-148 -380 436 625" aria-hidden className={className}>
+    <g className={m.drop} style={order(i)}>
+      {children}
+    </g>
+  );
+}
+const order = (i: number) => ({ "--i": i }) as CSSProperties;
+
+export function StandArt({ className }: { className?: string }) {
+  const [play, setPlay] = useState(!played);
+  useEffect(() => {
+    played = true;
+  }, []);
+  return (
+    <svg
+      viewBox="-148 -380 436 625"
+      aria-hidden
+      // Son topun yuvarlanması bitince sınıf kalkar; sayfa yeniden görünür olursa baştan oynamaz
+      onAnimationEnd={(e) => (e.target as Element).hasAttribute("data-last") && setPlay(false)}
+      className={cx("overflow-visible", play && m.play, className)}
+    >
       {/* Yerdeki gölge */}
       <polygon fill={INK} opacity=".09" points={points([6, -2, 0], [304, -2, 0], [304, 118, 0], [6, 118, 0])} />
 
@@ -35,7 +63,10 @@ export function StandArt({ className }: { className?: string }) {
       {/* Ön direkler ve tente */}
       <Box at={[0, 103, 0]} size={[7, 7, 322]} fill={POST} />
       <Box at={[273, 103, 0]} size={[7, 7, 322]} fill={POST} />
-      <polygon fill={mix("berry", 70, "plum")} points={points([294, -8, 367], [294, 122, 322], [294, 122, 312], [294, -8, 340])} />
+      <polygon
+        fill={mix("berry", 70, "plum")}
+        points={points([294, -8, 367], [294, 122, 322], [294, 122, 312], [294, -8, 340])}
+      />
       {STRIPES.map((i) => {
         const x = -14 + i * 44;
         return (
@@ -66,33 +97,47 @@ function Notes() {
   const pin = (x: number, y: number) => <circle cx={x} cy={y} r="3" fill={BERRY} />;
   return (
     <>
-      <g transform="translate(5 30) rotate(-4 48 88)">
-        <rect x="22" y="56" width="50" height="62" rx="3" fill={PAPER} />
-        <path d="M22 59a3 3 0 0 1 3-3H69a3 3 0 0 1 3 3V70H22Z" fill={BERRY} />
-        <text x="47" y="104" textAnchor="middle" fill={INK} className="font-display text-3xl font-medium">
-          17
-        </text>
-      </g>
-      <g transform="translate(4 42) rotate(3 116 80)">
-        <rect x="88" y="50" width="62" height="48" rx="3" fill={PAPER} />
-        <path d="M92 54H146V88H92Z" fill="var(--color-mint)" />
-        <path d="M92 88 110 66 122 79 130 71 146 88Z" fill={LEAF} />
-        <circle cx="134" cy="62" r="4.5" fill="var(--color-butter)" />
-        {pin(119, 51)}
-      </g>
-      <g transform="translate(18 0) rotate(-2 190 84)">
-        <rect x="166" y="48" width="44" height="56" rx="3" fill="var(--color-butter)" />
-        {/* Yapılacaklar listesi: yazı yerine çizgi */}
-        <path d="M172 62h6v6h-6ZM172 75h6v6h-6ZM172 88h6v6h-6Z" stroke={PLUM} strokeWidth="1.5" fill={PAPER} />
-        <path d="M183 65H203M183 78H199M183 91H202" stroke={PLUM} strokeWidth="2.5" strokeLinecap="round" />
-        <path d="m172.5 64.5 2.5 3 5-7M172.5 77.5l2.5 3 5-7" stroke={BERRY} strokeWidth="2" strokeLinecap="round" fill="none" />
-        {pin(188, 51)}
-      </g>
-      <g transform="translate(3 40) rotate(4 240 80)">
-        <rect x="222" y="54" width="36" height="46" rx="3" fill="var(--color-lilac)" />
-        <path d="M229 70H251M229 79H251M229 88H243" stroke={PLUM} strokeWidth="2.5" strokeLinecap="round" />
-        {pin(240, 57)}
-      </g>
+      <Drop i={0}>
+        <g transform="translate(5 30) rotate(-4 48 88)">
+          <rect x="22" y="56" width="50" height="62" rx="3" fill={PAPER} />
+          <path d="M22 59a3 3 0 0 1 3-3H69a3 3 0 0 1 3 3V70H22Z" fill={BERRY} />
+          <text x="47" y="104" textAnchor="middle" fill={INK} className="font-display text-3xl font-medium">
+            17
+          </text>
+        </g>
+      </Drop>
+      <Drop i={1}>
+        <g transform="translate(4 42) rotate(3 116 80)">
+          <rect x="88" y="50" width="62" height="48" rx="3" fill={PAPER} />
+          <path d="M92 54H146V88H92Z" fill="var(--color-mint)" />
+          <path d="M92 88 110 66 122 79 130 71 146 88Z" fill={LEAF} />
+          <circle cx="134" cy="62" r="4.5" fill="var(--color-butter)" />
+          {pin(119, 51)}
+        </g>
+      </Drop>
+      <Drop i={2}>
+        <g transform="translate(18 0) rotate(-2 190 84)">
+          <rect x="166" y="48" width="44" height="56" rx="3" fill="var(--color-butter)" />
+          {/* Yapılacaklar listesi: yazı yerine çizgi */}
+          <path d="M172 62h6v6h-6ZM172 75h6v6h-6ZM172 88h6v6h-6Z" stroke={PLUM} strokeWidth="1.5" fill={PAPER} />
+          <path d="M183 65H203M183 78H199M183 91H202" stroke={PLUM} strokeWidth="2.5" strokeLinecap="round" />
+          <path
+            d="m172.5 64.5 2.5 3 5-7M172.5 77.5l2.5 3 5-7"
+            stroke={BERRY}
+            strokeWidth="2"
+            strokeLinecap="round"
+            fill="none"
+          />
+          {pin(188, 51)}
+        </g>
+      </Drop>
+      <Drop i={3}>
+        <g transform="translate(3 40) rotate(4 240 80)">
+          <rect x="222" y="54" width="36" height="46" rx="3" fill="var(--color-lilac)" />
+          <path d="M229 70H251M229 79H251M229 88H243" stroke={PLUM} strokeWidth="2.5" strokeLinecap="round" />
+          {pin(240, 57)}
+        </g>
+      </Drop>
     </>
   );
 }
@@ -103,45 +148,55 @@ function TableTop() {
   const [bx, by] = at(35, 15, 92);
   return (
     <>
-      <g transform={`translate(${bx} ${by}) scale(.8)`}>
-        <ellipse cx="4" cy="3" rx="30" ry="9" fill={INK} opacity=".12" />
-        <path d="M0-12V-66" stroke={PLUM} strokeWidth="3" strokeLinecap="round" />
-        <path d="M4-64C20-48 25-32 25-18H4Z" fill={mix("coral", 80, "berry")} />
-        <path d="M-4-56C-13-42-18-30-19-18H-4Z" fill={PAPER} />
-        <path d="M-27-13H29C25-3 18 3 10 3H-10C-18 3-24-3-27-13Z" fill={BERRY} />
-        <path d="M-27-13H29L27.5-9H-25.5Z" fill={PAPER} />
-      </g>
+      <Drop i={6}>
+        <g transform={`translate(${bx} ${by}) scale(.8)`}>
+          <ellipse cx="4" cy="3" rx="30" ry="9" fill={INK} opacity=".12" />
+          <path d="M0-12V-66" stroke={PLUM} strokeWidth="3" strokeLinecap="round" />
+          <path d="M4-64C20-48 25-32 25-18H4Z" fill={mix("coral", 80, "berry")} />
+          <path d="M-4-56C-13-42-18-30-19-18H-4Z" fill={PAPER} />
+          <path d="M-27-13H29C25-3 18 3 10 3H-10C-18 3-24-3-27-13Z" fill={BERRY} />
+          <path d="M-27-13H29L27.5-9H-25.5Z" fill={PAPER} />
+        </g>
+      </Drop>
 
-      <Face plane="top" from={[26, 40, 92]}>
-        <rect x="3" y="4" width="54" height="66" rx="4" fill={INK} opacity=".12" />
-        <rect width="54" height="66" rx="4" fill={PLUM} />
-        <rect x="4" y="7" width="46" height="55" rx="2" fill={PAPER} />
-        <rect x="17" y="1" width="20" height="9" rx="3" fill="var(--color-butter)" />
-        <path d="M22 22H44M22 34H44M22 46H38" stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
-        <path d="m10 22 2.5 3 4.5-5.5M10 34l2.5 3 4.5-5.5" stroke={BERRY} strokeWidth="2.5" fill="none" />
-        <path d="M66 18V54" stroke={BERRY} strokeWidth="5" strokeLinecap="round" />
-      </Face>
+      <Drop i={4}>
+        <Face plane="top" from={[26, 40, 92]}>
+          <rect x="3" y="4" width="54" height="66" rx="4" fill={INK} opacity=".12" />
+          <rect width="54" height="66" rx="4" fill={PLUM} />
+          <rect x="4" y="7" width="46" height="55" rx="2" fill={PAPER} />
+          <rect x="17" y="1" width="20" height="9" rx="3" fill="var(--color-butter)" />
+          <path d="M22 22H44M22 34H44M22 46H38" stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
+          <path d="m10 22 2.5 3 4.5-5.5M10 34l2.5 3 4.5-5.5" stroke={BERRY} strokeWidth="2.5" fill="none" />
+          <path d="M66 18V54" stroke={BERRY} strokeWidth="5" strokeLinecap="round" />
+        </Face>
+      </Drop>
 
-      <Box at={[214, 16, 92]} size={[46, 18, 30]} fill={[mix("ink", 78, "paper"), INK, mix("ink", 88, "paper")]} />
-      <Box at={[228, 20, 122]} size={[17, 10, 7]} fill={[mix("ink", 78, "paper"), INK, mix("ink", 88, "paper")]} />
-      <Face plane="front" from={[214, 34, 122]}>
-        <rect width="46" height="7" fill="var(--color-peach)" />
-        <circle cx="23" cy="17" r="11" fill={PAPER} />
-        <circle cx="23" cy="17" r="7.5" fill={PLUM} />
-        <circle cx="20.5" cy="14.5" r="2" fill={PAPER} />
-      </Face>
+      <Drop i={8}>
+        <Box at={[214, 16, 92]} size={[46, 18, 30]} fill={[mix("ink", 78, "paper"), INK, mix("ink", 88, "paper")]} />
+        <Box at={[228, 20, 122]} size={[17, 10, 7]} fill={[mix("ink", 78, "paper"), INK, mix("ink", 88, "paper")]} />
+        <Face plane="front" from={[214, 34, 122]}>
+          <rect width="46" height="7" fill="var(--color-peach)" />
+          <circle cx="23" cy="17" r="11" fill={PAPER} />
+          <circle cx="23" cy="17" r="7.5" fill={PLUM} />
+          <circle cx="20.5" cy="14.5" r="2" fill={PAPER} />
+        </Face>
+      </Drop>
 
-      <Laptop />
+      <Drop i={5}>
+        <Laptop />
+      </Drop>
 
-      <g transform={`translate(${px} ${py})`}>
-        <ellipse cx="4" cy="2" rx="19" ry="9" fill={INK} opacity=".12" />
-        <path d="M-15-5V0A15 7 0 0 0 15 0V-5Z" fill={mix("plum", 80, "ink")} />
-        <ellipse cy="-5" rx="15" ry="7" fill={PLUM} />
-        <path d="M-9-6C-4-16-5-24-5-32H5C5-24 4-16 9-6A9 4 0 0 1-9-6Z" fill={PLUM} />
-        <ellipse cy="-32" rx="9" ry="3.5" fill={mix("plum", 80, "ink")} />
-        <circle cy="-43" r="10.5" fill={PLUM} />
-        <circle cx="-3.5" cy="-46.5" r="2.5" fill={PAPER} opacity=".45" />
-      </g>
+      <Drop i={7}>
+        <g transform={`translate(${px} ${py})`}>
+          <ellipse cx="4" cy="2" rx="19" ry="9" fill={INK} opacity=".12" />
+          <path d="M-15-5V0A15 7 0 0 0 15 0V-5Z" fill={mix("plum", 80, "ink")} />
+          <ellipse cy="-5" rx="15" ry="7" fill={PLUM} />
+          <path d="M-9-6C-4-16-5-24-5-32H5C5-24 4-16 9-6A9 4 0 0 1-9-6Z" fill={PLUM} />
+          <ellipse cy="-32" rx="9" ry="3.5" fill={mix("plum", 80, "ink")} />
+          <circle cy="-43" r="10.5" fill={PLUM} />
+          <circle cx="-3.5" cy="-46.5" r="2.5" fill={PAPER} opacity=".45" />
+        </g>
+      </Drop>
     </>
   );
 }
@@ -173,16 +228,22 @@ function Football() {
   const [x, y] = at(128, 212, 0);
   return (
     <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="7" cy="2" rx="31" ry="9" fill={INK} opacity=".1" />
-      <g transform="translate(0 -15) rotate(-16)">
-        <path d="M-31 0C-20-21 20-21 31 0C20 21-20 21-31 0Z" fill={mix("left", 72, "plum")} />
-        <path d="M-20-10.8Q-15 0-20 10.8M20-10.8Q15 0 20 10.8" stroke={PAPER} strokeWidth="3.5" fill="none" />
-        <path
-          d="M-10-5H10M-7.5-8.5V-1.5M-2.5-8.5V-1.5M2.5-8.5V-1.5M7.5-8.5V-1.5"
-          stroke={PAPER}
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
+      <g className={m.rollIn} style={order(9)}>
+        <ellipse cx="7" cy="2" rx="31" ry="9" fill={INK} opacity=".1" />
+        <g transform="translate(0 -15)">
+          <g className={m.spin} style={order(9)}>
+            <g transform="rotate(-16)">
+              <path d="M-31 0C-20-21 20-21 31 0C20 21-20 21-31 0Z" fill={mix("left", 72, "plum")} />
+              <path d="M-20-10.8Q-15 0-20 10.8M20-10.8Q15 0 20 10.8" stroke={PAPER} strokeWidth="3.5" fill="none" />
+              <path
+                d="M-10-5H10M-7.5-8.5V-1.5M-2.5-8.5V-1.5M2.5-8.5V-1.5M7.5-8.5V-1.5"
+                stroke={PAPER}
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </g>
+          </g>
+        </g>
       </g>
     </g>
   );
@@ -192,10 +253,19 @@ function Basketball() {
   const [x, y] = at(58, 190, 0);
   return (
     <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="10" cy="3" rx="30" ry="11" fill={INK} opacity=".1" />
-      <g transform="translate(0 -22) rotate(-22)" stroke={PLUM} strokeWidth="2.5">
-        <circle r="25" fill={mix("left", 45, "peach")} stroke="none" />
-        <path fill="none" d="M-25 0H25M0-25V25M-17.7-17.7A23 23 0 0 1-17.7 17.7M17.7-17.7A23 23 0 0 0 17.7 17.7" />
+      <g className={m.rollIn} style={order(10)} data-last>
+        <ellipse cx="10" cy="3" rx="30" ry="11" fill={INK} opacity=".1" />
+        <g transform="translate(0 -22)">
+          <g className={m.spin} style={order(10)}>
+            <g transform="rotate(-22)" stroke={PLUM} strokeWidth="2.5">
+              <circle r="25" fill={mix("left", 45, "peach")} stroke="none" />
+              <path
+                fill="none"
+                d="M-25 0H25M0-25V25M-17.7-17.7A23 23 0 0 1-17.7 17.7M17.7-17.7A23 23 0 0 0 17.7 17.7"
+              />
+            </g>
+          </g>
+        </g>
       </g>
     </g>
   );
