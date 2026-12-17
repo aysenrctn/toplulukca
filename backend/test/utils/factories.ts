@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import { normalizeSearch } from '../../src/common/utils/normalize-search.js';
 import { Community } from '../../src/modules/communities/entities/community.entity.js';
+import { buildCommunitySearchText } from '../../src/modules/communities/search-text.js';
 import {
   Event,
   EventLocationType,
@@ -49,15 +50,16 @@ export function createCommunity(
   const suffix = uniqueSuffix();
   const name = overrides.name ?? `Test Topluluğu ${suffix}`;
   const city = overrides.city ?? 'Balıkesir';
+  const category = overrides.category ?? 'teknoloji';
   return dataSource.getRepository(Community).save({
     slug: `test-toplulugu-${suffix}`,
     name,
     shortDescription: 'Testler için oluşturulmuş topluluk.',
     description: 'Testler için oluşturulmuş topluluk.',
     city,
-    category: 'teknoloji',
+    category,
     brandColor: 'sage',
-    searchText: normalizeSearch(`${name} ${city} Teknoloji`),
+    searchText: buildCommunitySearchText({ name, city, category }),
     ...overrides,
   });
 }

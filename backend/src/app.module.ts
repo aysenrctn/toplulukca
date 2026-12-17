@@ -11,7 +11,9 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CommunitiesModule } from './modules/communities/communities.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
+import { MetaModule } from './modules/meta/meta.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { PlatformModule } from './modules/platform/platform.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -30,9 +32,11 @@ import { UsersModule } from './modules/users/users.module.js';
     // Her modül yalnızca kendi satırını ekler (plan 11.5).
     AuthModule,
     HealthModule,
+    MetaModule,
     UsersModule,
     MembershipsModule,
     CommunitiesModule,
+    PlatformModule,
     NotificationsModule,
   ],
 })

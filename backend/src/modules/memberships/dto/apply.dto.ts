@@ -28,7 +28,7 @@ export class ApplicationAnswerDto {
   @Matches(/^(?:\P{Cc}|[\n\r\t])*$/u, {
     message: 'Cevap geçersiz karakter içeriyor.',
   })
-  @MinLength(1, { message: 'Bu soruyu cevaplayın.' })
+  @MinLength(1, { message: 'Bu soruyu cevapla.' })
   @MaxLength(APPLICATION_ANSWER_MAX_LENGTH, {
     message: `Cevap en fazla ${APPLICATION_ANSWER_MAX_LENGTH} karakter olabilir.`,
   })

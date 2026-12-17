@@ -102,6 +102,29 @@ describe('validateEnv', () => {
     );
   });
 
+  it('SWAGGER_ENABLED: verilmezse kapalı (NODE_ENV unutulsa bile), yalnızca "true" açar', () => {
+    const base = {
+      DATABASE_URL: validUrl,
+      JWT_SECRET: secret,
+      APP_URL: appUrl,
+      MAIL_TRANSPORT: 'console',
+    };
+
+    expect(validateEnv(base).SWAGGER_ENABLED).toBe('false');
+    expect(validateEnv({ ...base, SWAGGER_ENABLED: '' }).SWAGGER_ENABLED).toBe(
+      'false',
+    );
+    expect(
+      validateEnv({ ...base, SWAGGER_ENABLED: 'true' }).SWAGGER_ENABLED,
+    ).toBe('true');
+    expect(
+      validateEnv({ ...base, SWAGGER_ENABLED: 'false' }).SWAGGER_ENABLED,
+    ).toBe('false');
+    expect(() => validateEnv({ ...base, SWAGGER_ENABLED: 'evet' })).toThrow(
+      /SWAGGER_ENABLED/,
+    );
+  });
+
   it('istek sınırları: verilmezse plandaki varsayılanlar, verilirse sayıya çevrilir', () => {
     const base = {
       DATABASE_URL: validUrl,
@@ -118,7 +141,7 @@ describe('validateEnv', () => {
       RATE_LIMIT_RESET_PASSWORD: 20,
       RATE_LIMIT_AUTH_IP: 300,
       RATE_LIMIT_USER: 120,
-      RATE_LIMIT_IP: 600,
+      RATE_LIMIT_IP: 3000,
     });
     expect(
       validateEnv({ ...base, RATE_LIMIT_LOGIN: '50' }).RATE_LIMIT_LOGIN,

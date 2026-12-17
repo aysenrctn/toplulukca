@@ -1,7 +1,7 @@
 /*
   ÖRNEK VERİDİR. Yalnızca sunucu bileşenlerinden import edilir.
   Backend'in yapacağı süzmeyi taklit eder: üyelere özel duyurunun gövdesi ve
-  üyelere özel etkinliğin yeri yalnızca o kulübün üyesine gönderilir.
+  üyelere özel etkinliğin yeri yalnızca o topluluğun üyesine gönderilir.
   Örnek oturumdaki kişinin üyelikleri clubs[].membership alanındadır.
   API bağlanınca bu dosya kalkar; süzmeyi NestJS yapar.
 */

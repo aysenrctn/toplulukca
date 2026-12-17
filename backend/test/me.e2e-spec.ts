@@ -276,7 +276,7 @@ describe('/me', () => {
       expect(response.body).toEqual({
         statusCode: 400,
         code: 'WRONG_CURRENT_PASSWORD',
-        message: 'Mevcut şifreniz hatalı.',
+        message: 'Mevcut şifren hatalı.',
       });
       expect(response.headers['set-cookie']).toBeUndefined();
       await http().get('/api/v1/me').set('Cookie', cookie).expect(200);

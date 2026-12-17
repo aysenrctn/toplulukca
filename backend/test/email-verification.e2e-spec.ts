@@ -11,7 +11,7 @@ const VERIFICATION_TOKEN_INVALID = {
   statusCode: 400,
   code: 'VERIFICATION_TOKEN_INVALID',
   message:
-    'Doğrulama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.',
+    'Doğrulama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.',
 };
 
 describe('e-posta doğrulama', () => {
@@ -64,7 +64,7 @@ describe('e-posta doğrulama', () => {
       const mails = testApp.mail.sentTo(email);
       expect(mails).toHaveLength(1);
       expect(mails[0]).toMatchObject({
-        subject: 'Toplulukça: e-posta adresinizi doğrulayın',
+        subject: 'Toplulukça: e-posta adresini doğrula',
         template: 'email-verification',
         data: { fullName: 'Test Kişi', validForHours: 24 },
       });

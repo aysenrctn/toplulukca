@@ -11,7 +11,7 @@ const RESET_TOKEN_INVALID = {
   statusCode: 400,
   code: 'RESET_TOKEN_INVALID',
   message:
-    'Şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.',
+    'Şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.',
 };
 const OLD_PASSWORD = 'eski-guclu-sifre';
 const NEW_PASSWORD = 'yeni-guclu-sifre';

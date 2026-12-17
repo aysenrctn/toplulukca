@@ -31,12 +31,12 @@ export const mailTemplates: {
     renderLayout({
       fullName,
       paragraphs: [
-        'Toplulukça hesabınız için şifre sıfırlama isteği aldık. Yeni şifrenizi aşağıdaki bağlantıdan belirleyebilirsiniz.',
+        'Toplulukça hesabın için şifre sıfırlama isteği aldık. Yeni şifreni aşağıdaki bağlantıdan belirleyebilirsin.',
       ],
       action: { label: 'Şifremi sıfırla', url: link },
       notes: [
         `Bağlantı ${validForHours} saat geçerlidir ve yalnızca bir kez kullanılabilir.`,
-        'Bu isteği siz yapmadıysanız bu e-postayı yok sayabilirsiniz; şifreniz değişmez.',
+        'Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; şifren değişmez.',
       ],
     }),
 
@@ -44,12 +44,12 @@ export const mailTemplates: {
     renderLayout({
       fullName,
       paragraphs: [
-        "Toplulukça'ya hoş geldiniz. Bu e-posta adresinin size ait olduğunu aşağıdaki bağlantıyla doğrulayın.",
+        "Toplulukça'ya hoş geldin. Bu e-posta adresinin sana ait olduğunu aşağıdaki bağlantıyla doğrula.",
       ],
       action: { label: 'E-posta adresimi doğrula', url: link },
       notes: [
         `Bağlantı ${validForHours} saat geçerlidir ve yalnızca bir kez kullanılabilir.`,
-        "Toplulukça'da hesap açmadıysanız bu e-postayı yok sayabilirsiniz.",
+        "Toplulukça'da hesap açmadıysan bu e-postayı yok sayabilirsin.",
       ],
     }),
 };

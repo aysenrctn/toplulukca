@@ -80,7 +80,7 @@ describe('Topluluklar', () => {
         shortDescription: 'Hafta sonu yürüyüşleri.',
         description: 'Her hafta sonu birlikte yürüyoruz.',
         city: 'İzmir',
-        category: 'doga-spor',
+        category: 'spor-doga',
         brandColor: 'mint',
         audience: 'Herkes',
         joinCondition: 'Başvuru',
@@ -107,7 +107,7 @@ describe('Topluluklar', () => {
         shortDescription: 'Hafta sonu yürüyüşleri.',
         description: 'Her hafta sonu birlikte yürüyoruz.',
         city: 'İzmir',
-        category: 'doga-spor',
+        category: 'spor-doga',
         coverImageUrl: null,
         brandColor: 'mint',
         audience: 'Herkes',
@@ -447,7 +447,9 @@ describe('Topluluklar', () => {
       const untouched = await patch(admin.cookie, community.slug, {}).expect(
         200,
       );
-      expect(untouched.body).toEqual({ applicationQuestions: questions });
+      expect(untouched.body).toMatchObject({
+        applicationQuestions: questions,
+      });
       expect((await reload(community.id)).applicationQuestions).toEqual(
         questions,
       );
@@ -455,7 +457,7 @@ describe('Topluluklar', () => {
       const cleared = await patch(admin.cookie, community.slug, {
         applicationQuestions: [],
       }).expect(200);
-      expect(cleared.body).toEqual({ applicationQuestions: [] });
+      expect(cleared.body).toMatchObject({ applicationQuestions: [] });
       expect((await reload(community.id)).applicationQuestions).toEqual([]);
     });
 
@@ -597,6 +599,199 @@ describe('Topluluklar', () => {
           },
         ],
       });
+    });
+  });
+
+  describe('PATCH /manage/:communitySlug/community (sayfa bilgileri)', () => {
+    it('gönderilen bütün alanları kaydeder; yanıt ve topluluk sayfası yeni hâlini gösterir', async () => {
+      const community = await createCommunity(ds(), {
+        applicationQuestions: [{ id: randomUUID(), text: 'Soru' }],
+      });
+      const admin = await adminOf(community, [CommunityPermission.Community]);
+      const info = {
+        shortDescription: 'Her hafta sonu doğa yürüyüşü.',
+        description: 'İlk paragraf.\n\nİkinci paragraf.',
+        city: 'İzmir',
+        category: 'spor-doga',
+        brandColor: 'mint',
+        audience: 'Yürümeyi seven herkes',
+        joinCondition: 'Başvuru ve onay',
+        meetingFrequency: 'Haftada bir',
+      };
+
+      const response = await patch(admin.cookie, community.slug, {
+        ...info,
+        shortDescription: `  ${info.shortDescription}  `,
+      }).expect(200);
+
+      const expected = {
+        ...info,
+        applicationQuestions: community.applicationQuestions,
+      };
+      expect(response.body).toEqual(expected);
+      const publicPage = await page(community.slug).expect(200);
+      expect(publicPage.body).toMatchObject(expected);
+    });
+
+    it('yalnızca gönderilen alan değişir', async () => {
+      const community = await createCommunity(ds(), {
+        audience: 'Herkes',
+        meetingFrequency: 'Ayda bir',
+      });
+      const admin = await adminOf(community);
+      const before = await reload(community.id);
+
+      await patch(admin.cookie, community.slug, { brandColor: 'pink' }).expect(
+        200,
+      );
+
+      const { updatedAt: _before, ...unchanged } = before;
+      expect(await reload(community.id)).toMatchObject({
+        ...unchanged,
+        brandColor: 'pink',
+      });
+    });
+
+    it('isteğe bağlı satırlar null ya da boş metinle silinir', async () => {
+      const community = await createCommunity(ds(), {
+        audience: 'Herkes',
+        joinCondition: 'Başvuru',
+        meetingFrequency: 'Ayda bir',
+      });
+      const admin = await adminOf(community);
+
+      await patch(admin.cookie, community.slug, {
+        audience: null,
+        joinCondition: '   ',
+      }).expect(200);
+
+      expect(await reload(community.id)).toMatchObject({
+        audience: null,
+        joinCondition: null,
+        meetingFrequency: 'Ayda bir',
+      });
+    });
+
+    it('şehir ve kategori değişince topluluk yeni değerleriyle bulunur, eskileriyle bulunmaz', async () => {
+      const community = await createCommunity(ds(), {
+        name: 'Taşınan Topluluk',
+        city: 'Uşak',
+        category: 'teknoloji',
+      });
+      const admin = await adminOf(community);
+      const found = async (q: string) => {
+        const response = await http()
+          .get('/api/v1/communities')
+          .query({ q })
+          .expect(200);
+        return (response.body as { items: { slug: string }[] }).items.some(
+          (item) => item.slug === community.slug,
+        );
+      };
+      expect(await found('tasinan topluluk usak teknoloji')).toBe(true);
+
+      await patch(admin.cookie, community.slug, {
+        city: 'Iğdır',
+        category: 'denizcilik',
+      }).expect(200);
+
+      expect(await found('TAŞINAN TOPLULUK IĞDIR DENİZCİLİK')).toBe(true);
+      expect(await found('tasinan topluluk usak')).toBe(false);
+    });
+
+    it('aynı anda biri şehri, diğeri kategoriyi değiştirirse ikisi de arama metnine girer', async () => {
+      const community = await createCommunity(ds(), {
+        name: 'Yarış',
+        city: 'Uşak',
+        category: 'teknoloji',
+      });
+      const first = await adminOf(community);
+      const second = await adminOf(community);
+
+      // Satır kilidi olmasaydı ikisi de eski satırı okur, son yazan diğerini ezerdi.
+      for (const [city, category] of [
+        ['Van', 'kariyer'],
+        ['Bolu', 'denizcilik'],
+        ['Kars', 'teknoloji'],
+        ['Ordu', 'kariyer'],
+      ]) {
+        await Promise.all([
+          patch(first.cookie, community.slug, { city }).expect(200),
+          patch(second.cookie, community.slug, { category }).expect(200),
+        ]);
+        expect((await reload(community.id)).searchText).toBe(
+          `yaris ${city.toLowerCase()} ${category}`,
+        );
+      }
+    });
+
+    it('geçersiz değerler 400 döner ve hiçbir alan değişmez', async () => {
+      const community = await createCommunity(ds());
+      const admin = await adminOf(community);
+      const before = await reload(community.id);
+
+      for (const [field, value] of [
+        ['shortDescription', '   '],
+        ['shortDescription', null],
+        ['shortDescription', 'a'.repeat(161)],
+        ['shortDescription', 'iki\nsatır'],
+        ['description', ''],
+        ['description', null],
+        ['description', 'a'.repeat(3001)],
+        ['description', 'nul\u0000karakteri'],
+        ['city', 'Atlantis'],
+        ['city', 'izmir'],
+        ['city', null],
+        ['category', 'Teknoloji'],
+        ['category', null],
+        ['brandColor', '#ff0000'],
+        ['brandColor', null],
+        ['audience', 'a'.repeat(121)],
+        ['joinCondition', 42],
+        ['meetingFrequency', 'nul\u0000'],
+        ['coverImageUrl', 'https://example.com/a.png'],
+        ['searchText', 'elle'],
+      ] as [string, unknown][]) {
+        // Geçerli bir alan da gönderilir: biri hatalıysa hiçbiri kaydedilmemeli.
+        const response = await patch(admin.cookie, community.slug, {
+          ...(field === 'brandColor' ? {} : { brandColor: 'coral' }),
+          [field]: value,
+        }).expect(400);
+        expect(response.body).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          details: [{ field }],
+        });
+      }
+
+      expect(await reload(community.id)).toEqual(before);
+    });
+
+    it('yetkisiz istek değiştiremez: oturumsuz 401, izni olmayan yönetici 403, üye ve başka topluluğun yöneticisi 404', async () => {
+      const community = await createCommunity(ds());
+      const member = await signedIn();
+      await createMembership(ds(), community.id, member.user.id);
+      const otherAdmin = await adminOf(await createCommunity(ds()));
+      const withoutPermission = await adminOf(community, [
+        CommunityPermission.Members,
+      ]);
+      const body = { city: 'Van' };
+
+      await http()
+        .patch(`/api/v1/manage/${community.slug}/community`)
+        .send(body)
+        .expect(401);
+      const denied = await patch(
+        withoutPermission.cookie,
+        community.slug,
+        body,
+      ).expect(403);
+      expect(denied.body).toMatchObject({
+        code: 'COMMUNITY_PERMISSION_REQUIRED',
+      });
+      await patch(member.cookie, community.slug, body).expect(404);
+      await patch(otherAdmin.cookie, community.slug, body).expect(404);
+
+      expect((await reload(community.id)).city).toBe('Balıkesir');
     });
   });
 });

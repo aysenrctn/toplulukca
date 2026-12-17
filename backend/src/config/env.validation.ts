@@ -1,6 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -92,7 +93,7 @@ export class EnvironmentVariables {
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_RESEND_VERIFICATION: number = 3;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_AUTH_IP: number = 300;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_USER: number = 120;
-  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_IP: number = 600;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_IP: number = 3000;
 
   /**
    * E-posta gönderimi (plan 7.13). Varsayılan SMTP'dir ve SMTP_HOST ister. Konsol aktarımı
@@ -127,6 +128,17 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   MAIL_FROM: string = 'Toplulukça <bildirim@toplulukca.localhost>';
+
+  /**
+   * API dokümanı (`/api/docs`). Yalnızca açıkça `true` yazılırsa açılır: NODE_ENV unutulsa
+   * bile canlıda kendiliğinden açık kalmaz. Geliştirme .env örneğinde ve compose'da açıktır.
+   * Metin olarak tutulur; "false" yazısı Boolean'a çevrilince `true` olurdu.
+   */
+  @IsOptional()
+  @IsIn(['true', 'false'], {
+    message: 'SWAGGER_ENABLED true ya da false olmalı',
+  })
+  SWAGGER_ENABLED: 'true' | 'false' = 'false';
 }
 
 export function validateEnv(

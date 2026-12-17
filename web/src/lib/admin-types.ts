@@ -1,0 +1,106 @@
+import type { Category, Tint } from "./types";
+
+/* Yönetim panelinin türleri. Adlar ve değerler backend planıyla aynıdır (docs/backend-plan.md 3.4, 7.4-7.10). */
+
+export type Permission = "MEMBERS" | "EVENTS" | "ANNOUNCEMENTS" | "COMMUNITY" | "ADMINS";
+
+export type ApplicationStatus = "PENDING" | "APPROVED" | "REJECTED";
+/** Yalnızca ad görünür; e-posta ve telefon yöneticiye dönmez. Soru, başvuru anındaki metniyle saklanır. */
+export type Application = {
+  id: string;
+  status: ApplicationStatus;
+  appliedAt: string;
+  decidedAt?: string;
+  fullName: string;
+  answers: { questionId: string; question: string; answer: string }[];
+};
+
+export type Member = { id: string; fullName: string; role: "MEMBER" | "ADMIN"; joinedAt: string };
+
+export type Visibility = "PUBLIC" | "MEMBERS_ONLY";
+
+export type EventRegistration = { id: string; fullName: string; attended: boolean | null };
+export type AdminEvent = {
+  id: string;
+  title: string;
+  description: string;
+  date: string;
+  start: string;
+  end: string;
+  locationType: "IN_PERSON" | "ONLINE";
+  /** Yüz yüze ise yer, çevrim içi ise bağlantı */
+  location: string;
+  capacity: number | null;
+  registrationRule: "OPEN" | "MEMBERS_ONLY";
+  registrationDeadline: string;
+  status: "DRAFT" | "PUBLISHED" | "CANCELLED";
+  cancelReason?: string;
+  registrations: EventRegistration[];
+};
+
+export type AdminAnnouncement = {
+  id: string;
+  title: string;
+  content: string;
+  visibility: Visibility;
+  status: "PUBLISHED" | "UNPUBLISHED";
+  publishedAt: string;
+};
+
+/** `grantedBy`: izni veren üyenin kimliği; null ise platform yöneticisi verdi. */
+export type Grant = { permission: Permission; grantedBy: string | null };
+/** `id` üyelik kimliğidir (Member.id ile aynı). */
+export type Admin = { id: string; fullName: string; grants: Grant[] };
+
+export type CommunityPage = {
+  shortDescription: string;
+  description: string;
+  category: Category;
+  brandColor: Tint;
+  joinCondition: string;
+  meetingFrequency: string;
+};
+
+export type ManagedCommunity = {
+  slug: string;
+  name: string;
+  short: string;
+  /** Oturumdaki kişinin bu topluluktaki üyelik kimliği ve izinleri (/me/managed-communities) */
+  me: string;
+  permissions: Permission[];
+  page: CommunityPage;
+  questions: { id: string; text: string }[];
+  applications: Application[];
+  members: Member[];
+  admins: Admin[];
+  events: AdminEvent[];
+  announcements: AdminAnnouncement[];
+};
+
+/* Platform yöneticisi: topluluğun özel verisi (cevaplar, üyeler, kayıtlar) burada hiç yoktur. */
+export type PlatformCommunity = {
+  id: string;
+  name: string;
+  slug: string;
+  category: Category;
+  shortDescription: string;
+  isActive: boolean;
+  admins: { id: string; fullName: string }[];
+};
+
+export type OpeningRequest = {
+  id: string;
+  requestedAt: string;
+  status: "PENDING" | "OPENED" | "REJECTED";
+  community: string;
+  category: Category;
+  about: string;
+  plans: string;
+  members: number;
+  school: string;
+  official: string;
+  advisor: string;
+  fullName: string;
+  role: string;
+  email: string;
+};

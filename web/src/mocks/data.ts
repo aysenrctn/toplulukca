@@ -1,14 +1,14 @@
 /*
   ÖRNEK VERİDİR.
   Backend API hazır olana kadar sayfaları çalıştırmak için kullanılır.
-  Kulüpler, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştır
+  Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştır
   (ör. "Deniz A."). Gerçek kişi bilgisi eklemeyin.
   API bağlanınca bu klasör yalnızca testlerde ve geliştirmede kullanılacak.
 */
 
 import type { Announcement, Club, Event } from "@/lib/types";
 
-// Az ayrıntılı örnek kulüpler için kısayol
+// Az ayrıntılı örnek topluluklar için kısayol
 function simpleClub(c: Pick<Club, "slug" | "name" | "short" | "initials" | "tint" | "category" | "members" | "summary">): Club {
   return {
     ...c,
@@ -26,10 +26,10 @@ export { TODAY } from "./today";
 export const clubs: Club[] = [
   {
     slug: "yazilim-bilisim",
-    name: "Yazılım ve Bilişim Kulübü",
+    name: "Yazılım ve Bilişim Topluluğu",
     short: "Yazılım ve Bilişim",
     initials: "YB",
-    tint: "pink",
+    tint: "lilac",
     category: "Teknoloji",
     members: 417,
     summary: "Haftalık atölyeler, hackathon'lar ve açık kaynak çalışmaları.",
@@ -45,7 +45,7 @@ export const clubs: Club[] = [
   },
   {
     slug: "robotik",
-    name: "Robotik Kulübü",
+    name: "Robotik Topluluğu",
     short: "Robotik",
     initials: "RB",
     tint: "lilac",
@@ -63,9 +63,9 @@ export const clubs: Club[] = [
   },
   {
     slug: "fotografcilik",
-    name: "Fotoğrafçılık Kulübü",
+    name: "Fotoğrafçılık Topluluğu",
     short: "Fotoğrafçılık",
-    initials: "FK",
+    initials: "FT",
     tint: "peach",
     category: "Sanat ve kültür",
     members: 176,
@@ -83,7 +83,7 @@ export const clubs: Club[] = [
   },
   {
     slug: "dagcilik",
-    name: "Dağcılık ve Doğa Sporları Kulübü",
+    name: "Dağcılık ve Doğa Sporları Topluluğu",
     short: "Dağcılık ve Doğa",
     initials: "DD",
     tint: "sage",
@@ -91,19 +91,19 @@ export const clubs: Club[] = [
     members: 263,
     summary: "Hafta sonu yürüyüşleri, kamp ve tırmanış eğitimleri.",
     about: [
-      "Kapıdağ, Kuş Cenneti ve çevre parkurlarda hafta sonu yürüyüşleri yapıyoruz. Ekipman kulüp odasından ödünç alınabilir.",
+      "Kapıdağ, Kuş Cenneti ve çevre parkurlarda hafta sonu yürüyüşleri yapıyoruz. Ekipman topluluk odasından ödünç alınabilir.",
     ],
     requirement: "Açık başvuru. Kamplara katılmak için temel eğitim gerekli.",
     frequency: "Hafta sonları",
-    room: "Spor Salonu yanı, kulüp odası",
+    room: "Spor Salonu yanı, topluluk odası",
     questions: 2,
     membership: "none",
   },
   {
     slug: "denizcilik",
-    name: "Denizcilik Kulübü",
+    name: "Denizcilik Topluluğu",
     short: "Denizcilik",
-    initials: "DK",
+    initials: "DT",
     tint: "mint",
     category: "Denizcilik",
     members: 198,
@@ -133,9 +133,9 @@ export const clubs: Club[] = [
   },
   {
     slug: "girisimcilik",
-    name: "Girişimcilik Kulübü",
+    name: "Girişimcilik Topluluğu",
     short: "Girişimcilik",
-    initials: "GK",
+    initials: "GT",
     tint: "butter",
     category: "Kariyer",
     members: 148,
@@ -149,10 +149,10 @@ export const clubs: Club[] = [
   },
   {
     slug: "munazara",
-    name: "Münazara Kulübü",
+    name: "Münazara Topluluğu",
     short: "Münazara",
     initials: "MÜ",
-    tint: "sand",
+    tint: "butter",
     category: "Kariyer",
     members: 71,
     summary: "Haftalık münazara pratiği ve üniversiteler arası turnuvalar.",
@@ -165,10 +165,10 @@ export const clubs: Club[] = [
   },
   {
     slug: "tiyatro",
-    name: "Tiyatro Kulübü",
+    name: "Tiyatro Topluluğu",
     short: "Tiyatro",
     initials: "TY",
-    tint: "pink",
+    tint: "peach",
     category: "Sanat ve kültür",
     members: 139,
     summary: "Dönem sonu oyunu, doğaçlama ve diksiyon çalışmaları.",
@@ -179,19 +179,19 @@ export const clubs: Club[] = [
     questions: 1,
     membership: "none",
   },
-  simpleClub({ slug: "siber-guvenlik", name: "Siber Güvenlik Kulübü", short: "Siber Güvenlik", initials: "SG", tint: "sand", category: "Teknoloji", members: 127, summary: "CTF yarışmaları ve güvenlik atölyeleri." }),
-  simpleClub({ slug: "kitap", name: "Kitap Kulübü", short: "Kitap Kulübü", initials: "KK", tint: "butter", category: "Sanat ve kültür", members: 118, summary: "Ayda bir kitap, ayda bir buluşma." }),
-  simpleClub({ slug: "yelken", name: "Yelken Kulübü", short: "Yelken", initials: "YK", tint: "mint", category: "Spor ve doğa", members: 84, summary: "Marmara'da yelken eğitimi ve yarışlar." }),
-  simpleClub({ slug: "satranc", name: "Satranç Kulübü", short: "Satranç", initials: "SK", tint: "lilac", category: "Spor ve doğa", members: 109, summary: "Haftalık turnuvalar ve başlangıç dersleri." }),
-  simpleClub({ slug: "cevre", name: "Çevre Kulübü", short: "Çevre", initials: "ÇK", tint: "sage", category: "Sosyal sorumluluk", members: 88, summary: "Sahil temizliği ve kampüste geri dönüşüm." }),
-  simpleClub({ slug: "muzik", name: "Müzik Kulübü", short: "Müzik", initials: "MK", tint: "coral", category: "Sanat ve kültür", members: 157, summary: "Kampüs konserleri ve enstrüman grupları." }),
+  simpleClub({ slug: "siber-guvenlik", name: "Siber Güvenlik Topluluğu", short: "Siber Güvenlik", initials: "SG", tint: "lilac", category: "Teknoloji", members: 127, summary: "CTF yarışmaları ve güvenlik atölyeleri." }),
+  simpleClub({ slug: "kitap", name: "Kitap Topluluğu", short: "Kitap Topluluğu", initials: "KT", tint: "peach", category: "Sanat ve kültür", members: 118, summary: "Ayda bir kitap, ayda bir buluşma." }),
+  simpleClub({ slug: "yelken", name: "Yelken Topluluğu", short: "Yelken", initials: "YT", tint: "sage", category: "Spor ve doğa", members: 84, summary: "Marmara'da yelken eğitimi ve yarışlar." }),
+  { ...simpleClub({ slug: "satranc", name: "Satranç Topluluğu", short: "Satranç", initials: "ST", tint: "sage", category: "Spor ve doğa", members: 109, summary: "Haftalık turnuvalar ve başlangıç dersleri." }), membership: "admin" },
+  simpleClub({ slug: "cevre", name: "Çevre Topluluğu", short: "Çevre", initials: "ÇT", tint: "coral", category: "Sosyal sorumluluk", members: 88, summary: "Sahil temizliği ve kampüste geri dönüşüm." }),
+  simpleClub({ slug: "muzik", name: "Müzik Topluluğu", short: "Müzik", initials: "MT", tint: "peach", category: "Sanat ve kültür", members: 157, summary: "Kampüs konserleri ve enstrüman grupları." }),
 ];
 
 export const events: Event[] = [
   {
     id: "evt-01",
-    slug: "kulup-tanitim-standi",
-    title: "Kulüp Tanıtım Standı",
+    slug: "topluluk-tanitim-standi",
+    title: "Topluluk Tanıtım Standı",
     club: "toplum-gonulluleri",
     date: "2026-12-08",
     start: "12:00",
@@ -229,7 +229,7 @@ export const events: Event[] = [
     registered: 48,
     description: [
       "Git'i hiç kullanmamış olanlar için uygulamalı bir başlangıç. Depo açmaktan ilk pull request'e kadar adım adım ilerleyeceğiz.",
-      "Atölye sonunda kulübün açık kaynak projesine küçük bir katkı yapmış olacaksınız.",
+      "Atölye sonunda topluluğun açık kaynak projesine küçük bir katkı yapmış olacaksınız.",
     ],
     program: [
       { time: "15:30", text: "Git nedir, neden kullanılır?" },
@@ -280,7 +280,7 @@ export const events: Event[] = [
     capacity: 20,
     registered: 19,
     description: [
-      "Lehim yapmayı ilk kez deneyecekler için. Malzemeler kulüpten, sadece kendinizi getirin.",
+      "Lehim yapmayı ilk kez deneyecekler için. Malzemeler topluluktan, sadece kendinizi getirin.",
     ],
     bring: "Uzun saçlar için toka",
     registration: "none",
@@ -326,7 +326,7 @@ export const events: Event[] = [
     capacity: 30,
     registered: 30,
     description: [
-      "Orta zorlukta, yaklaşık 12 km'lik bir parkur. Ulaşım kulüp tarafından sağlanıyor.",
+      "Orta zorlukta, yaklaşık 12 km'lik bir parkur. Ulaşım topluluk tarafından sağlanıyor.",
     ],
     bring: "Su, yürüyüş ayakkabısı, yağmurluk",
     registration: "none",
@@ -370,7 +370,7 @@ export const announcements: Announcement[] = [
   },
   {
     club: "yazilim-bilisim",
-    title: "Kulüp odası anahtar düzeni",
+    title: "Topluluk odası anahtar düzeni",
     body: "Yalnızca üyeler görebilir.",
     date: "2026-12-05",
     membersOnly: true,
@@ -418,7 +418,7 @@ export const notifications: MockNotification[] = [
   },
   {
     id: "n2",
-    text: "Münazara Kulübü başvurun bu dönem kabul edilmedi.",
+    text: "Münazara Topluluğu başvurun bu dönem kabul edilmedi.",
     club: "munazara",
     href: "/k/munazara",
     date: "2026-12-08",
@@ -426,7 +426,7 @@ export const notifications: MockNotification[] = [
   },
   {
     id: "n3",
-    text: "Yazılım ve Bilişim Kulübü'ne üye oldun.",
+    text: "Yazılım ve Bilişim Topluluğu'na üye oldun.",
     club: "yazilim-bilisim",
     href: "/k/yazilim-bilisim",
     date: "2026-11-21",

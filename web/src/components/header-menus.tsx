@@ -103,7 +103,7 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
                     <ClubMark club={n.club} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className={cx("block text-sm", !n.read && "font-semibold")}>{n.text}</span>
-                      <span className="text-xs text-muted">
+                      <span className="text-sm text-muted">
                         {d.day} {d.month}
                       </span>
                     </span>
@@ -129,7 +129,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
   return (
     <Popover
       label="Hesap menüsü"
-      triggerClass="grid size-11 place-items-center rounded-full bg-lilac text-sm font-semibold text-ink transition-transform active:scale-[0.97]"
+      triggerClass="grid size-11 place-items-center rounded-full border border-line bg-surface text-sm font-semibold text-ink transition-transform active:scale-[0.97]"
       trigger={user.initials}
     >
       {(close) => (
@@ -139,6 +139,20 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
             <span className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-muted" aria-disabled>
               Hesabım <span className="rounded-full bg-line-2 px-2 py-0.5 text-xs font-medium">yakında</span>
             </span>
+            {/* Örnek oturum iki role de sahiptir; API gelince yalnızca yetkisi olana gösterilir */}
+            {[
+              { href: "/yonetim", label: "Topluluk yönetimi" },
+              { href: "/platform", label: "Platform yönetimi" },
+            ].map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={close}
+                className="flex rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-soft"
+              >
+                {l.label}
+              </Link>
+            ))}
             <button
               type="button"
               onClick={() => {

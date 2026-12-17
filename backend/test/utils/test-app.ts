@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module.js';
 import { setupApp } from '../../src/app.setup.js';
 import { MailService } from '../../src/modules/mail/mail.service.js';
+import { setupSwagger } from '../../src/swagger.js';
 import { FakeMailService } from './fake-mail.js';
 
 export interface TestApp {
@@ -17,6 +18,8 @@ export interface TestApp {
 export interface TestAppOptions {
   /** Yalnızca teste özel ek controller'lar (ör. guard'ları sınamak için). */
   controllers?: Type<unknown>[];
+  /** API dokümanını (`/api/docs`) da kurar; main.ts'te olduğu gibi. */
+  swagger?: boolean;
 }
 
 /**
@@ -37,6 +40,9 @@ export async function createTestApp(
 
   const app = moduleRef.createNestApplication<INestApplication<App>>();
   setupApp(app);
+  if (options.swagger) {
+    setupSwagger(app);
+  }
   await app.init();
 
   const dataSource = app.get(DataSource);
