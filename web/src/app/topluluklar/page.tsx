@@ -4,7 +4,7 @@ import { weekOf } from "@/lib/format";
 import { TODAY, clubs, events } from "@/mocks/data";
 import { eventsForViewer } from "@/mocks/viewer";
 
-export const metadata = { title: "Kulüpler" };
+export const metadata = { title: "Topluluklar" };
 
 export default function ClubsPage() {
   const props = { clubs, events: eventsForViewer(events), days: weekOf(TODAY) };

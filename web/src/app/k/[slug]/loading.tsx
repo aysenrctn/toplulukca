@@ -3,7 +3,7 @@ import { WaveHero } from "@/components/wave";
 
 export default function Loading() {
   return (
-    <div role="status" aria-label="Kulüp yükleniyor">
+    <div role="status" aria-label="Topluluk yükleniyor">
       <WaveHero compact tint="sand">
         <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-7">
           <Skeleton className="size-24 shrink-0 rounded-3xl sm:size-28" />

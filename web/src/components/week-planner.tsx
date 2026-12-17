@@ -98,14 +98,14 @@ export function WeekPlanner({
               {list.map((e) => (
                 <EventRow key={e.slug} event={e} club={clubOf(e.club)} />
               ))}
-              {!list.length && <Empty title="Bu gün kampüste kulüp etkinliği yok" />}
+              {!list.length && <Empty title="Bu gün kampüste topluluk etkinliği yok" />}
             </div>
           </section>
         );
       })}
       {!shown.length && (
         <div className="mt-8">
-          <Empty title="Bu hafta kampüste kulüp etkinliği yok" />
+          <Empty title="Bu hafta kampüste topluluk etkinliği yok" />
         </div>
       )}
     </div>
@@ -116,7 +116,7 @@ function Empty({ title }: { title: string }) {
   return (
     <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
       <p className="font-semibold">{title}</p>
-      <p className="mt-1 text-sm text-muted">Başka günlere ve haftalara bakabilir ya da kulüpleri gezebilirsin.</p>
+      <p className="mt-1 text-sm text-muted">Başka günlere ve haftalara bakabilir ya da toplulukları gezebilirsin.</p>
     </div>
   );
 }

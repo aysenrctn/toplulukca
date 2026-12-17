@@ -15,7 +15,7 @@ const SPARKS = [
   Dalgalı başlık: pembe zemin alt kenarda katman katman beyaza karışır, keskin çizgi yoktur.
   Zemin üst menünün arkasına uzanır (menü bu sayfalarda en üstteyken saydamdır, bkz. SiteHeader);
   uzama payı menünün yüksekliğidir: mobilde iki satır, md ve üstünde tek satır.
-  `tint` kulübün rengidir (kulüp ve etkinlik sayfası); `compact` iç sayfaların alçak başlığıdır: yıldız ve yan dalga yoktur, yalnızca alt kenar dalgalıdır.
+  `tint` topluluğun rengidir (topluluk ve etkinlik sayfası); `compact` iç sayfaların alçak başlığıdır: yıldız ve yan dalga yoktur, yalnızca alt kenar dalgalıdır.
 */
 export function WaveHero({
   children,

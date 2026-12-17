@@ -4,7 +4,7 @@ import { Logo } from "./logo";
 import { StandArt } from "./stand-art";
 
 const NAV = [
-  { href: "/kulupler", label: "Kulüpler" },
+  { href: "/topluluklar", label: "Topluluklar" },
   { href: "/bu-hafta", label: "Bu hafta" },
 ];
 

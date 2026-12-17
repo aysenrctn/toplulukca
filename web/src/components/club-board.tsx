@@ -7,7 +7,7 @@ import { institution } from "@/config/institution";
 import { formatDate } from "@/lib/format";
 import type { Category, Club, Event } from "@/lib/types";
 import { TODAY } from "@/mocks/today";
-import { AboutBand, OpenCommunityBand } from "./landing-sections";
+import { AboutIntro, OpenCommunityBand, StepsBand } from "./landing-sections";
 import { Ribbon } from "./ribbon";
 import { useSession } from "./session";
 import { ClubMark, Icon, MembershipPill, buttonClass, categoryTint, cx, tintBg } from "./ui";
@@ -27,7 +27,7 @@ const categories = Object.keys(categoryIcons) as Category[];
 
 const FEATURED = 4;
 
-/* Kalabalıktan aza; önce her kategorinin en kalabalık kulübü gelir ki ilk kartlar çeşitli olsun. */
+/* Kalabalıktan aza; önce her kategorinin en kalabalık topluluğu gelir ki ilk kartlar çeşitli olsun. */
 function featuredFirst(clubs: Club[]) {
   const sorted = [...clubs].sort((a, b) => b.members - a.members);
   const lead = sorted.filter((c, i) => sorted.findIndex((x) => x.category === c.category) === i);
@@ -35,9 +35,9 @@ function featuredFirst(clubs: Club[]) {
 }
 
 /*
-  Kulüp panosu: dalgalı başlık, ilgi alanına göre kulüp kartları, haftanın etkinlikleri.
-  Ziyaretçinin ana sayfası (`landing`) dört kartla başlar, altında haftanın etkinlikleri ve tanıtım vardır;
-  /kulupler kısa başlıkla ve bütün kulüplerle açılır.
+  Topluluk panosu: dalgalı başlık, ilgi alanına göre topluluk kartları, haftanın etkinlikleri.
+  Ziyaretçinin ana sayfası (`landing`) sırayla şunu anlatır: burası ne, nasıl katılırım, hangi topluluklar var, bu hafta ne var;
+  /topluluklar kısa başlıkla ve bütün topluluklarla açılır.
 */
 export function ClubBoard({
   clubs,
@@ -84,16 +84,16 @@ export function ClubBoard({
       className="mt-6 flex max-w-xl items-center gap-3 rounded-full border border-muted bg-surface py-1.5 pr-1.5 pl-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry"
       onSubmit={(e) => {
         e.preventDefault();
-        document.getElementById("kulup-listesi")?.scrollIntoView();
+        document.getElementById("topluluk-listesi")?.scrollIntoView();
       }}
     >
       <Icon name="search" className="size-5 shrink-0 text-muted" />
       <input
         type="search"
-        aria-label="Kulüp ara"
+        aria-label="Topluluk ara"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Kulüp adı ya da ilgi alanı"
+        placeholder="Topluluk adı ya da ilgi alanı"
         className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
       />
       <button type="submit" className={buttonClass("primary")}>
@@ -107,36 +107,48 @@ export function ClubBoard({
       {landing ? (
         <WaveHero>
           <h1 className="max-w-2xl text-4xl leading-[1.04] font-semibold sm:text-6xl">
-            {clubs.length} öğrenci kulübü, <br />
+            {clubs.length} öğrenci topluluğu, <br />
             tek yerde
           </h1>
           <p className="mt-5 max-w-[40ch] text-lg text-ink-2 sm:text-xl">
-            {institution.name} kulüplerini ve etkinliklerini keşfet, ilgini çekene başvur.
+            {institution.name} topluluklarını ve etkinliklerini keşfet, ilgini çekene başvur.
           </p>
           {search}
         </WaveHero>
       ) : (
         <WaveHero compact>
-          <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">Kulüpler</h1>
+          <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">Topluluklar</h1>
           <p className="mt-3 max-w-xl text-lg text-ink-2">
-            {institution.shortName} öğrenci kulüplerine göz at. Kulüp sayfalarını görmek için hesap gerekmez.
+            {institution.shortName} öğrenci topluluklarına göz at. Topluluk sayfalarını görmek için hesap gerekmez.
           </p>
           {search}
         </WaveHero>
       )}
 
-      <section id="kulup-listesi" className={cx("mx-auto max-w-6xl px-5 pt-2", !landing && "pb-20")}>
+      {landing && (
+        <>
+          <AboutIntro
+            categoryCount={categories.length}
+            eventCount={events.filter((e) => days.includes(e.date) && !e.cancelled).length}
+          />
+          <div className="mt-12">
+            <StepsBand />
+          </div>
+        </>
+      )}
+
+      <section id="topluluk-listesi" className={cx("mx-auto max-w-6xl px-5", landing ? "pt-8" : "pt-2 pb-20")}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           {landing ? (
             <div>
               <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">İlgi alanına göre keşfet</h2>
-              <p className="mt-1 text-ink-2">Kulüp sayfalarını ve etkinlikleri hesap açmadan görebilirsin.</p>
+              <p className="mt-1 text-ink-2">Topluluk sayfalarını ve etkinlikleri hesap açmadan görebilirsin.</p>
             </div>
           ) : (
             <h2 className="text-2xl font-semibold">İlgi alanları</h2>
           )}
           <p aria-live="polite" className="text-base font-semibold text-ink-2 tabular-nums">
-            {results.length} kulüp
+            {results.length} topluluk
           </p>
         </div>
 
@@ -161,7 +173,7 @@ export function ClubBoard({
           </ul>
         ) : (
           <div className="mt-6 rounded-2xl border border-dashed border-field p-9 text-center">
-            <p className="text-lg font-semibold">Aramana uyan kulüp bulamadık</p>
+            <p className="text-lg font-semibold">Aramana uyan topluluk bulamadık</p>
             <p className="mt-1 text-ink-2">Başka bir kelime dene ya da filtreleri kaldır.</p>
             <button
               type="button"
@@ -183,12 +195,12 @@ export function ClubBoard({
               aria-expanded={showAll}
               onClick={() => {
                 // Liste kısalınca sayfa aşağıda kalmasın, listenin başına dönülür.
-                if (showAll) document.getElementById("kulup-listesi")?.scrollIntoView();
+                if (showAll) document.getElementById("topluluk-listesi")?.scrollIntoView();
                 setShowAll(!showAll);
               }}
               className={buttonClass("outline")}
             >
-              {showAll ? "Daha az göster" : `${clubs.length} kulübün tamamını göster`}
+              {showAll ? "Daha az göster" : `${clubs.length} topluluğun tamamını göster`}
             </button>
           </p>
         )}
@@ -203,14 +215,9 @@ export function ClubBoard({
       {landing && (
         <>
           <WeekList events={week} clubs={clubs} className="pt-10" />
-          <div className="mt-15">
-            <AboutBand
-              clubCount={clubs.length}
-              categoryCount={categories.length}
-              eventCount={events.filter((e) => days.includes(e.date) && !e.cancelled).length}
-            />
+          <div className="mt-16">
+            <OpenCommunityBand />
           </div>
-          <OpenCommunityBand />
         </>
       )}
     </main>
@@ -222,7 +229,7 @@ function ClubCard({ club, next, loggedIn }: { club: Club; next?: Event; loggedIn
   const date = next && formatDate(next.date);
   return (
     <article className="relative flex h-full gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-berry sm:flex-col sm:gap-0 sm:p-5">
-      {/* Renk yalnızca işarette: kart beyaz kalır, kulüp yine de rengiyle tanınır */}
+      {/* Renk yalnızca işarette: kart beyaz kalır, topluluk yine de rengiyle tanınır */}
       <ClubMark club={club} size="lg" />
       {loggedIn && (
         <div className="absolute top-5 right-5 max-sm:hidden">
@@ -369,7 +376,7 @@ function Chip({
   );
 }
 
-/* /kulupler?q=...: üst menüdeki aramadan gelen sözcükle açılır */
+/* /topluluklar?q=...: üst menüdeki aramadan gelen sözcükle açılır */
 export function SearchedClubBoard(props: { clubs: Club[]; events: Event[]; days: string[] }) {
   const q = useSearchParams().get("q") ?? "";
   return <ClubBoard key={q} {...props} initialQuery={q} />;

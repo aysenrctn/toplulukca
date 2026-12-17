@@ -12,7 +12,7 @@ const CLUBS = [
   "Müzik",
   "Satranç",
 ];
-// Üst şeritteki kulüplerin yaptığı işler
+// Üst şeritteki toplulukların yaptığı işler
 const ACTIVITIES = [
   "Kodlama atölyesi",
   "Doğa yürüyüşü",

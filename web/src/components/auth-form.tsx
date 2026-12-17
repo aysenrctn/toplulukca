@@ -47,7 +47,7 @@ const copy = {
   },
   signup: {
     title: "Hesap aç",
-    lead: "Kulüplere başvurmak ve etkinliklere kayıt olmak için.",
+    lead: "Topluluklara başvurmak ve etkinliklere kayıt olmak için.",
     submit: "Hesabımı aç",
   },
   reset: {

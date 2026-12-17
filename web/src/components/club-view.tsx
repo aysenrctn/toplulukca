@@ -44,7 +44,7 @@ export function ClubView({
   return (
     <>
       <main>
-        {/* Başlık kulübün kendi renginde */}
+        {/* Başlık topluluğun kendi renginde */}
         <WaveHero compact tint={club.tint}>
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-7">
             <ClubMark club={club} size="xl" onTint />
@@ -76,7 +76,7 @@ export function ClubView({
               <dl className="mt-6 space-y-3 border-t border-line-2 pt-5 text-sm">
                 <Fact label="Kimler katılabilir">{club.requirement}</Fact>
                 <Fact label="Ne sıklıkla">{club.frequency}</Fact>
-                <Fact label="Kulüp odası">{club.room}</Fact>
+                <Fact label="Topluluk odası">{club.room}</Fact>
               </dl>
 
             </div>
@@ -84,10 +84,10 @@ export function ClubView({
 
           {/* Sağ: sekmeler */}
           <section className="min-w-0">
-            <h2 className="sr-only">Kulübün içeriği</h2>
+            <h2 className="sr-only">Topluluğun içeriği</h2>
             <div
               role="tablist"
-              aria-label="Kulüp sayfası bölümleri"
+              aria-label="Topluluk sayfası bölümleri"
               className="flex gap-6 border-b border-line"
               onKeyDown={(e) => {
                 // Sekmeler arasında ok tuşları, Home ve End ile gezinme
@@ -175,7 +175,7 @@ export function ClubView({
                       </span>
                       <div>
                         <p className="font-semibold">Üyelere özel bir duyuru</p>
-                        <p className="text-sm text-muted">Kulübe katılınca okuyabilirsin.</p>
+                        <p className="text-sm text-muted">Topluluğa katılınca okuyabilirsin.</p>
                       </div>
                     </div>
                   ) : (
@@ -205,7 +205,7 @@ export function ClubView({
         </div>
       </main>
 
-      {prompt && <AuthPrompt club={club} action="Kulübe başvurmak" onClose={() => setPrompt(false)} />}
+      {prompt && <AuthPrompt club={club} action="Topluluğa başvurmak" onClose={() => setPrompt(false)} />}
 
       {applying && (
         <ApplyDialog
@@ -262,10 +262,10 @@ function JoinArea({
     return (
       <>
         <button type="button" onClick={onJoin} className={cx(buttonClass("primary", "lg"), "w-full")}>
-          Kulübe katıl
+          Topluluğa katıl
         </button>
         <p className="mt-2.5 text-center text-sm text-muted">
-          {club.questions > 0 && `Başvuruda ${club.questions} kısa soru var. `}Kulübün yöneticileri onaylayınca üye olursun.
+          {club.questions > 0 && `Başvuruda ${club.questions} kısa soru var. `}Topluluğun yöneticileri onaylayınca üye olursun.
         </p>
       </>
     );
@@ -286,12 +286,12 @@ function JoinArea({
     return (
       <div>
         <p className="font-semibold text-no">Başvurun bu dönem kabul edilmedi</p>
-        <p className="mt-1 text-sm text-ink-2">Kulübün etkinliklerine herkese açık olanlardan katılmaya devam edebilirsin.</p>
+        <p className="mt-1 text-sm text-ink-2">Topluluğun etkinliklerine herkese açık olanlardan katılmaya devam edebilirsin.</p>
       </div>
     );
   return (
     <div>
-      <p className="font-semibold text-lead">Bu kulübün yöneticisisin</p>
+      <p className="font-semibold text-lead">Bu topluluğun yöneticisisin</p>
       <button type="button" disabled className={cx(buttonClass("dark", "sm"), "mt-3")}>
         Yönetim paneli
       </button>
@@ -307,14 +307,14 @@ function sentOn(iso: string) {
   return `${d.day} ${d.month} tarihinde`;
 }
 
-/* Kulüpten ayrılmak geri alınamaz bir işlem: önce onay */
+/* Topluluktan ayrılmak geri alınamaz bir işlem: önce onay */
 function MemberBox({ onLeave }: { onLeave: () => void }) {
   const [confirming, setConfirming] = useState(false);
   if (confirming)
     return (
       <div role="alertdialog" aria-labelledby="leave-title">
         <p id="leave-title" className="font-semibold">
-          Kulüpten ayrılmak istediğine emin misin?
+          Topluluktan ayrılmak istediğine emin misin?
         </p>
         <p className="mt-1 text-sm text-ink-2">Tekrar katılmak istersen yeniden başvurman gerekir.</p>
         <div className="mt-3 flex gap-2">
@@ -330,7 +330,7 @@ function MemberBox({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <p className="flex items-center gap-2 font-semibold text-ok">
-        <Icon name="check" /> Bu kulübün üyesisin
+        <Icon name="check" /> Bu topluluğun üyesisin
       </p>
       <button
         type="button"
@@ -347,12 +347,12 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
-  // Plan 13.1 #1: kulüp 0-5 soru ekler, hepsi zorunlu, cevap en çok 1000 karakter.
-  // Sorusu olmayan kulüpte hiçbir şey sorulmaz.
+  // Plan 13.1 #1: topluluk 0-5 soru ekler, hepsi zorunlu, cevap en çok 1000 karakter.
+  // Sorusu olmayan toplulukta hiçbir şey sorulmaz.
   const questions = [
     "Bölümün ve sınıfın?",
-    "Kulüpte en çok neyle ilgilenmek istersin?",
-    "Daha önce benzer bir kulüpte yer aldın mı?",
+    "Toplulukta en çok neyle ilgilenmek istersin?",
+    "Daha önce benzer bir toplulukta yer aldın mı?",
   ].slice(0, club.questions);
 
   return (
@@ -382,7 +382,7 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
           }}
         >
           {questions.length === 0 && (
-            <p className="text-ink-2">Bu kulüp başvuruda soru sormuyor. Başvurun, adınla birlikte kulübün yöneticilerine iletilir.</p>
+            <p className="text-ink-2">Bu topluluk başvuruda soru sormuyor. Başvurun, adınla birlikte topluluğun yöneticilerine iletilir.</p>
           )}
           {questions.map((q, i) => (
             <label key={q} className="block">
@@ -399,7 +399,7 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
           ))}
           <p className="text-sm text-muted">
             {questions.length > 0 &&
-              "Cevaplarını yalnızca bu kulübün yöneticileri görür. Sağlık bilgisi gibi hassas bilgiler yazma. "}
+              "Cevaplarını yalnızca bu topluluğun yöneticileri görür. Sağlık bilgisi gibi hassas bilgiler yazma. "}
             Önizleme: başvuru henüz bir sunucuya gönderilmez,
             durum yalnızca bu sayfada değişir.
           </p>

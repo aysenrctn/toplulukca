@@ -18,7 +18,7 @@ type Props = {
   announcements: Announcement[];
 };
 
-/* Ana sayfa: ziyaretçi önce kulüpleri görür, giriş yapmış öğrenci kendi haftasını. */
+/* Ana sayfa: ziyaretçi önce toplulukları görür, giriş yapmış öğrenci kendi haftasını. */
 export function HomeView(props: Props) {
   const { loggedIn } = useSession();
   if (!loggedIn) {
@@ -61,7 +61,7 @@ export function AgendaView({
           <div>
             <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">{title}</h1>
             <p className="mt-3 max-w-xl text-lg text-ink-2">
-              {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} kulüp etkinliği
+              {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} topluluk etkinliği
               var.{!loggedIn && " Göz atmak için hesap gerekmez."}
             </p>
           </div>
@@ -110,7 +110,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
       <div className="rounded-2xl bg-pink p-5">
         <p className="font-display text-xl leading-snug font-semibold">Başvuru ve kayıt için hesap gerekir</p>
         <ol className="mt-4 space-y-2 text-sm text-ink-2">
-          {["Hesabını aç", "Kulübe başvur ya da etkinliğe kayıt ol", "Sonucu hesabından takip et"].map((t, i) => (
+          {["Hesabını aç", "Topluluğa başvur ya da etkinliğe kayıt ol", "Sonucu hesabından takip et"].map((t, i) => (
             <li key={t} className="flex items-center gap-2.5">
               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-surface text-xs font-medium text-ink-2 tabular-nums">
                 {i + 1}
@@ -132,9 +132,9 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
 
       <section>
         <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-lg font-semibold">Kalabalık kulüpler</h2>
-          <Link href="/kulupler" className="text-sm font-medium text-berry hover:underline">
-            Tüm kulüpler
+          <h2 className="font-display text-lg font-semibold">Kalabalık topluluklar</h2>
+          <Link href="/topluluklar" className="text-sm font-medium text-berry hover:underline">
+            Tüm topluluklar
           </Link>
         </div>
         <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line">
@@ -188,7 +188,7 @@ function MemberAside({
       )}
 
       <section>
-        <h2 className="font-display text-lg font-semibold">Kulüplerin</h2>
+        <h2 className="font-display text-lg font-semibold">Toplulukların</h2>
         <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line">
           {mine.map((c) => (
             <li key={c.slug}>
@@ -202,12 +202,12 @@ function MemberAside({
         </ul>
       </section>
 
-      <NewsList title="Kulüplerinden duyurular" items={news} clubs={clubs} />
+      <NewsList title="Topluluklarından duyurular" items={news} clubs={clubs} />
 
       <section>
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-lg font-semibold">Henüz tanışmadıkların</h2>
-          <Link href="/kulupler" className="text-sm font-medium text-berry hover:underline">
+          <Link href="/topluluklar" className="text-sm font-medium text-berry hover:underline">
             Tümü
           </Link>
         </div>

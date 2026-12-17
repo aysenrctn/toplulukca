@@ -22,14 +22,14 @@ export function SiteFooter() {
           <p className="mt-3 text-xs">Gizlilik ve KVKK aydınlatma metni yayından önce eklenecek.</p>
         </div>
         <nav aria-label="Alt menü" className="flex flex-wrap gap-x-6 text-sm sm:-mt-2.5 font-medium">
-          <Link href="/kulupler" className={link}>
-            Kulüpler
+          <Link href="/topluluklar" className={link}>
+            Topluluklar
           </Link>
           <Link href="/bu-hafta" className={link}>
             Bu hafta
           </Link>
           <Link href="/topluluk-ac" className={link}>
-            Kulüp aç
+            Topluluk aç
           </Link>
           <a href="https://github.com/aysenrctn/toplulukca" className={link}>
             Kaynak kodu

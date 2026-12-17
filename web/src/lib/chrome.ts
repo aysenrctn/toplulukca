@@ -5,4 +5,4 @@ export const isAuthPath = (path: string) => ["/giris", "/kayit", "/sifre-sifirla
 
 // Dalgalı başlıkla açılan sayfalar: en üstteyken üst menü saydamdır, pembe zemin arkasından geçer.
 export const isWavePath = (path: string) =>
-  ["/", "/kulupler", "/topluluk-ac", "/bu-hafta"].includes(path) || path.startsWith("/k/") || path.startsWith("/e/");
+  ["/", "/topluluklar", "/topluluk-ac", "/bu-hafta"].includes(path) || path.startsWith("/k/") || path.startsWith("/e/");

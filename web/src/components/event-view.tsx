@@ -44,11 +44,11 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
   return (
     <>
       <main>
-        {/* Başlık kulübün kendi renginde */}
+        {/* Başlık topluluğun kendi renginde */}
         <WaveHero compact tint={club.tint}>
           <nav aria-label="Konum" className="flex items-center gap-2 text-sm text-ink-2">
-            <Link href="/kulupler" className="hover:underline">
-              Kulüpler
+            <Link href="/topluluklar" className="hover:underline">
+              Topluluklar
             </Link>
             <span aria-hidden>/</span>
             <Link href={`/k/${club.slug}`} className="hover:underline">
@@ -287,7 +287,7 @@ function MainAction({
         <button type="button" disabled className={cx(buttonClass("outline", size), wide)}>
           Yalnızca üyeler kayıt olabilir
         </button>
-        <p className="mt-2 text-sm text-ink-2">Bu etkinliğe kayıt için önce kulübe üye olmalısın.</p>
+        <p className="mt-2 text-sm text-ink-2">Bu etkinliğe kayıt için önce topluluğa üye olmalısın.</p>
       </div>
     );
   return compact ? <Pill tone="no">İptal edildi</Pill> : null;
