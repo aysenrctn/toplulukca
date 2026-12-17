@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
-import { EMAIL, shortDate, toSlug } from "@/lib/admin";
+import { EMAIL, SHORT_DESCRIPTION_MAX_LENGTH, shortDate, toSlug } from "@/lib/admin";
 import type { OpeningRequest, PlatformCommunity } from "@/lib/admin-types";
 import type { Category } from "@/lib/types";
 import { categoryTint, cx } from "../ui";
@@ -133,6 +133,13 @@ const slugError = (slug: string, others: PlatformCommunity[]) => {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return "Yalnızca küçük harf, rakam ve kısa çizgi kullan. Örnek: robotik";
   return others.some((c) => c.slug === slug) ? "Bu adres başka bir toplulukta kullanılıyor." : "";
 };
+/* Talepteki anlatım 1000 karaktere kadar olabilir; forma hazır geldiği için maxLength onu kesmez. */
+const shortDescriptionError = (v: string) => {
+  if (!v) return "Kısa tanıtımı yaz.";
+  return v.length > SHORT_DESCRIPTION_MAX_LENGTH
+    ? `En fazla ${SHORT_DESCRIPTION_MAX_LENGTH} karakter olabilir, şu an ${v.length}. Kısalt.`
+    : "";
+};
 const emailError = (v: string) => {
   if (!v) return "Yöneticinin e-postasını yaz.";
   return EMAIL.test(v) ? "" : "Bu e-posta adresi eksik görünüyor. Örnek: ad@ornek.com";
@@ -170,7 +177,7 @@ function NewCommunityForm({ request }: { request?: OpeningRequest }) {
       name: v.name.trim() ? "" : "Topluluğun adını yaz.",
       slug: slugError(v.slug, communities),
       category: v.category ? "" : "Kategori seç.",
-      shortDescription: v.shortDescription.trim() ? "" : "Kısa tanıtımı yaz.",
+      shortDescription: shortDescriptionError(v.shortDescription.trim()),
       email: emailError(v.email.trim()),
     };
     setErrors(next);
@@ -251,7 +258,7 @@ function NewCommunityForm({ request }: { request?: OpeningRequest }) {
               name="shortDescription"
               label="Kısa tanıtım"
               rows={2}
-              maxLength={160}
+              maxLength={SHORT_DESCRIPTION_MAX_LENGTH}
               value={v.shortDescription}
               error={errors.shortDescription}
               onChange={(e) => set({ shortDescription: e.target.value })}

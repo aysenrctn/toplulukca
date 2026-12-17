@@ -32,6 +32,7 @@ export function Applications() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [notice, setNotice] = useNotice();
   const detail = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
 
   const of = (s: ApplicationStatus) =>
     community.applications
@@ -47,6 +48,12 @@ export function Applications() {
     if (openId) detail.current?.focus();
   }, [openId]);
 
+  // Basılan düğme ekrandan kalkar; klavye ve ekran okuyucu sayfanın başına düşmesin.
+  const backToList = () => {
+    setOpenId(null);
+    top.current?.focus({ preventScroll: true });
+  };
+
   const decide = (a: Application, decision: "APPROVED" | "REJECTED") => {
     update((c) => ({
       applications: c.applications.map((x) => (x.id === a.id ? { ...x, status: decision, decidedAt: TODAY } : x)),
@@ -55,12 +62,12 @@ export function Applications() {
           ? [...c.members, { id: newId(), fullName: a.fullName, role: "MEMBER", joinedAt: TODAY }]
           : c.members,
     }));
-    setOpenId(null);
+    backToList();
     setNotice(decision === "APPROVED" ? `${a.fullName} üye oldu.` : `${a.fullName} için başvuru reddedildi.`);
   };
 
   return (
-    <>
+    <div ref={top} tabIndex={-1} className="outline-none">
       <PageHead title="Başvurular" />
       {notice}
       <Filter
@@ -106,14 +113,14 @@ export function Applications() {
             ))}
           </ul>
           <div ref={detail} tabIndex={-1} className={cx("p-5 outline-none sm:p-7", !openId && "max-lg:hidden")}>
-            <button type="button" onClick={() => setOpenId(null)} className={cx(btn("quiet"), "mb-2 lg:hidden")}>
+            <button type="button" onClick={backToList} className={cx(btn("quiet"), "mb-2 lg:hidden")}>
               Listeye dön
             </button>
             <ApplicationDetail key={open.id} app={open} onDecide={(d) => decide(open, d)} />
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -134,8 +141,8 @@ function ApplicationDetail({ app, onDecide }: { app: Application; onDecide: (d: 
             <dd className="mt-1 text-base wrap-anywhere">{x.answer}</dd>
           </div>
         ))}
-        {!app.answers.length && <p className="text-ink-2">Başvuru sırasında topluluğun sorusu yoktu.</p>}
       </dl>
+      {!app.answers.length && <p className="text-ink-2">Başvuru sırasında topluluğun sorusu yoktu.</p>}
       {app.status === "PENDING" && (
         <div className="mt-8">
           {rejecting ? (

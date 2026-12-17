@@ -127,6 +127,10 @@ const ORDER: (keyof EventDraft)[] = [
   "registrationDeadline",
 ];
 
+/* Yalnızca formun alanları: yoklama ya da durum formdaki eski kopyayla ezilmesin */
+const draftOf = (e: AdminEvent) =>
+  Object.fromEntries((Object.keys(EMPTY) as (keyof EventDraft)[]).map((k) => [k, e[k]])) as EventDraft;
+
 function useEvent(id: string) {
   return useCommunity().community.events.find((e) => e.id === id);
 }
@@ -147,7 +151,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
   const { base, update } = useCommunity();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  const [v, setV] = useState<EventDraft>(event ?? EMPTY);
+  const [v, setV] = useState<EventDraft>(event ? draftOf(event) : EMPTY);
   const [errors, setErrors] = useState<ReturnType<typeof validateEvent>>({});
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
@@ -155,7 +159,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
 
   const registered = event?.registrations.length ?? 0;
   const live = event?.status === "PUBLISHED";
-  const locked = !!event && (event.status === "CANCELLED" || event.date <= TODAY);
+  const locked = !!event && (event.status === "CANCELLED" || event.date < TODAY);
   // Yalnızca tarih, saat ya da yer değişince kayıtlılara bildirim gider (plan 7.7).
   const notifies =
     live &&
@@ -223,7 +227,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
         <p className="mb-6 max-w-prose text-ink-2">
           {event.status === "CANCELLED"
             ? `Bu etkinlik iptal edildi.${event.cancelReason ? ` Neden: ${event.cancelReason}` : ""}`
-            : "Günü gelen ya da geçen etkinlik değiştirilemez."}
+            : "Geçmiş etkinlik değiştirilemez."}
         </p>
       )}
 
@@ -348,7 +352,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
                     name="reason"
                     label="Neden"
                     optional
-                    hint="Kayıtlılar görür."
+                    hint="Etkinlik sayfasında herkes görür. Kişisel bilgi yazma."
                     autoFocus
                     maxLength={300}
                     value={reason}
@@ -505,7 +509,7 @@ export function Registrations({ id }: { id: string }) {
                         // İkinci basış işareti kaldırır
                         onClick={() => mark(r.id, r.attended === o.value ? null : o.value)}
                         className={cx(
-                          "h-10 rounded-lg border px-3.5 text-sm transition-colors",
+                          "h-10 rounded-lg border px-3.5 text-sm transition-colors pointer-coarse:h-11",
                           r.attended !== o.value && "border-transparent text-muted hover:bg-line-2 hover:text-ink",
                           // Gelen dolu, gelmeyen yalnızca çerçeveli: uzun listede bir bakışta ayrılır
                           r.attended === o.value &&

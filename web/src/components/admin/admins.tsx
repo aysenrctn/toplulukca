@@ -9,7 +9,7 @@ import { Avatar, PageHead, Panel, SelectField, Table, btn, focusFirst, td, useNo
 
 /*
   Yöneticiler (plan 3.4): her yönetici görür, değiştirmek ADMINS izni ister. Kurallar:
-  kimse kendisinde olmayan izni veremez; izni yalnızca veren geri alır; bütün izinleri alınan kişi üyeliğe döner.
+  kimse kendisinde olmayan izni veremez; izni veren geri alır, veren artık yönetici değilse ADMINS izni olan (karar #21); bütün izinleri alınan üyeliğe döner.
 */
 export function Admins() {
   const { community, can, update } = useCommunity();
@@ -122,7 +122,8 @@ export function Admins() {
             ))}
           </Table>
           <p className="mt-4 max-w-prose text-sm text-ink-2">
-            Bir izni yalnızca veren kişi geri alabilir. Platformun verdiği izinleri platform yöneticisi değiştirir.
+            Bir izni yalnızca veren kişi geri alabilir; o kişi artık yönetici değilse “Yöneticiler” izni olan herkes geri
+            alabilir. Platformun verdiği izinleri platform yöneticisi değiştirir.
           </p>
         </>
       )}
@@ -148,10 +149,14 @@ function PermissionList({
       <div className="mt-2 divide-y divide-line-2 border-y border-line-2">
         {PERMISSIONS.map((p) => {
           const given = admin?.grants.find((g) => g.permission === p.key);
+          // Veren ayrıldıysa izin sahipsiz kalmaz; bu formu açan zaten ADMINS iznine sahiptir.
+          const orphan = !!given?.grantedBy && !community.admins.some((a) => a.id === given.grantedBy);
           // Verilmişse yalnızca veren geri alır; verilmemişse yalnızca o izne sahip olan verir.
-          const locked = given ? given.grantedBy !== community.me : !can(p.key);
+          const locked = given ? given.grantedBy !== community.me && !orphan : !can(p.key);
           const note = !locked
-            ? p.does
+            ? orphan
+              ? `${p.does}. Veren kişi artık yönetici değil, sen geri alabilirsin.`
+              : p.does
             : given
               ? `${given.grantedBy === null ? "Platform" : nameOf?.(given.grantedBy)} verdi, sen geri alamazsın.`
               : "Sende olmadığı için veremezsin.";

@@ -206,7 +206,7 @@ export function ManageFrame({ children }: { children: ReactNode }) {
             aria-label="Yönettiğin topluluk"
             value={community.slug}
             onChange={(e) => router.push(`/yonetim/${e.target.value}`)}
-            className="h-10 w-full rounded-lg border border-field bg-soft px-2.5 text-sm font-medium"
+            className="h-11 w-full rounded-lg border border-field bg-soft px-2.5 text-sm font-medium"
           >
             {all.map((c) => (
               <option key={c.slug} value={c.slug}>

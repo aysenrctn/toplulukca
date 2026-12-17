@@ -11,6 +11,7 @@ export const PERMISSIONS: { key: Permission; label: string; does: string }[] = [
 
 export const MAX_QUESTIONS = 5;
 export const QUESTION_MAX_LENGTH = 200;
+export const SHORT_DESCRIPTION_MAX_LENGTH = 160;
 
 export const shortDate = (iso: string) => {
   const d = formatDate(iso);
@@ -36,7 +37,8 @@ export function validateEvent(e: EventDraft, registered: number, today: string) 
   if (!e.title.trim()) errors.title = "Etkinliğin adını yaz.";
   if (!e.description.trim()) errors.description = "Etkinliği bir iki cümleyle anlat.";
   if (!e.date) errors.date = "Tarih seç.";
-  else if (e.date <= today) errors.date = "Tarih bugünden sonra olmalı.";
+  // Bugünse başlangıç saatinin geçip geçmediğine sunucu kendi saatiyle bakar.
+  else if (e.date < today) errors.date = "Geçmiş bir tarih seçilemez.";
   if (!e.start) errors.start = "Başlangıç saatini yaz.";
   if (!e.end) errors.end = "Bitiş saatini yaz.";
   else if (e.start && e.end <= e.start) errors.end = "Bitiş, başlangıçtan sonra olmalı.";

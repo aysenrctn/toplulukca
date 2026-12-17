@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { MAX_QUESTIONS, QUESTION_MAX_LENGTH } from "@/lib/admin";
+import { MAX_QUESTIONS, QUESTION_MAX_LENGTH, SHORT_DESCRIPTION_MAX_LENGTH } from "@/lib/admin";
 import type { CommunityPage } from "@/lib/admin-types";
 import type { Category, Tint } from "@/lib/types";
 import { categoryTint, cx, tintBg } from "../ui";
@@ -83,7 +83,7 @@ function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "
               <TextField
                 label="Kısa tanıtım"
                 hint="Topluluk kartında görünür."
-                maxLength={160}
+                maxLength={SHORT_DESCRIPTION_MAX_LENGTH}
                 {...text("shortDescription")}
               />
               <TextArea label="Tanıtım" rows={6} maxLength={3000} {...text("description")} />

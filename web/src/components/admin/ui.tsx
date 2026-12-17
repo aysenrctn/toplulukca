@@ -11,7 +11,7 @@ import { Icon, cx, type IconName } from "../ui";
 
 export function btn(kind: "main" | "plain" | "quiet" = "plain") {
   return cx(
-    "inline-flex h-10 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex h-10 pointer-coarse:h-11 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50",
     kind === "main" && "bg-berry px-4 text-on-accent hover:bg-berry-dark",
     kind === "plain" && "border border-field px-4 hover:border-ink hover:bg-line-2",
     kind === "quiet" && "text-ink-2 underline underline-offset-4 hover:text-ink",
@@ -368,7 +368,7 @@ export function RadioField<T extends string>({
       <legend className="text-sm font-medium">{legend}</legend>
       <div className="mt-1 flex flex-wrap gap-x-6">
         {options.map((o) => (
-          <label key={o.value} className="flex min-h-10 items-center gap-2.5">
+          <label key={o.value} className="flex min-h-10 items-center gap-2.5 pointer-coarse:min-h-11">
             <input
               type="radio"
               name={name}

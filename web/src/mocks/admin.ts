@@ -174,10 +174,11 @@ const robotik: ManagedCommunity = {
     application("ap-7", "Derin M.", "2026-11-27", ["Emin değilim.", "Hayır."], { status: "REJECTED", decidedAt: "2026-11-29" }),
   ],
   members: makeMembers("rb", 93, 4, [currentUser.name, "Okan E.", "Ece A."]),
+  // "rb-a0" yöneticilikten ayrılmış biridir: verdiği izni ADMINS izni olan geri alabilir (karar #21)
   admins: [
     { id: "rb-a1", fullName: currentUser.name, grants: (["MEMBERS", "EVENTS", "ANNOUNCEMENTS", "COMMUNITY", "ADMINS"] as const).map((permission) => ({ permission, grantedBy: null })) },
     { id: "rb-a2", fullName: "Okan E.", grants: [{ permission: "MEMBERS", grantedBy: null }, { permission: "EVENTS", grantedBy: "rb-a1" }, { permission: "ADMINS", grantedBy: null }] },
-    { id: "rb-a3", fullName: "Ece A.", grants: [{ permission: "ANNOUNCEMENTS", grantedBy: "rb-a1" }, { permission: "EVENTS", grantedBy: "rb-a2" }] },
+    { id: "rb-a3", fullName: "Ece A.", grants: [{ permission: "ANNOUNCEMENTS", grantedBy: "rb-a1" }, { permission: "EVENTS", grantedBy: "rb-a2" }, { permission: "MEMBERS", grantedBy: "rb-a0" }] },
   ],
   events: robotikEvents,
   announcements: [
