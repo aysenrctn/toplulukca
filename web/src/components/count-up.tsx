@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-const DURATION = 1200;
+const DURATION = 1600;
+const format = new Intl.NumberFormat("tr-TR").format;
 
 /*
   Sayı ekrana ilk girdiğinde sıfırdan değerine sayar, bir kez.
@@ -13,8 +14,6 @@ export function CountUp({ value }: { value: number }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // Sayfa açıldığında zaten görünüyorsa sayıyı geri sarmayız.
-    if (el.getBoundingClientRect().top < window.innerHeight) return;
     el.textContent = "0";
     let frame = 0;
     const observer = new IntersectionObserver(
@@ -24,26 +23,27 @@ export function CountUp({ value }: { value: number }) {
         const start = performance.now();
         const tick = (now: number) => {
           const t = Math.min(Math.max((now - start) / DURATION, 0), 1);
-          el.textContent = String(Math.round(value * (1 - (1 - t) ** 3)));
+          el.textContent = format(Math.round(value * (1 - (1 - t) ** 3)));
           if (t < 1) frame = requestAnimationFrame(tick);
         };
         frame = requestAnimationFrame(tick);
       },
-      { threshold: 0.6 },
+      // Ekranın alt kenarında değil, rahat görünür hâle gelince başlar; yoksa artış kaçırılır.
+      { threshold: 0.6, rootMargin: "0px 0px -20% 0px" },
     );
     observer.observe(el);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      el.textContent = String(value);
+      el.textContent = format(value);
     };
   }, [value]);
   return (
     <>
       <span ref={ref} aria-hidden>
-        {value}
+        {format(value)}
       </span>
-      <span className="sr-only">{value}</span>
+      <span className="sr-only">{format(value)}</span>
     </>
   );
 }

@@ -107,7 +107,7 @@ export function ClubBoard({
       {landing ? (
         <WaveHero>
           <h1 className="max-w-2xl text-4xl leading-[1.04] font-semibold sm:text-6xl">
-            {clubs.length} öğrenci topluluğu, <br />
+            Öğrenci toplulukları <br />
             tek yerde
           </h1>
           <p className="mt-5 max-w-[40ch] text-lg text-ink-2 sm:text-xl">
@@ -127,10 +127,7 @@ export function ClubBoard({
 
       {landing && (
         <>
-          <AboutIntro
-            categoryCount={categories.length}
-            eventCount={events.filter((e) => days.includes(e.date) && !e.cancelled).length}
-          />
+          <AboutIntro />
           <div className="mt-12">
             <StepsBand />
           </div>
@@ -200,7 +197,7 @@ export function ClubBoard({
               }}
               className={buttonClass("outline")}
             >
-              {showAll ? "Daha az göster" : `${clubs.length} topluluğun tamamını göster`}
+              {showAll ? "Daha az göster" : "Tüm toplulukları göster"}
             </button>
           </p>
         )}
