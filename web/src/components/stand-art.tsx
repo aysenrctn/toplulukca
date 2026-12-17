@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { BERRY, Box, Face, INK, LEAF, LEAF_DARK, Laptop, PAPER, PLUM, at, mix, points } from "./iso";
 import m from "./stand-art.module.css";
 import { cx } from "./ui";
@@ -15,14 +15,35 @@ const STRIPES = [0, 1, 2, 3, 4, 5, 6];
 // Kuruluş bir kez oynar: giriş, kayıt ve şifre sayfaları arasında gezince çizim hazır gelir.
 let played = false;
 
-/* Sırası gelince yukarıdan düşen parça. Kendi `transform`u olan çizimi sarar, onu ezmez. */
-function Drop({ i, children }: { i: number; children: ReactNode }) {
+/* Sırası gelince yukarıdan düşen eşya. Kendi `transform`u olan çizimi sarar, onu ezmez. */
+function Drop({ i, move, children }: { i: number; move: string; children: ReactNode }) {
   return (
     <g className={m.drop} style={order(i)}>
+      <Toy move={move}>{children}</Toy>
+    </g>
+  );
+}
+
+/*
+  Fareyle üzerine gelince bir kez oynayan eşya. Sınıf hareketi seçer; hareket :hover ile değil `data-on` ile başlar:
+  eşya farenin altından çekilince yarıda kesilmez, sonuna kadar oynar.
+*/
+function Toy({ move, children }: { move: string; children: ReactNode }) {
+  return (
+    <g data-toy className={move}>
       {children}
     </g>
   );
 }
+function nudge(e: PointerEvent<SVGSVGElement>) {
+  const toy = (e.target as Element).closest("[data-toy]");
+  if (!toy || toy.hasAttribute("data-on")) return;
+  toy.setAttribute("data-on", "");
+  Promise.allSettled(toy.getAnimations({ subtree: true }).map((a) => a.finished)).then(() =>
+    toy.removeAttribute("data-on"),
+  );
+}
+
 const order = (i: number) => ({ "--i": i }) as CSSProperties;
 
 export function StandArt({ className }: { className?: string }) {
@@ -36,6 +57,8 @@ export function StandArt({ className }: { className?: string }) {
       aria-hidden
       // Son topun yuvarlanması bitince sınıf kalkar; sayfa yeniden görünür olursa baştan oynamaz
       onAnimationEnd={(e) => (e.target as Element).hasAttribute("data-last") && setPlay(false)}
+      // Kuruluş bitmeden eşyalar tepki vermez
+      onPointerOver={play ? undefined : nudge}
       className={cx("overflow-visible", play && m.play, className)}
     >
       {/* Yerdeki gölge */}
@@ -97,7 +120,7 @@ function Notes() {
   const pin = (x: number, y: number) => <circle cx={x} cy={y} r="3" fill={BERRY} />;
   return (
     <>
-      <Drop i={0}>
+      <Drop i={0} move={m.swing}>
         <g transform="translate(5 30) rotate(-4 48 88)">
           <rect x="22" y="56" width="50" height="62" rx="3" fill={PAPER} />
           <path d="M22 59a3 3 0 0 1 3-3H69a3 3 0 0 1 3 3V70H22Z" fill={BERRY} />
@@ -106,7 +129,7 @@ function Notes() {
           </text>
         </g>
       </Drop>
-      <Drop i={1}>
+      <Drop i={1} move={m.swing}>
         <g transform="translate(4 42) rotate(3 116 80)">
           <rect x="88" y="50" width="62" height="48" rx="3" fill={PAPER} />
           <path d="M92 54H146V88H92Z" fill="var(--color-mint)" />
@@ -115,7 +138,7 @@ function Notes() {
           {pin(119, 51)}
         </g>
       </Drop>
-      <Drop i={2}>
+      <Drop i={2} move={m.swing}>
         <g transform="translate(18 0) rotate(-2 190 84)">
           <rect x="166" y="48" width="44" height="56" rx="3" fill="var(--color-butter)" />
           {/* Yapılacaklar listesi: yazı yerine çizgi */}
@@ -131,7 +154,7 @@ function Notes() {
           {pin(188, 51)}
         </g>
       </Drop>
-      <Drop i={3}>
+      <Drop i={3} move={m.swing}>
         <g transform="translate(3 40) rotate(4 240 80)">
           <rect x="222" y="54" width="36" height="46" rx="3" fill="var(--color-lilac)" />
           <path d="M229 70H251M229 79H251M229 88H243" stroke={PLUM} strokeWidth="2.5" strokeLinecap="round" />
@@ -148,7 +171,7 @@ function TableTop() {
   const [bx, by] = at(35, 15, 92);
   return (
     <>
-      <Drop i={6}>
+      <Drop i={6} move={m.rock}>
         <g transform={`translate(${bx} ${by}) scale(.8)`}>
           <ellipse cx="4" cy="3" rx="30" ry="9" fill={INK} opacity=".12" />
           <path d="M0-12V-66" stroke={PLUM} strokeWidth="3" strokeLinecap="round" />
@@ -159,7 +182,7 @@ function TableTop() {
         </g>
       </Drop>
 
-      <Drop i={4}>
+      <Drop i={4} move={m.hop}>
         <Face plane="top" from={[26, 40, 92]}>
           <rect x="3" y="4" width="54" height="66" rx="4" fill={INK} opacity=".12" />
           <rect width="54" height="66" rx="4" fill={PLUM} />
@@ -171,7 +194,7 @@ function TableTop() {
         </Face>
       </Drop>
 
-      <Drop i={8}>
+      <Drop i={8} move={m.hop}>
         <Box at={[214, 16, 92]} size={[46, 18, 30]} fill={[mix("ink", 78, "paper"), INK, mix("ink", 88, "paper")]} />
         <Box at={[228, 20, 122]} size={[17, 10, 7]} fill={[mix("ink", 78, "paper"), INK, mix("ink", 88, "paper")]} />
         <Face plane="front" from={[214, 34, 122]}>
@@ -179,14 +202,24 @@ function TableTop() {
           <circle cx="23" cy="17" r="11" fill={PAPER} />
           <circle cx="23" cy="17" r="7.5" fill={PLUM} />
           <circle cx="20.5" cy="14.5" r="2" fill={PAPER} />
+          {/* Flaş: yalnızca hareket sırasında görünür */}
+          <g transform="translate(9 -9) scale(.62)">
+            <path
+              d="M23-46 27-19 49-26 33-8 55 2 30 4 23 30 16 4-9 2 13-8-3-26 19-19Z"
+              fill={PAPER}
+              opacity="0"
+              pointerEvents="none"
+              className={m.flash}
+            />
+          </g>
         </Face>
       </Drop>
 
-      <Drop i={5}>
+      <Drop i={5} move={m.hop}>
         <Laptop />
       </Drop>
 
-      <Drop i={7}>
+      <Drop i={7} move={m.wobble}>
         <g transform={`translate(${px} ${py})`}>
           <ellipse cx="4" cy="2" rx="19" ry="9" fill={INK} opacity=".12" />
           <path d="M-15-5V0A15 7 0 0 0 15 0V-5Z" fill={mix("plum", 80, "ink")} />
@@ -206,20 +239,24 @@ function Plant() {
   const [x, y] = at(352, 94, 0);
   return (
     <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="10" cy="3" rx="33" ry="12" fill={INK} opacity=".1" />
-      <path d="M-21-36-16 0A16 7 0 0 0 16 0L21-36Z" fill={PAPER} />
-      <path d="M7-36H21L16 0A16 7 0 0 1 7 6.3Z" fill="var(--color-berry-soft)" />
-      <path d="M-25-48V-37A25 10 0 0 0 25-37V-48Z" fill={PAPER} />
-      <path d="M7-48H25V-37A25 10 0 0 1 7-27.4Z" fill="var(--color-berry-soft)" />
-      <ellipse cy="-48" rx="25" ry="10" fill={PAPER} />
-      <ellipse cy="-48" rx="20.5" ry="7.5" fill={PLUM} />
-      <path d="M-2-48C-12-76-28-92-40-94C-42-74-26-54-2-46Z" fill={LEAF} />
-      <path d="M2-48C10-78 28-96 42-98C44-76 28-54 2-46Z" fill={LEAF} />
-      <ellipse cy="-50" rx="7" ry="6" fill={LEAF_DARK} />
-      <path d="M0-46C-14-72-12-104 2-124C16-104 16-72 2-46Z" fill={LEAF_DARK} />
-      <path d="M1-52C0-74 0-94 2-110" stroke={LEAF} strokeWidth="2" strokeLinecap="round" fill="none" />
-      <path d="M0-44C-12-64-32-70-46-64C-40-48-20-40 0-44Z" fill={LEAF_DARK} />
-      <path d="M0-44C12-66 32-74 46-68C40-50 20-40 0-44Z" fill={LEAF_DARK} />
+      <Toy move={m.sway}>
+        <ellipse cx="10" cy="3" rx="33" ry="12" fill={INK} opacity=".1" />
+        <path d="M-21-36-16 0A16 7 0 0 0 16 0L21-36Z" fill={PAPER} />
+        <path d="M7-36H21L16 0A16 7 0 0 1 7 6.3Z" fill="var(--color-berry-soft)" />
+        <path d="M-25-48V-37A25 10 0 0 0 25-37V-48Z" fill={PAPER} />
+        <path d="M7-48H25V-37A25 10 0 0 1 7-27.4Z" fill="var(--color-berry-soft)" />
+        <ellipse cy="-48" rx="25" ry="10" fill={PAPER} />
+        <ellipse cy="-48" rx="20.5" ry="7.5" fill={PLUM} />
+        <g className={m.leaves}>
+          <path d="M-2-48C-12-76-28-92-40-94C-42-74-26-54-2-46Z" fill={LEAF} />
+          <path d="M2-48C10-78 28-96 42-98C44-76 28-54 2-46Z" fill={LEAF} />
+          <ellipse cy="-50" rx="7" ry="6" fill={LEAF_DARK} />
+          <path d="M0-46C-14-72-12-104 2-124C16-104 16-72 2-46Z" fill={LEAF_DARK} />
+          <path d="M1-52C0-74 0-94 2-110" stroke={LEAF} strokeWidth="2" strokeLinecap="round" fill="none" />
+          <path d="M0-44C-12-64-32-70-46-64C-40-48-20-40 0-44Z" fill={LEAF_DARK} />
+          <path d="M0-44C12-66 32-74 46-68C40-50 20-40 0-44Z" fill={LEAF_DARK} />
+        </g>
+      </Toy>
     </g>
   );
 }
@@ -228,23 +265,27 @@ function Football() {
   const [x, y] = at(128, 212, 0);
   return (
     <g transform={`translate(${x} ${y})`}>
-      <g className={m.rollIn} style={order(9)}>
-        <ellipse cx="7" cy="2" rx="31" ry="9" fill={INK} opacity=".1" />
-        <g transform="translate(0 -15)">
-          <g className={m.spin} style={order(9)}>
-            <g transform="rotate(-16)">
-              <path d="M-31 0C-20-21 20-21 31 0C20 21-20 21-31 0Z" fill={mix("left", 72, "plum")} />
-              <path d="M-20-10.8Q-15 0-20 10.8M20-10.8Q15 0 20 10.8" stroke={PAPER} strokeWidth="3.5" fill="none" />
-              <path
-                d="M-10-5H10M-7.5-8.5V-1.5M-2.5-8.5V-1.5M2.5-8.5V-1.5M7.5-8.5V-1.5"
-                stroke={PAPER}
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
+      <Toy move={m.kick}>
+        <g className={m.rollIn} style={order(9)}>
+          <ellipse cx="7" cy="2" rx="31" ry="9" fill={INK} opacity=".1" />
+          <g transform="translate(0 -15)">
+            <g className={m.turn}>
+              <g className={m.spin} style={order(9)}>
+                <g transform="rotate(-16)">
+                  <path d="M-31 0C-20-21 20-21 31 0C20 21-20 21-31 0Z" fill={mix("left", 72, "plum")} />
+                  <path d="M-20-10.8Q-15 0-20 10.8M20-10.8Q15 0 20 10.8" stroke={PAPER} strokeWidth="3.5" fill="none" />
+                  <path
+                    d="M-10-5H10M-7.5-8.5V-1.5M-2.5-8.5V-1.5M2.5-8.5V-1.5M7.5-8.5V-1.5"
+                    stroke={PAPER}
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </g>
+              </g>
             </g>
           </g>
         </g>
-      </g>
+      </Toy>
     </g>
   );
 }
@@ -253,20 +294,24 @@ function Basketball() {
   const [x, y] = at(58, 190, 0);
   return (
     <g transform={`translate(${x} ${y})`}>
-      <g className={m.rollIn} style={order(10)} data-last>
-        <ellipse cx="10" cy="3" rx="30" ry="11" fill={INK} opacity=".1" />
-        <g transform="translate(0 -22)">
-          <g className={m.spin} style={order(10)}>
-            <g transform="rotate(-22)" stroke={PLUM} strokeWidth="2.5">
-              <circle r="25" fill={mix("left", 45, "peach")} stroke="none" />
-              <path
-                fill="none"
-                d="M-25 0H25M0-25V25M-17.7-17.7A23 23 0 0 1-17.7 17.7M17.7-17.7A23 23 0 0 0 17.7 17.7"
-              />
+      <Toy move={m.bounce}>
+        <g className={m.rollIn} style={order(10)} data-last>
+          <ellipse cx="10" cy="3" rx="30" ry="11" fill={INK} opacity=".1" />
+          <g transform="translate(0 -22)">
+            <g className={m.ball}>
+              <g className={m.spin} style={order(10)}>
+                <g transform="rotate(-22)" stroke={PLUM} strokeWidth="2.5">
+                  <circle r="25" fill={mix("left", 45, "peach")} stroke="none" />
+                  <path
+                    fill="none"
+                    d="M-25 0H25M0-25V25M-17.7-17.7A23 23 0 0 1-17.7 17.7M17.7-17.7A23 23 0 0 0 17.7 17.7"
+                  />
+                </g>
+              </g>
             </g>
           </g>
         </g>
-      </g>
+      </Toy>
     </g>
   );
 }
