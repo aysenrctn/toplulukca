@@ -14,7 +14,7 @@ const SPARKS = [
 /*
   Dalgalı başlık: pembe zemin alt kenarda katman katman beyaza karışır, keskin çizgi yoktur.
   Zemin üst menünün arkasına uzanır (menü bu sayfalarda en üstteyken saydamdır, bkz. SiteHeader);
-  uzama payı menünün yüksekliğidir: mobilde iki satır, md ve üstünde tek satır.
+  uzama payı menünün yüksekliğidir: dar ekranda iki satır, lg ve üstünde tek satır.
   `tint` topluluğun rengidir (topluluk ve etkinlik sayfası); `compact` iç sayfaların alçak başlığıdır: yıldız ve yan dalga yoktur, yalnızca alt kenar dalgalıdır.
 */
 export function WaveHero({
@@ -41,7 +41,7 @@ export function WaveHero({
         viewBox="0 0 1440 620"
         preserveAspectRatio="none"
         aria-hidden
-        className="absolute inset-x-0 -top-32 bottom-0 -z-10 h-[calc(100%+8rem)] w-full md:-top-17 md:h-[calc(100%+4.25rem)]"
+        className="absolute inset-x-0 -top-32 bottom-0 -z-10 h-[calc(100%+8rem)] w-full lg:-top-17 lg:h-[calc(100%+4.25rem)]"
       >
         <defs>
           <linearGradient id={`${id}-ground`} x1="0" y1="0" x2="0" y2="1">

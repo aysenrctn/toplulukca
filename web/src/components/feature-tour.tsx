@@ -36,9 +36,9 @@ const FEATURES = [
 const ROWS = "grid-rows-[90svh_40svh_40svh_40svh_90svh]";
 
 /*
-  Neler yapabilirsin: `lg` ve üstünde sahne ekranda sabit kalır; solda bütün maddeler durur, kaydırdıkça
+  Neler yapabilirsin: geniş ve yeterince yüksek ekranda (`tour`) sahne ekranda sabit kalır; solda bütün maddeler durur, kaydırdıkça
   sıradaki madde vurgulanır ve sağdaki çizim değişir. Maddeye tıklayınca ona gidilir.
-  Dar ekranda sabit sahne yoktur: maddeler alt alta, her birinin çizimi kendi üstündedir.
+  Dar ya da kısa ekranda sabit sahne yoktur: maddeler alt alta, her birinin çizimi kendi üstündedir.
 */
 export function FeatureTour({ headingClass }: { headingClass: string }) {
   const [active, setActive] = useState(0);
@@ -61,42 +61,42 @@ export function FeatureTour({ headingClass }: { headingClass: string }) {
   const goTo = (i: number) => track.current?.children[i].scrollIntoView({ block: "center" });
 
   return (
-    <section id="ozellikler" className="relative mx-auto max-w-6xl px-5 pt-20 lg:h-[300svh] lg:pt-0">
-      <div ref={track} aria-hidden className={cx("absolute inset-0 -z-10 grid max-lg:hidden", ROWS)}>
+    <section id="ozellikler" className="relative mx-auto max-w-6xl px-5 pt-20 tour:h-[300svh] tour:pt-0">
+      <div ref={track} aria-hidden className={cx("absolute inset-0 -z-10 grid tour-off:hidden", ROWS)}>
         {FEATURES.map((f) => (
           <div key={f.title} />
         ))}
       </div>
 
-      <div className="lg:sticky lg:top-16 lg:grid lg:h-[calc(100svh-4rem)] lg:grid-cols-2 lg:items-center lg:gap-14">
+      <div className="tour:sticky tour:top-16 tour:grid tour:h-[calc(100svh-4rem)] tour:grid-cols-2 tour:items-center tour:gap-14">
         <div>
           <h2 className={headingClass}>Neler yapabilirsin</h2>
-          <ol className="mt-6 grid gap-12 lg:gap-0">
+          <ol className="mt-6 grid gap-12 tour:gap-0">
             {FEATURES.map((f, i) => {
               const on = i === active;
               return (
                 <li
                   key={f.title}
-                  aria-current={on ? "true" : undefined}
                   className={cx(
-                    "relative lg:border-l-4 lg:py-2.5 lg:pl-6 lg:transition-colors",
-                    on ? "lg:border-berry" : "lg:border-line",
+                    "relative tour:border-l-4 tour:py-2.5 tour:pl-6 tour:transition-colors",
+                    on ? "tour:border-berry" : "tour:border-line",
                   )}
                 >
-                  <Scene feature={f} active className="mb-5 h-72 lg:hidden" />
+                  <Scene feature={f} active className="mb-5 h-72 tour:hidden" />
                   <h3
-                    className={cx("text-2xl leading-tight font-semibold lg:text-xl lg:transition-colors", !on && "lg:text-muted")}
+                    className={cx("text-2xl leading-tight font-semibold tour:text-xl tour:transition-colors", !on && "tour:text-muted")}
                   >
                     {f.title}
                     {/* Maddenin tamamı tıklanır */}
                     <button
                       type="button"
                       onClick={() => goTo(i)}
+                      aria-current={on ? "true" : undefined}
                       aria-label={`${f.title} maddesine git`}
-                      className="absolute inset-0 rounded-lg max-lg:hidden"
+                      className="absolute inset-0 rounded-lg tour-off:hidden"
                     />
                   </h3>
-                  <p className={cx("mt-1 max-w-[54ch] text-ink-2 lg:transition-colors", !on && "lg:text-muted")}>
+                  <p className={cx("mt-1 max-w-[54ch] text-ink-2 tour:transition-colors", !on && "tour:text-muted")}>
                     {f.text}
                   </p>
                 </li>
@@ -105,7 +105,7 @@ export function FeatureTour({ headingClass }: { headingClass: string }) {
           </ol>
         </div>
 
-        <div className="relative h-[min(34rem,74svh)] max-lg:hidden">
+        <div className="relative h-[min(34rem,74svh)] tour-off:hidden">
           {FEATURES.map((f, i) => (
             <Scene
               key={f.title}

@@ -7,11 +7,15 @@
 
 @import "tailwindcss";
 
+/* "Neler yapabilirsin" sahnesinin ekranda sabit kaldığı boyut; daha kısa ekranda son madde kesilir */
+@custom-variant tour (@media (min-width: 64rem) and (min-height: 37rem));
+@custom-variant tour-off (@media not ((min-width: 64rem) and (min-height: 37rem)));
+
 /*
   Toplulukça renkleri
   - Zemin beyaz, metin koyu patlıcan; mavi yok.
   - Ahududu yalnızca ana aksiyonda ve küçük vurgularda.
-  - Pastel tonlar kulüplerin kendi rengi.
+  - Pastel tonlar toplulukların kendi rengi.
 */
 @theme {
   --color-paper: #ffffff;

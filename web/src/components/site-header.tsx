@@ -51,7 +51,7 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
         clear ? "border-transparent bg-transparent" : "border-line bg-surface",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 sm:gap-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5 max-[23.75rem]:gap-1 max-[23.75rem]:px-3 sm:gap-6">
         <Logo />
         <span
           className={cx(
@@ -61,13 +61,13 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
         >
           {institution.shortName}
         </span>
-        <nav className="ml-2 hidden items-center gap-1 md:flex">
+        <nav className="ml-2 hidden items-center gap-1 lg:flex">
           {nav.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               className={cx(
-                "rounded-full px-4 py-2.5 text-sm font-medium transition-[color,background-color,border-color]",
+                "rounded-full px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color]",
                 active(n.href) ? "bg-ink text-on-accent" : "text-ink-2 hover:bg-line-2",
               )}
             >
@@ -80,7 +80,10 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
           <Form
             action="/topluluklar"
             role="search"
-            className="hidden h-11 w-64 items-center gap-2 rounded-full border border-field bg-surface px-4 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry lg:flex"
+            className={cx(
+              "hidden h-11 w-64 items-center gap-2 rounded-full border bg-surface px-4 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry xl:flex",
+              clear ? "border-muted" : "border-field",
+            )}
           >
             <Icon name="search" className="size-5 shrink-0 text-muted" />
             <input
@@ -99,7 +102,8 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
           </div>
         ) : (
           <div className="flex items-center gap-1">
-            <Link href="/giris" className={buttonClass("ghost", "sm")}>
+            {/* 320 px telefonda ikisi sığmaz; girişe "Hesap aç" sayfasının başlığından geçilir */}
+            <Link href="/giris" className={cx(buttonClass("ghost", "sm"), "max-[21rem]:hidden")}>
               Giriş yap
             </Link>
             <Link href="/kayit" className={buttonClass("dark", "sm")}>
@@ -108,13 +112,13 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
           </div>
         )}
       </div>
-      <nav className={cx("flex gap-1 border-t px-5 py-2 md:hidden", clear ? "border-transparent" : "border-line-2")}>
+      <nav className={cx("flex gap-1 border-t px-5 py-2 lg:hidden", clear ? "border-transparent" : "border-line-2")}>
         {nav.map((n) => (
           <Link
             key={n.href}
             href={n.href}
             className={cx(
-              "rounded-full px-4 py-2.5 text-sm font-medium transition-[color,background-color,border-color]",
+              "rounded-full px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color]",
               active(n.href) ? "bg-ink text-on-accent" : "text-ink-2",
             )}
           >
