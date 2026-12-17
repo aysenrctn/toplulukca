@@ -133,7 +133,7 @@ Yöneticilik kullanıcının hesabına değil, **topluluk üyeliğine** bağlıd
 | `OptionalJwtAuthGuard` | Oturum varsa kullanıcıyı ekler, yoksa hata vermez | Herkese açık ama kişiye göre değişen yanıtlar (bkz. 14) |
 | `CommunityAdminGuard` | URL'deki `:communitySlug` topluluğunda `ADMIN` mi | `/manage/:communitySlug/...` altındaki **her şey** |
 | `@RequireCommunityPermission(...)` | Yöneticinin o topluluktaki izinleri arasında istenen izin var mı; yoksa `403 COMMUNITY_PERMISSION_REQUIRED`. Kontrolü `CommunityAdminGuard` yapar; birden çok izin yazılırsa hepsi istenir | `/manage/:communitySlug/...` altındaki her endpoint (hangi izin, 3.4'teki tabloda) |
-| `@AnyCommunityAdmin()` | İzin istemez; topluluğun her yöneticisine açıktır | Yalnızca 3.4'te "her yöneticiye açık" denen endpoint'ler (panel özeti, yönetici listesi) |
+| `@AnyCommunityAdmin()` | İzin istemez; topluluğun her yöneticisine açıktır | Yalnızca 3.4'te "her yöneticiye açık" denen endpoint'ler (panel özeti, yönetici listesi, izin geri alma, yöneticiliği bırakma) |
 | `PlatformAdminGuard` | `is_platform_admin` mi | `/platform/...` altındaki her şey |
 
 **İzin bildirmeyen yönetim endpoint'i çalışmaz.** `/manage/...` altındaki her endpoint ya `@RequireCommunityPermission(...)` ya da `@AnyCommunityAdmin()` taşır (controller'a yazılan bütün endpoint'lerine uygulanır, endpoint'e yazılan onu ezer). İkisi de yoksa `CommunityAdminGuard` isteği geçirmez ve hata fırlatır (`500`); böylece izin yazmayı unutmak o endpoint'i her yöneticiye açmaz, ilk testte fark edilir. Yönetici olmayan kullanıcı böyle bir endpoint'te de `404`, oturumsuz istek `401` alır. Bunun istek gelmeden de yakalanması için bir test (`manage-routes.e2e-spec.ts`, `auditManageRoutes`) uygulamadaki bütün yönetim endpoint'lerini tarar: yolu `manage/` ile başlayıp `CommunityAdminGuard` taşımayan controller'ı ve izin bildirmeyen endpoint'i, o endpoint için ayrıca test yazılmamış olsa da yakalar.
@@ -156,9 +156,9 @@ Bir toplulukta birden çok yönetici olabilir ve her yöneticinin izinleri ayrı
 | `EVENTS` | Etkinlik oluşturma, düzenleme, yayımlama, iptal; kayıt listesi ve katılım işaretleme | `/manage/:communitySlug/events/...` |
 | `ANNOUNCEMENTS` | Duyuru yazma, düzenleme, silme | `/manage/:communitySlug/announcements/...` |
 | `COMMUNITY` | Topluluk sayfası bilgileri ve başvuru soruları | `PATCH /manage/:communitySlug/community` |
-| `ADMINS` | Üyeyi yönetici yapma ve yöneticilere izin verme | `/manage/:communitySlug/admins/...`, `POST /manage/:communitySlug/members/:id/admin` |
+| `ADMINS` | Üyeyi yönetici yapma ve yöneticilere izin verme | `POST /manage/:communitySlug/members/:id/admin`, `POST /manage/:communitySlug/admins/:id/permissions` |
 
-`GET /manage/:communitySlug/overview` ve `GET /manage/:communitySlug/admins` her yöneticiye açıktır; özet, yöneticinin izni olmayan bölümlerin sayılarını içermez.
+`GET /manage/:communitySlug/overview` ve `GET /manage/:communitySlug/admins` her yöneticiye açıktır; özet, yöneticinin izni olmayan bölümlerin sayılarını içermez. İki silme endpoint'i de (`DELETE .../admins/:id/permissions/:permission`, `DELETE .../admins/me`) guard'da izin istemez: herkes kendi iznini bırakabilir ve `ADMINS` iznini sonradan yitiren yönetici de kendi verdiği izni geri alabilir. Başkasının iznini kimin geri alabileceğine servis aşağıdaki kurallarla karar verir.
 
 Kurallar:
 - **Kimse sahip olmadığı izni veremez.** Verilmek istenen izinler, verenin izinlerinin alt kümesi olmalıdır; değilse `403 PERMISSION_NOT_GRANTABLE`. Böylece hiçbir yönetici izin vererek kendi yetkisini dolaylı yoldan artıramaz.
@@ -421,7 +421,7 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `INVALID_CREDENTIALS` | 401 | Girişte e-posta ya da şifre hatalı |
 | `FORBIDDEN` | 403 | Oturum var ama bu işlem için yetki yok |
 | `CSRF_ORIGIN_MISMATCH` | 403 | İstek izinli olmayan bir adresten geldi (bkz. 7.2.2) |
-| `EMAIL_NOT_VERIFIED` | 403 | E-postasını doğrulamamış kullanıcı başvuru ya da etkinlik kaydı yapmak istedi (karar #11); ya da platform yöneticisi adresi doğrulanmamış birini yönetici yapmak istedi (7.10) |
+| `EMAIL_NOT_VERIFIED` | 403 | E-postasını doğrulamamış kullanıcı başvuru ya da etkinlik kaydı yapmak istedi (karar #11); ya da adresi doğrulanmamış biri yönetici yapılmak istendi (3.4, 7.10) |
 | `COMMUNITY_PERMISSION_REQUIRED` | 403 | Yönetici, sahip olmadığı bir izin gerektiren yönetim işlemini yapmak istedi (bkz. 3.4) |
 | `PERMISSION_NOT_GRANTABLE` | 403 | Yönetici sahip olmadığı bir izni vermek ya da geri alma hakkı olmayan bir izni geri almak istedi (bkz. 3.4) |
 | `MEMBERS_ONLY_EVENT` | 403 | Yalnızca üyelere açık etkinliğe üye olmayan kayıt olmak istedi |
@@ -431,6 +431,7 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `COMMUNITY_SLUG_TAKEN` | 409 | Bu slug başka bir toplulukta kullanılıyor |
 | `MEMBERSHIP_ALREADY_PENDING` | 409 | Bekleyen başvuru varken yeniden başvuru |
 | `MEMBERSHIP_ALREADY_MEMBER` | 409 | Zaten üyeyken başvuru |
+| `MEMBERSHIP_ALREADY_ADMIN` | 409 | Zaten yönetici olan kişi yönetici yapılmak istendi (3.4, 7.10) |
 | `APPLICATION_ALREADY_DECIDED` | 409 | Karar verilmiş başvuruya yeniden karar |
 | `LAST_ADMIN_CANNOT_LEAVE` | 409 | Topluluğun son yöneticisi ayrılmak ya da hesabını silmek istedi |
 | `LAST_ADMIN_CANNOT_BE_REMOVED` | 409 | Platform yöneticisi son yöneticinin yetkisini almak istedi |
@@ -644,6 +645,9 @@ Kurallar:
 - Topluluğun **son yöneticisi** ayrılamaz.
 - Yöneticiye başvuranın adı ve başvuru cevapları gösterilir; e-posta ve telefon gösterilmez (karar #6). Cevaplar kişisel veridir: yalnızca o topluluğun `MEMBERS` iznine sahip yöneticilerine ve başvuran kişinin kendisine döner.
 - Yönetici işlemlerinin kuralları 3.4'te.
+- **Karar yanıtı:** kabul ve ret `200` ile başvurunun son hâlini döner (liste öğesiyle aynı biçim). Karar verilmiş başvuru `409 APPLICATION_ALREADY_DECIDED`; geri çekilmiş, olmayan ya da başka topluluğa ait başvuru `404`.
+- **Yönetici listesi:** `{ items: [{ id, fullName, isMe, permissions: [{ permission, source, grantedBy }] }] }`; ada göre sıralı, sayfalanmaz. `id` üyelik kimliğidir (üye listesindekiyle aynı). `source`: `PLATFORM` (platform verdi), `ADMIN` (veren hâlâ yönetici; `grantedBy` onun listedeki `id` değeri) ya da `FORMER_ADMIN` (veren artık yönetici değil). Üyeyi yönetici yapma ve izin verme `200` ile bu listeyi, iki silme endpoint'i `204` döner. Zaten sahip olunan izni vermek hata değildir; izni kimin verdiği değişmez, bildirim oluşmaz.
+- Yönetici topluluktan ayrılınca yöneticiliği de bittiği için kendisine ve kalan yöneticilere `ADMIN_PERMISSIONS_CHANGED` bildirimi oluşur (3.4).
 - **Başvuru yanıtı** `viewer` bloğuyla aynı biçimdedir: `{ membershipStatus, role, appliedAt }` (bkz. 14.1). Pasif topluluğa başvuru `404` döner.
 - **Geri çekilen başvurunun satırı silinir**; kullanıcı yeniden başvurabilir. Satır silindiği için kullanıcının o topluluktaki bir önceki satırı geçerli olur: ilk kez başvurup geri çeken `viewer` bloğunda `NONE`, daha önce reddedilmiş olan yine `REJECTED` görür (arayüz "daha önce reddedildin, yeniden başvurabilirsin" diyebilir). Gerekçe: geri çekilen başvurunun cevapları kişisel veridir, saklanması için neden yok; ayrıca "başvur, geri çek" döngüsü tabloyu büyütmez. Silme koşulu `status = 'PENDING'` olduğu için karar verilmiş başvuru ya da onaylı üyelik bu yolla silinemez. Geri çekme ve ayrılma `204` döner; bekleyen başvuru ya da onaylı üyelik yoksa `404`.
 - **Yönetici ayrılırken** rolü `MEMBER` olur ve izin satırları silinir. Yönetici kadrosunu değiştiren işlemler topluluk satırını kilitler (`SELECT ... FOR NO KEY UPDATE`); aynı anda ayrılmak isteyen son iki yöneticiden yalnızca biri ayrılabilir. Sıradan üyenin ayrılması kilit almaz. **Yönetici atama, izin verme ve geri alma, yöneticiliği alma ve hesap silme de aynı kilidi kullanmak zorundadır**; yoksa son yönetici kuralları yarış durumunda delinir.
@@ -811,16 +815,18 @@ Hepsi `PlatformAdminGuard` ile korunur.
 | PATCH | `/platform/communities/:id` | Ad, slug, aktif/pasif |
 | POST | `/platform/communities/:id/admins` | E-postayla yönetici ekler |
 | DELETE | `/platform/communities/:id/admins/:userId` | Yöneticiliği alır (üye olarak kalır) |
+| DELETE | `/platform/communities/:id/admins/:userId/permissions/:permission` | Tek bir izni geri alır (3.4, karar #21) |
 
 Kurallar:
 - Topluluk açma ve ilk yöneticinin `memberships` kaydı (`APPROVED`, `ADMIN`) **tek transaction** içinde oluşturulur. Yöneticisiz topluluk oluşamaz.
 - İlk yönetici, kayıtlı bir kullanıcının e-postasıyla seçilir. Kullanıcı yoksa (ya da hesabı silinmişse) `USER_NOT_FOUND`, e-postası doğrulanmamışsa `403 EMAIL_NOT_VERIFIED`: doğrulanmamış hesap yönetici yapılmaz (3.4), yoksa başkasının adresiyle kayıt olan biri topluluğu ele geçirebilirdi. İki durumda da topluluk oluşmaz.
 - Topluluğun son yöneticisinin yetkisi alınamaz (`LAST_ADMIN_CANNOT_BE_REMOVED`).
-- Platform yöneticisinin atadığı yönetici **bütün izinlerle** başlar; bu izinlerin `granted_by` alanı boştur ve yalnızca platform yöneticisi geri alabilir (bkz. 3.4). İzni veren yönetici ayrıldıysa ve toplulukta `ADMINS` iznine sahip başka yönetici yoksa, o izni de platform yöneticisi geri alır (karar #21); bunun ucu yönetici işlemleriyle birlikte eklenir. Platform yöneticisi bir yöneticinin yöneticiliğini aldığında, `ADMINS` iznine sahip başka yönetici kalmıyorsa istek `409 LAST_ADMIN_MANAGER` döner.
+- Platform yöneticisinin atadığı yönetici **bütün izinlerle** başlar; bu izinlerin `granted_by` alanı boştur ve yalnızca platform yöneticisi geri alabilir (bkz. 3.4). İzni veren yönetici ayrıldıysa ve toplulukta `ADMINS` iznine sahip başka yönetici yoksa, o izni de platform yöneticisi geri alır (karar #21). Topluluktaki bir yöneticinin geri alabileceği izin için istek `403 PERMISSION_NOT_GRANTABLE` döner. Platform yöneticisi bir yöneticinin yöneticiliğini aldığında, `ADMINS` iznine sahip başka yönetici kalmıyorsa istek `409 LAST_ADMIN_MANAGER` döner.
 - Slug başka toplulukta kullanılıyorsa `COMMUNITY_SLUG_TAKEN`.
 - İlk platform yöneticisi seed komutuyla, ortam değişkenindeki e-postadan oluşturulur.
 - **Topluluk açma gövdesi:** `name` (1–120 karakter), `slug` (en fazla 80 karakter; küçük harf, rakam ve tek tire), `shortDescription` (1–160), `city`, `category` ve `adminEmail` zorunlu; `description` (en fazla 3000; gönderilmezse kısa tanıtımla başlar) ve `brandColor` (gönderilmezse sunucu atar) isteğe bağlıdır. Topluluk hemen aktiftir; sayfanın geri kalanını ilk yönetici kendi panelinden tamamlar. Yanıt `201` ve topluluk öğesidir.
-- **Topluluk öğesi** (liste, tek topluluk, açma ve güncelleme yanıtı aynıdır): `{ id, name, slug, shortDescription, city, category, isActive, admins: [{ userId, fullName }] }`. `userId` kullanıcı kimliğidir (üyelik kimliği değil) ve yönetici çıkarma adresinde kullanılır. Yöneticinin e-postası dönmez; başvuru, üye ve kayıt bilgisi burada hiç yer almaz (3.1).
+- **Topluluk öğesi** (liste, tek topluluk, açma ve güncelleme yanıtı aynıdır): `{ id, name, slug, shortDescription, city, category, isActive, admins: [{ userId, fullName, permissions: [{ permission, source }] }] }` (`source` için bkz. 7.5). `userId` kullanıcı kimliğidir (üyelik kimliği değil) ve yönetici çıkarma adresinde kullanılır. Yöneticinin e-postası dönmez; başvuru, üye ve kayıt bilgisi burada hiç yer almaz (3.1).
+- **Yönetici ekleme** gövdesi `{ email }`. Kişinin topluluğa üye olması gerekmez: üye değilse onaylı üyeliği de oluşur, bekleyen başvurusu varsa kabul edilmiş sayılır (başvuru kabul bildirimi de gider). Hesap kuralları topluluk açmadaki gibidir; kişi zaten yöneticiyse `409 MEMBERSHIP_ALREADY_ADMIN`. Ekleme, çıkarma ve izin geri alma `200` ile topluluk öğesini döner; hepsi ve topluluk açma, ilgili kişiye ve bütün yöneticilere bildirim yazar (3.4).
 - **Liste** ada göre sıralı (Türkçe alfabe) ve sayfalıdır. `q` ad, şehir, kategori ve adreste arar (7.4'teki Türkçe arama kuralıyla); `isActive=true|false` süzer. `meta.statusCounts: { active, passive }` aramaya uyar, `isActive` süzgecine uymaz.
 - **`PATCH`** yalnızca gönderilen alanları (`name`, `slug`, `isActive`) değiştirir; `null` kabul edilmez. Adres değişince eski adres `404` döner, yönlendirme yapılmaz. Sayfanın içeriğini platform yöneticisi değiştiremez; onu topluluğun yöneticisi düzenler (7.4).
 

@@ -1,10 +1,14 @@
 import type { Paginated } from '../../../common/utils/paginate.js';
+import type { PermissionSource } from '../../memberships/admin-roster.js';
+import type { CommunityPermission } from '../../memberships/community-permission.js';
 
 /** Topluluğun bir yöneticisi. E-postası dönmez (plan 6). */
 export interface PlatformCommunityAdminResponse {
   /** Kullanıcı kimliği (üyelik kimliği değil); yönetici çıkarma adresinde kullanılır. */
   userId: string;
   fullName: string;
+  /** `source`: `PLATFORM` olanı platform yöneticisi geri alabilir (plan 7.10). */
+  permissions: { permission: CommunityPermission; source: PermissionSource }[];
 }
 
 /**

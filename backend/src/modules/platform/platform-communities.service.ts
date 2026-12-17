@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
-import { DataSource, type EntityManager, In, IsNull } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import { AppException, notFound } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { isUniqueViolation } from '../../common/utils/db-errors.js';
@@ -12,13 +12,14 @@ import { TURKISH_COLLATION } from '../../common/utils/turkish-collation.js';
 import { BRAND_COLORS } from '../communities/brand-colors.js';
 import { Community } from '../communities/entities/community.entity.js';
 import { buildCommunitySearchText } from '../communities/search-text.js';
+import { findAdmins } from '../memberships/admin-roster.js';
 import {
   Membership,
   MembershipRole,
   MembershipStatus,
 } from '../memberships/entities/membership.entity.js';
 import { grantAllPermissions } from '../memberships/grant-all-permissions.js';
-import { User } from '../users/entities/user.entity.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type { CreatePlatformCommunityDto } from './dto/create-platform-community.dto.js';
 import type { PlatformCommunityListQueryDto } from './dto/platform-community-list-query.dto.js';
 import type {
@@ -27,16 +28,15 @@ import type {
   PlatformCommunityResponse,
 } from './dto/platform-community-responses.dto.js';
 import type { UpdatePlatformCommunityDto } from './dto/update-platform-community.dto.js';
+import { findFutureAdmin } from './find-future-admin.js';
 
-/**
- * Platform yöneticisinin topluluk işlemleri (plan 7.10, US-03).
- *
- * Yönetici ekleme ve çıkarma burada henüz yoktur: ikisi de bildirim yazmak zorundadır
- * (plan 3.4) ve bildirim servisiyle birlikte eklenir.
- */
+/** Platform yöneticisinin topluluk işlemleri (plan 7.10, US-03). Yöneticiler `PlatformAdminsService`'tedir. */
 @Injectable()
 export class PlatformCommunitiesService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly notifications: NotificationsService,
+  ) {}
 
   /** Bütün topluluklar, pasifler dahil; ada göre, Türkçe alfabe sırasıyla. */
   async findPage(
@@ -103,8 +103,8 @@ export class PlatformCommunitiesService {
   }
 
   /**
-   * Topluluğu ilk yöneticisiyle birlikte açar. Üçü tek transaction içindedir: topluluk,
-   * yöneticinin onaylı üyeliği ve bütün izinleri. Biri yazılamazsa hiçbiri kalmaz;
+   * Topluluğu ilk yöneticisiyle birlikte açar. Hepsi tek transaction içindedir: topluluk,
+   * yöneticinin onaylı üyeliği, bütün izinleri ve ona giden bildirim. Biri yazılamazsa hiçbiri kalmaz;
    * yöneticisiz topluluk oluşamaz.
    *
    * @param openedById Topluluğu açan platform yöneticisi; üyelik kararını veren olarak
@@ -135,6 +135,10 @@ export class PlatformCommunitiesService {
           decidedById: openedById,
         });
         await grantAllPermissions(tx, membership.id);
+        await this.notifications.notifyAdminPermissionsChanged(tx, {
+          communityId: community.id,
+          userId: admin.id,
+        });
         return this.toResponse(tx, community);
       }),
     );
@@ -191,38 +195,27 @@ export class PlatformCommunitiesService {
     return response;
   }
 
-  /** Yöneticileri bütün sayfa için tek sorguyla getirir; e-posta veritabanından okunmaz. */
+  /** Yöneticileri bütün sayfa için birlikte getirir; topluluk başına sorgu yoktur. */
   private async withAdmins(
     manager: EntityManager,
     communities: Community[],
   ): Promise<PlatformCommunityResponse[]> {
-    const rows =
-      communities.length === 0
-        ? []
-        : await manager
-            .createQueryBuilder(Membership, 'membership')
-            .innerJoin('membership.user', 'admin')
-            .select([
-              'membership.id',
-              'membership.communityId',
-              'admin.id',
-              'admin.fullName',
-            ])
-            .where({
-              communityId: In(communities.map((community) => community.id)),
-              status: MembershipStatus.Approved,
-              role: MembershipRole.Admin,
-            })
-            .orderBy(`admin.fullName COLLATE "${TURKISH_COLLATION}"`, 'ASC')
-            .addOrderBy('membership.id', 'ASC')
-            .getMany();
-
+    const admins = await findAdmins(
+      manager,
+      communities.map((community) => community.id),
+    );
     const adminsOf = new Map<string, PlatformCommunityAdminResponse[]>();
-    for (const { communityId, user } of rows) {
-      if (!user) continue;
-      const admins = adminsOf.get(communityId) ?? [];
-      admins.push({ userId: user.id, fullName: user.fullName });
-      adminsOf.set(communityId, admins);
+    for (const { communityId, userId, fullName, permissions } of admins) {
+      const list = adminsOf.get(communityId) ?? [];
+      list.push({
+        userId,
+        fullName,
+        permissions: permissions.map(({ permission, source }) => ({
+          permission,
+          source,
+        })),
+      });
+      adminsOf.set(communityId, list);
     }
 
     return communities.map((community) => ({
@@ -236,31 +229,4 @@ export class PlatformCommunitiesService {
       admins: adminsOf.get(community.id) ?? [],
     }));
   }
-}
-
-/**
- * Yönetici yapılacak kişiyi e-postasıyla bulur. Adresi doğrulanmamış hesap yönetici
- * yapılmaz (plan 3.4): biri başkasının adresiyle kayıt olup yöneticiliği beklerse
- * topluluğu ele geçirirdi.
- */
-async function findFutureAdmin(
-  tx: EntityManager,
-  email: string,
-): Promise<User> {
-  const user = await tx.findOneBy(User, { email, deletedAt: IsNull() });
-  if (!user) {
-    throw new AppException(
-      ErrorCode.UserNotFound,
-      'Bu e-postayla kayıtlı bir hesap yok. Kişi önce hesap açmalı.',
-      HttpStatus.NOT_FOUND,
-    );
-  }
-  if (!user.emailVerifiedAt) {
-    throw new AppException(
-      ErrorCode.EmailNotVerified,
-      'Bu kişi e-posta adresini henüz doğrulamamış. Doğruladıktan sonra yönetici yapılabilir.',
-      HttpStatus.FORBIDDEN,
-    );
-  }
-  return user;
 }

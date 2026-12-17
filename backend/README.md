@@ -106,6 +106,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | Topluluğun adını, şehrini ya da kategorisini yazmak | `searchText` alanını `buildCommunitySearchText(community)` ile yeniden üret (`communities/search-text.ts`); yoksa topluluk eski bilgisiyle aranır |
 | Kullanıcı bu topluluğun üyesi mi, durumu ne | Modüle `imports: [MembershipsModule]`; `memberships.isApprovedMember(userId, communityId)`, `getViewerState(...)`, liste için `getViewerStates(...)` (plan 8.2) |
 | Yönetici üyeliği oluşturmak (seed, "yönetici ata") | Üyeliği yazdığın transaction'da `grantAllPermissions(manager, membership.id)` çağır; yoksa yöneticinin hiç izni olmaz (plan 3.4) |
+| Yönetici kadrosunu değiştirmek (atama, izin, ayrılma) | Transaction'a `lockAdminRoster(tx, communityId)` ile başla, kararı onun döndürdüğü listeye göre ver (`memberships/admin-roster.ts`); değişikliği yazdıktan sonra `notifyAdminPermissionsChanged` çağır. Kilit alınmazsa son yönetici kuralları aynı anda gelen isteklerle delinir |
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
 | Bildirim oluşturmak (üyelik kararı, etkinlik iptali, yönetici izni) | Modüle `imports: [NotificationsModule]`; kararı yazdığın transaction'da `notifications.notifyMembershipDecision(manager, { userId, communityId, approved })` (diğerleri plan 8.1). E-postayı zamanlanmış iş sonra gönderir |
 | E-postaya site bağlantısı koymak | `src/config/app-links.ts` (`communityLink`, `eventLink`, ...) |
