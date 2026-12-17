@@ -1,15 +1,39 @@
-import { useId, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import type { Tint } from "@/lib/types";
 import { cx } from "./ui";
+import m from "./wave.module.css";
 
-/* Dört köşeli yıldız: yalnızca dalgalı başlığın sağındaki boşlukta */
+/*
+  Dört köşeli yıldızlar: yalnızca dalgalı başlığın sağındaki boşlukta. Sırayla parlar ve çizgilerle
+  birleşip takımyıldız olurlar: tek tek duranlar bir topluluk kurar. `turn` parlama sırasıdır.
+*/
 const SPARKS = [
-  { x: 60, y: 70, size: 1.1, opacity: 0.55 },
-  { x: 210, y: 28, size: 0.8, opacity: 0.4 },
-  { x: 330, y: 110, size: 1.4, opacity: 0.6 },
-  { x: 150, y: 190, size: 0.7, opacity: 0.4 },
-  { x: 390, y: 220, size: 0.8, opacity: 0.35 },
+  { x: 60, y: 70, size: 1.1, opacity: 0.55, turn: 0 },
+  { x: 210, y: 28, size: 0.8, opacity: 0.4, turn: 1 },
+  { x: 330, y: 110, size: 1.4, opacity: 0.6, turn: 2 },
+  { x: 150, y: 190, size: 0.7, opacity: 0.4, turn: 3 },
+  { x: 390, y: 220, size: 0.8, opacity: 0.35, turn: 5 },
 ];
+/* Çizgiler, SPARKS sırasıyla; çizildikleri sıra dizideki yerleridir */
+const LINKS = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 0],
+  [2, 4],
+].map(([from, to]) => {
+  const a = SPARKS[from];
+  const b = SPARKS[to];
+  const gap = 15; // çizgi yıldıza değmez
+  return {
+    x: a.x,
+    y: a.y,
+    angle: Number(((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI).toFixed(2)),
+    start: gap,
+    length: Number((Math.hypot(b.x - a.x, b.y - a.y) - gap * 2).toFixed(1)),
+  };
+});
+const turn = (i: number, opacity?: number) => ({ "--i": i, "--o": opacity }) as CSSProperties;
 
 /*
   Dalgalı başlık: pembe zemin alt kenarda katman katman beyaza karışır, keskin çizgi yoktur.
@@ -80,13 +104,22 @@ export function WaveHero({
           aria-hidden
           className="absolute top-12 right-[max(1.5rem,calc(50%-37.5rem))] -z-10 w-105 fill-berry max-lg:hidden"
         >
+          <g opacity=".35">
+            {LINKS.map((l, i) => (
+              <g key={i} transform={`translate(${l.x} ${l.y}) rotate(${l.angle}) translate(${l.start} 0)`}>
+                <rect y="-.6" width={l.length} height="1.2" className={m.link} style={turn(i)} />
+              </g>
+            ))}
+          </g>
           {SPARKS.map((s) => (
-            <path
-              key={s.x}
-              opacity={s.opacity}
-              transform={`translate(${s.x} ${s.y}) scale(${s.size})`}
-              d="M0-10 2-2 10 0 2 2 0 10-2 2-10 0-2-2Z"
-            />
+            <g key={s.x} transform={`translate(${s.x} ${s.y}) scale(${s.size})`}>
+              <path
+                opacity={s.opacity}
+                d="M0-10 2-2 10 0 2 2 0 10-2 2-10 0-2-2Z"
+                className={m.star}
+                style={turn(s.turn, s.opacity)}
+              />
+            </g>
           ))}
         </svg>
       )}
