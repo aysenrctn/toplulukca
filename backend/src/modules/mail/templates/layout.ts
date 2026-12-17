@@ -45,7 +45,7 @@ export function renderLayout(layout: MailLayout): RenderedMail {
           `<a href="${escapeHtml(layout.action.url)}" style="display:inline-block;padding:10px 18px;background:#1f5f4a;color:#ffffff;text-decoration:none;border-radius:6px;">${escapeHtml(layout.action.label)}</a>`,
         ),
         paragraph(
-          `Düğme çalışmazsa bu adresi tarayıcınıza yapıştırın:<br>${escapeHtml(layout.action.url)}`,
+          `Düğme çalışmazsa bu adresi tarayıcına yapıştır:<br>${escapeHtml(layout.action.url)}`,
           'font-size:13px;color:#555555;word-break:break-all;',
         ),
       ]

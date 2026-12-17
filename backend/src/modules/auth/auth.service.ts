@@ -154,7 +154,7 @@ export class AuthService {
       if (!user) {
         throw new AppException(
           ErrorCode.ResetTokenInvalid,
-          'Şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.',
+          'Şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.',
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -190,7 +190,7 @@ export class AuthService {
       if (!user) {
         throw new AppException(
           ErrorCode.VerificationTokenInvalid,
-          'Doğrulama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı isteyin.',
+          'Doğrulama bağlantısı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste.',
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -222,7 +222,7 @@ export class AuthService {
 
     this.sendInBackground(user, {
       to: user.email,
-      subject: 'Toplulukça: e-posta adresinizi doğrulayın',
+      subject: 'Toplulukça: e-posta adresini doğrula',
       template: 'email-verification',
       data: {
         fullName: user.fullName,

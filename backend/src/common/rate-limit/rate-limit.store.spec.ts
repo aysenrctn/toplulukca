@@ -44,6 +44,43 @@ describe('RateLimitStore', () => {
     expect(store.hit('a', 1, start + hour, hour)).toBe(0);
   });
 
+  describe('refund', () => {
+    it('sayılmış isteği geri düşer', () => {
+      const store = new RateLimitStore();
+      store.hit('a', 2, start);
+      store.hit('a', 2, start + 1000);
+
+      store.refund('a', start + 1000);
+
+      expect(store.hit('a', 2, start + 2000)).toBe(0);
+      expect(store.hit('a', 2, start + 3000)).toBeGreaterThan(0);
+    });
+
+    it('pencere kapandıysa yeni pencerenin sayacına dokunmaz', () => {
+      const store = new RateLimitStore();
+      store.hit('a', 1, start);
+      // Yeni pencere: eski pencerede sayılan isteğin yanıtı bu sırada geldi.
+      store.hit('a', 1, start + RATE_LIMIT_WINDOW_MS);
+
+      store.refund('a', start);
+
+      expect(
+        store.hit('a', 1, start + RATE_LIMIT_WINDOW_MS + 1),
+      ).toBeGreaterThan(0);
+    });
+
+    it('sayaç sıfırın altına inmez; olmayan anahtarda hata vermez', () => {
+      const store = new RateLimitStore();
+      store.refund('yok', start);
+      store.hit('a', 1, start);
+      store.refund('a', start);
+      store.refund('a', start);
+
+      expect(store.hit('a', 1, start + 1)).toBe(0);
+      expect(store.hit('a', 1, start + 2)).toBeGreaterThan(0);
+    });
+  });
+
   it('süresi dolan sayaçlar temizlenir', () => {
     const store = new RateLimitStore();
     for (let i = 0; i < 100; i++) store.hit(`k${i}`, 5, start);

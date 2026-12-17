@@ -15,13 +15,13 @@ const BY_STATUS: Record<number, { code: ErrorCode; message: string }> = {
   400: { code: ErrorCode.ValidationError, message: 'İstek okunamadı.' },
   401: {
     code: ErrorCode.Unauthenticated,
-    message: 'Bu işlem için giriş yapmanız gerekiyor.',
+    message: 'Bu işlem için giriş yapman gerekiyor.',
   },
-  403: { code: ErrorCode.Forbidden, message: 'Bu işlem için yetkiniz yok.' },
-  404: { code: ErrorCode.NotFound, message: 'Aradığınız sayfa bulunamadı.' },
+  403: { code: ErrorCode.Forbidden, message: 'Bu işlem için yetkin yok.' },
+  404: { code: ErrorCode.NotFound, message: 'Aradığın sayfa bulunamadı.' },
   429: {
     code: ErrorCode.TooManyRequests,
-    message: 'Çok fazla istek gönderdiniz. Biraz sonra tekrar deneyin.',
+    message: 'Çok fazla istek gönderdin. Biraz sonra tekrar dene.',
   },
   503: {
     code: ErrorCode.ServiceUnavailable,

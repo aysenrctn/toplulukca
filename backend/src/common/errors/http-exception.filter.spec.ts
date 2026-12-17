@@ -33,11 +33,11 @@ describe('HttpExceptionFilter', () => {
       ErrorCode.ValidationError,
       'Gönderilen bilgiler geçersiz.',
       HttpStatus.BAD_REQUEST,
-      [{ field: 'email', message: 'Geçerli bir e-posta girin.' }],
+      [{ field: 'email', message: 'Geçerli bir e-posta gir.' }],
     );
 
     expect(filter.toBody(error).details).toEqual([
-      { field: 'email', message: 'Geçerli bir e-posta girin.' },
+      { field: 'email', message: 'Geçerli bir e-posta gir.' },
     ]);
   });
 
@@ -56,7 +56,7 @@ describe('HttpExceptionFilter', () => {
     expect(filter.toBody(new NotFoundException('Cannot GET /x'))).toEqual({
       statusCode: 404,
       code: 'NOT_FOUND',
-      message: 'Aradığınız sayfa bulunamadı.',
+      message: 'Aradığın sayfa bulunamadı.',
     });
     expect(
       filter.toBody(new BadRequestException('Unexpected token')),

@@ -13,7 +13,7 @@ class AddressDto {
 }
 
 class ProbeDto {
-  @IsEmail({}, { message: 'Geçerli bir e-posta adresi girin.' })
+  @IsEmail({}, { message: 'Geçerli bir e-posta adresi gir.' })
   email: string;
 
   @IsString({ message: 'Ad metin olmalı.' })
@@ -67,7 +67,7 @@ describe('Hata biçimi ve doğrulama', () => {
     expect(response.body).toEqual({
       statusCode: 404,
       code: 'NOT_FOUND',
-      message: 'Aradığınız sayfa bulunamadı.',
+      message: 'Aradığın sayfa bulunamadı.',
     });
   });
 
@@ -91,7 +91,7 @@ describe('Hata biçimi ve doğrulama', () => {
       code: 'VALIDATION_ERROR',
       message: 'Gönderilen bilgiler geçersiz.',
       details: [
-        { field: 'email', message: 'Geçerli bir e-posta adresi girin.' },
+        { field: 'email', message: 'Geçerli bir e-posta adresi gir.' },
         { field: 'fullName', message: 'Ad en az 2 karakter olmalı.' },
         { field: 'address.city', message: 'Şehir en az 2 karakter olmalı.' },
       ],

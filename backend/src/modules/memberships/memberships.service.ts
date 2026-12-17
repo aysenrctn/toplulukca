@@ -150,7 +150,7 @@ export class MembershipsService {
     if (!user.emailVerifiedAt) {
       throw new AppException(
         ErrorCode.EmailNotVerified,
-        'Başvurmak için önce e-posta adresinizi doğrulayın.',
+        'Başvurmak için önce e-posta adresini doğrula.',
         HttpStatus.FORBIDDEN,
       );
     }
@@ -291,7 +291,7 @@ export class MembershipsService {
       if (otherAdmins.length === 0) {
         throw new AppException(
           ErrorCode.LastAdminCannotLeave,
-          'Topluluğun tek yöneticisi olduğunuz için ayrılamazsınız. Önce başka bir üyeyi yönetici yapın.',
+          'Topluluğun tek yöneticisi olduğun için ayrılamazsın. Önce başka bir üyeyi yönetici yap.',
           HttpStatus.CONFLICT,
         );
       }
@@ -308,7 +308,7 @@ export class MembershipsService {
         if (!anotherManager) {
           throw new AppException(
             ErrorCode.LastAdminManager,
-            'Yönetici atayabilen tek kişi sizsiniz. Ayrılmadan önce bu izni başka bir yöneticiye verin.',
+            'Yönetici atayabilen tek kişi sensin. Ayrılmadan önce bu izni başka bir yöneticiye ver.',
             HttpStatus.CONFLICT,
           );
         }
@@ -446,7 +446,7 @@ export class MembershipsService {
     if (active.status === MembershipStatus.Approved) {
       throw new AppException(
         ErrorCode.MembershipAlreadyMember,
-        'Bu topluluğun zaten üyesisiniz.',
+        'Bu topluluğun zaten üyesisin.',
         HttpStatus.CONFLICT,
       );
     }
@@ -457,7 +457,7 @@ export class MembershipsService {
 function alreadyPending(): AppException {
   return new AppException(
     ErrorCode.MembershipAlreadyPending,
-    'Bu topluluğa zaten bekleyen bir başvurunuz var.',
+    'Bu topluluğa zaten bekleyen bir başvurun var.',
     HttpStatus.CONFLICT,
   );
 }
@@ -508,7 +508,7 @@ export function matchAnswers(
     throw invalid(
       questions.length === 0
         ? 'Bu topluluk başvuruda soru sormuyor.'
-        : 'Topluluğun bütün sorularını cevaplayın.',
+        : 'Topluluğun bütün sorularını cevapla.',
     );
   }
   const byQuestion = new Map(answers.map((item) => [item.questionId, item]));
