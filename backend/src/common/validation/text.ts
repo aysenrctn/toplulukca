@@ -7,3 +7,9 @@ import { Matches } from 'class-validator';
  */
 export const NoControlChars = (field: string): PropertyDecorator =>
   Matches(/^\P{Cc}*$/u, { message: `${field} geçersiz karakter içeriyor.` });
+
+/** Çok satırlı metinler için: satır sonu ve sekme serbest, diğer kontrol karakterleri yasak. */
+export const NoControlCharsMultiline = (field: string): PropertyDecorator =>
+  Matches(/^(?:\P{Cc}|[\n\r\t])*$/u, {
+    message: `${field} geçersiz karakter içeriyor.`,
+  });

@@ -1,6 +1,5 @@
 import { isEmail } from 'class-validator';
 import type { DataSource, EntityManager } from 'typeorm';
-import { normalizeSearch } from '../../common/utils/normalize-search.js';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -8,17 +7,14 @@ import {
 import type { PasswordService } from '../../modules/auth/password.service.js';
 import type { BrandColor } from '../../modules/communities/brand-colors.js';
 import { Community } from '../../modules/communities/entities/community.entity.js';
+import { buildCommunitySearchText } from '../../modules/communities/search-text.js';
 import {
   Membership,
   MembershipRole,
   MembershipStatus,
 } from '../../modules/memberships/entities/membership.entity.js';
 import { grantAllPermissions } from '../../modules/memberships/grant-all-permissions.js';
-import {
-  type CategoryKey,
-  categoryLabel,
-  type City,
-} from '../../modules/meta/meta.constants.js';
+import type { CategoryKey, City } from '../../modules/meta/meta.constants.js';
 import { User } from '../../modules/users/entities/user.entity.js';
 
 export interface SeedOptions {
@@ -137,9 +133,7 @@ export async function runSeed(
       const community = await manager.save(Community, {
         ...sample,
         description: `${sample.shortDescription}\n\n${SAMPLE_NOTE}`,
-        searchText: normalizeSearch(
-          `${sample.name} ${sample.city} ${categoryLabel(sample.category)}`,
-        ),
+        searchText: buildCommunitySearchText(sample),
       });
       const membership = await manager.save(Membership, {
         communityId: community.id,
