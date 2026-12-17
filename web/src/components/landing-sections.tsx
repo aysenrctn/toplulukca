@@ -10,7 +10,7 @@ const STEPS = [
   { title: "Katıl", text: "Günü gelince orada ol, yeni insanlarla tanış." },
 ];
 
-/* Ziyaretçi ana sayfasında: dört adım ve "Toplulukça nedir?" */
+/* Ziyaretçi ana sayfasında: "Toplulukça nedir?" ve altında dört adım */
 export function AboutBand({
   clubCount,
   categoryCount,
@@ -22,7 +22,22 @@ export function AboutBand({
 }) {
   return (
     <WaveBand>
-      <section>
+      <section className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
+        <div>
+          <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">Toplulukça nedir?</h2>
+          <p className="mt-3 max-w-[54ch] text-lg text-ink-2">
+            Kulüplerin üyelik başvurularını, duyurularını ve etkinliklerini tek yerde topladığı açık kaynak bir
+            platform. Sen de hangi kulübe başvurduğunu, nereye kaydolduğunu tek hesaptan görürsün.
+          </p>
+        </div>
+        <dl className="grid shrink-0 grid-cols-3 gap-3 lg:w-84">
+          <Stat value={clubCount} label="kulüp" />
+          <Stat value={categoryCount} label="ilgi alanı" />
+          <Stat value={eventCount} label="etkinlik bu hafta" />
+        </dl>
+      </section>
+
+      <section className="mt-20">
         <h2 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl lg:text-center">
           Dört adımda kulübün içindesin
         </h2>
@@ -65,21 +80,6 @@ export function AboutBand({
             </li>
           ))}
         </ol>
-      </section>
-
-      <section className="mt-20 flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
-        <div>
-          <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">Toplulukça nedir?</h2>
-          <p className="mt-3 max-w-[54ch] text-lg text-ink-2">
-            Kulüplerin üyelik başvurularını, duyurularını ve etkinliklerini tek yerde topladığı açık kaynak bir
-            platform. Sen de hangi kulübe başvurduğunu, nereye kaydolduğunu tek hesaptan görürsün.
-          </p>
-        </div>
-        <dl className="grid shrink-0 grid-cols-3 gap-3 lg:w-84">
-          <Stat value={clubCount} label="kulüp" />
-          <Stat value={categoryCount} label="ilgi alanı" />
-          <Stat value={eventCount} label="etkinlik bu hafta" />
-        </dl>
       </section>
     </WaveBand>
   );
