@@ -86,7 +86,7 @@ function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "
                 maxLength={160}
                 {...text("shortDescription")}
               />
-              <TextArea label="Tanıtım" rows={6} maxLength={4000} {...text("description")} />
+              <TextArea label="Tanıtım" rows={6} maxLength={3000} {...text("description")} />
               <SelectField
                 name="category"
                 label="Kategori"
@@ -127,7 +127,7 @@ function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "
                 </p>
               </fieldset>
               <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
-                <TextField label="Katılım koşulu" optional maxLength={200} {...text("joinCondition")} />
+                <TextField label="Katılım koşulu" optional maxLength={120} {...text("joinCondition")} />
                 <TextField label="Ne sıklıkla buluşuyorsunuz?" optional maxLength={120} {...text("meetingFrequency")} />
               </div>
             </div>
