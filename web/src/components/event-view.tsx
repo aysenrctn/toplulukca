@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useSession } from "./session";
-import { DateLeaf, Icon, Pill, buttonClass, cx, tintBg } from "./ui";
+import { ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
+import { WaveHero } from "./wave";
 import type { Club, Event } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { downloadIcs } from "@/lib/ics";
@@ -42,34 +43,34 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
   return (
     <>
-      <main className="mx-auto max-w-6xl px-5 pt-6 pb-32 lg:pb-20">
-        <nav aria-label="Konum" className="flex items-center gap-2 text-sm text-ink-2">
-          <Link href="/kulupler" className="hover:underline">
-            Kulüpler
-          </Link>
-          <span aria-hidden>/</span>
-          <Link href={`/k/${club.slug}`} className="hover:underline">
-            {club.short}
-          </Link>
-        </nav>
-
-        {/* Kapak: kulübün kendi rengi */}
-        <div className={cx("texture-lines mt-4 rounded-3xl px-6 py-9 sm:px-12 sm:py-11", tintBg[club.tint])}>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-[15px] font-medium text-ink-2">{club.name}</span>
-            {event.membersOnly && <Pill>Üyelere özel</Pill>}
-          </div>
+      <main>
+        {/* Başlık topluluğun kendi renginde */}
+        <WaveHero compact tint={club.tint}>
+          <nav aria-label="Konum" className="flex items-center gap-2 text-sm text-ink-2">
+            <Link href="/topluluklar" className="hover:underline">
+              Topluluklar
+            </Link>
+            <span aria-hidden>/</span>
+            <Link href={`/k/${club.slug}`} className="hover:underline">
+              {club.short}
+            </Link>
+          </nav>
           <h1
             className={cx(
-              "mt-2.5 max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-[54px]",
+              "mt-5 max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-5xl",
               state === "cancelled" && "text-ink-2 line-through decoration-2",
             )}
           >
             {event.title}
           </h1>
-        </div>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <ClubMark club={club} size="sm" onTint />
+            <span className="font-medium text-ink-2">{club.name}</span>
+            {event.membersOnly && <Pill>Üyelere özel</Pill>}
+          </div>
+        </WaveHero>
 
-        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-32 lg:pb-20 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
             {state === "cancelled" && (
               <div className="mb-6 rounded-2xl bg-no-soft p-4 text-sm">
@@ -99,7 +100,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
             <section className="mt-10 max-w-prose">
               <h2 className="text-2xl font-semibold">Neler yapacağız?</h2>
-              <div className="mt-3 space-y-3 text-[16px] leading-relaxed text-ink-2">
+              <div className="mt-3 space-y-3 text-base leading-relaxed text-ink-2">
                 {event.description.map((p) => (
                   <p key={p}>{p}</p>
                 ))}
@@ -230,7 +231,7 @@ function RegisterBox({
         </button>
       )}
 
-      <p className="mt-5 border-t border-line-2 pt-4 text-xs leading-relaxed text-muted">
+      <p className="mt-5 border-t border-line-2 pt-4 text-sm leading-relaxed text-muted">
         Kayıt ücretsiz. Gelemeyeceksen kaydını iptal et, yerin başka birine açılsın.
       </p>
     </>
@@ -286,7 +287,7 @@ function MainAction({
         <button type="button" disabled className={cx(buttonClass("outline", size), wide)}>
           Yalnızca üyeler kayıt olabilir
         </button>
-        <p className="mt-2 text-sm text-ink-2">Bu etkinliğe kayıt için önce kulübe üye olmalısın.</p>
+        <p className="mt-2 text-sm text-ink-2">Bu etkinliğe kayıt için önce topluluğa üye olmalısın.</p>
       </div>
     );
   return compact ? <Pill tone="no">İptal edildi</Pill> : null;

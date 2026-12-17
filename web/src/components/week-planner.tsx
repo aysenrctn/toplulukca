@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { EventRow } from "./event-row";
-import { cx } from "./ui";
+import { buttonClass, cx } from "./ui";
 import type { Club, Event } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 
+/* Haftanın bütün etkinlikleri gün gün; üstteki günlerden birine basınca yalnızca o gün kalır. */
 export function WeekPlanner({
   days,
   events,
@@ -18,13 +19,12 @@ export function WeekPlanner({
   today: string;
 }) {
   const clubOf = (slug: string) => clubs.find((c) => c.slug === slug)!;
-  // Bugün bu haftadaysa bugün, değilse haftanın ilk etkinlikli günü (yoksa pazartesi) seçili başlar.
-  const [selected, setSelected] = useState(
-    () => (days.includes(today) ? today : (days.find((d) => events.some((e) => e.date === d)) ?? days[0])),
-  );
+  const [selected, setSelected] = useState<string | null>(null);
   const byDay = (d: string) => events.filter((e) => e.date === d).sort((a, b) => a.start.localeCompare(b.start));
-  const list = byDay(selected);
-  const sel = formatDate(selected);
+  const busy = days.filter((d) => byDay(d).length > 0);
+  // İçinde bulunulan haftada geçmiş günler sona iner: önce gidilebilecek etkinlikler.
+  const ordered = days.includes(today) ? [...busy.filter((d) => d >= today), ...busy.filter((d) => d < today)] : busy;
+  const shown = selected ? [selected] : ordered;
 
   return (
     <div>
@@ -40,14 +40,23 @@ export function WeekPlanner({
               key={d}
               type="button"
               aria-pressed={isSel}
-              onClick={() => setSelected(d)}
+              onClick={() => setSelected(isSel ? null : d)}
               className={cx(
                 "flex min-w-0 flex-col items-center rounded-2xl border px-0.5 pt-2.5 pb-3 transition-[background-color,border-color,transform] active:scale-[0.97]",
-                isSel ? "border-ink bg-ink text-on-accent" : "border-line bg-surface hover:border-ink-2",
+                isSel
+                  ? "border-ink bg-ink text-on-accent"
+                  : isToday
+                    ? "border-berry bg-surface"
+                    : "border-line bg-surface hover:border-ink-2",
                 isPast && !isSel && "text-muted",
               )}
             >
-              <span className={cx("text-xs font-medium", isSel ? "text-on-accent/80" : "text-muted")}>
+              <span
+                className={cx(
+                  "text-xs font-medium",
+                  isSel ? "text-on-accent/80" : isToday ? "text-berry" : "text-muted",
+                )}
+              >
                 {isToday ? "Bugün" : f.weekdayShort}
               </span>
               <span className="font-display text-2xl leading-tight font-medium tabular-nums">{f.day}</span>
@@ -58,10 +67,7 @@ export function WeekPlanner({
                 {dayEvents.slice(0, 3).map((e) => (
                   <span
                     key={e.slug}
-                    className={cx(
-                      "size-2 rounded-full",
-                      e.cancelled ? "bg-line" : isSel ? "bg-pink" : "bg-berry",
-                    )}
+                    className={cx("size-2 rounded-full", e.cancelled ? "bg-line" : isSel ? "bg-pink" : "bg-berry")}
                   />
                 ))}
               </span>
@@ -70,28 +76,47 @@ export function WeekPlanner({
         })}
       </div>
 
-      <div className="mt-8 flex items-baseline justify-between">
-        <h2 className="text-xl font-semibold">
-          {sel.day} {sel.month} {sel.weekday}
-        </h2>
-        <p className="text-sm text-muted">
-          {list.length ? `${list.length} etkinlik` : "Etkinlik yok"}
-        </p>
-      </div>
+      {selected && (
+        <button type="button" onClick={() => setSelected(null)} className={cx(buttonClass("outline", "sm"), "mt-4")}>
+          Bütün haftayı göster
+        </button>
+      )}
 
-      <div className="mt-4 flex flex-col gap-3">
-        {list.map((e, i) => (
-          <div key={e.slug} className="stagger" style={{ "--i": i } as React.CSSProperties}>
-            <EventRow event={e} club={clubOf(e.club)} />
-          </div>
-        ))}
-        {!list.length && (
-          <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
-            <p className="font-semibold">Bu gün kampüste kulüp etkinliği yok</p>
-            <p className="mt-1 text-sm text-muted">Haftanın diğer günlerine bakabilir ya da kulüpleri gezebilirsin.</p>
-          </div>
-        )}
-      </div>
+      {shown.map((d) => {
+        const f = formatDate(d);
+        const list = byDay(d);
+        return (
+          <section key={d} className="mt-8">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className={cx("text-xl font-semibold", d < today && "text-muted")}>
+                {f.day} {f.month} {f.weekday}
+                {d === today && ", bugün"}
+              </h2>
+              <p className="text-sm text-muted">{list.length ? `${list.length} etkinlik` : "Etkinlik yok"}</p>
+            </div>
+            <div className="mt-4 flex flex-col gap-3">
+              {list.map((e) => (
+                <EventRow key={e.slug} event={e} club={clubOf(e.club)} />
+              ))}
+              {!list.length && <Empty title="Bu gün kampüste topluluk etkinliği yok" />}
+            </div>
+          </section>
+        );
+      })}
+      {!shown.length && (
+        <div className="mt-8">
+          <Empty title="Bu hafta kampüste topluluk etkinliği yok" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Empty({ title }: { title: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
+      <p className="font-semibold">{title}</p>
+      <p className="mt-1 text-sm text-muted">Başka günlere ve haftalara bakabilir ya da toplulukları gezebilirsin.</p>
     </div>
   );
 }

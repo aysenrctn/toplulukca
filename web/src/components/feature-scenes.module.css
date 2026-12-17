@@ -1,0 +1,193 @@
+/*
+  "Neler yapabilirsin" sahnelerinin hareketleri (feature-scenes.tsx).
+  Animasyonsuz hâl her zaman tamamlanmış resimdir: sahne oynamıyorken ve
+  "hareketi azalt" ayarında bu hâl görünür.
+  Yalnızca transform ve opacity oynar. Dönen parçalar kendi (0,0) noktaları etrafında döner.
+*/
+/* 1. Başvurular: kâğıt gelir, kaşe basılır, onay işareti çıkar, kâğıt yığına gider */
+.play .sheet {
+  animation: sheet 7s var(--ease-soft) infinite;
+}
+.play .approved {
+  animation: approved 7s linear infinite;
+}
+.play .stamp {
+  animation: stamp 7s var(--ease-soft) infinite;
+}
+.play .stampShadow {
+  animation: stampShadow 7s var(--ease-soft) infinite;
+}
+@keyframes sheet {
+  0% { transform: translate(190px, 146px); opacity: 0; }
+  10%, 46% { transform: translate(133.4px, 113px); opacity: 1; }
+  56% { transform: translate(96px, -6px); opacity: 1; }
+  66% { transform: translate(0, -24px); opacity: 1; }
+  72%, 94% { transform: none; opacity: 1; }
+  99%, 100% { transform: none; opacity: 0; }
+}
+@keyframes approved {
+  0%, 27% { opacity: 0; }
+  28%, 100% { opacity: 1; }
+}
+@keyframes stamp {
+  0%, 10% { transform: none; }
+  20% { transform: translate(169px, -72px); }
+  26%, 31% { transform: translate(169px, -9px); }
+  37% { transform: translate(169px, -72px); }
+  50%, 100% { transform: none; }
+}
+@keyframes stampShadow {
+  0%, 10% { transform: none; opacity: 0.1; }
+  20% { transform: translate(169px, -9px); opacity: 0.05; }
+  26%, 31% { transform: translate(169px, -9px); opacity: 0.12; }
+  37% { transform: translate(169px, -9px); opacity: 0.05; }
+  50%, 100% { transform: none; opacity: 0.1; }
+}
+
+/* 2. Duyurular: megafon titrer, ses dalgaları ağzından yayılır */
+.play .megaphone {
+  animation: megaphone 1.8s ease-in-out infinite;
+}
+.play .wave {
+  animation: wave 1.8s ease-out calc(var(--i) * 0.28s) infinite backwards;
+}
+@keyframes megaphone {
+  0%, 100% { transform: none; }
+  12% { transform: rotate(-5deg) scale(1.04); }
+  24% { transform: rotate(2deg); }
+  36% { transform: rotate(-4deg) scale(1.03); }
+  48% { transform: rotate(1deg); }
+  62% { transform: none; }
+}
+@keyframes wave {
+  0% { transform: scale(0.72); opacity: 0; }
+  25% { opacity: 1; }
+  70%, 100% { transform: scale(1.12); opacity: 0; }
+}
+
+/* 3. Etkinlikler: önce birinci bilet yırtılır ve günü işaretlenir, sonra ikincisi */
+.stub {
+  transform: translate(17px, 3px) rotate(7deg);
+}
+.play .stub[data-turn="1"] {
+  animation: stubFirst 8s var(--ease-soft) infinite;
+}
+.play .day[data-turn="1"] {
+  animation: dayFirst 8s var(--ease-soft) infinite;
+}
+.play .stub[data-turn="2"] {
+  animation: stubSecond 8s var(--ease-soft) infinite;
+}
+.play .day[data-turn="2"] {
+  animation: daySecond 8s var(--ease-soft) infinite;
+}
+@keyframes stubFirst {
+  0%, 8% { transform: none; opacity: 1; }
+  11% { transform: rotate(3deg); }
+  14% { transform: rotate(-1deg); }
+  22%, 93% { transform: translate(17px, 3px) rotate(7deg); opacity: 1; }
+  96% { transform: translate(17px, 3px) rotate(7deg); opacity: 0; }
+  96.1% { transform: none; opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes dayFirst {
+  0%, 27% { transform: scale(0.4); opacity: 0; }
+  33%, 94% { transform: none; opacity: 1; }
+  98%, 100% { transform: none; opacity: 0; }
+}
+@keyframes stubSecond {
+  0%, 45% { transform: none; opacity: 1; }
+  48% { transform: rotate(3deg); }
+  51% { transform: rotate(-1deg); }
+  59%, 93% { transform: translate(17px, 3px) rotate(7deg); opacity: 1; }
+  96% { transform: translate(17px, 3px) rotate(7deg); opacity: 0; }
+  96.1% { transform: none; opacity: 0; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes daySecond {
+  0%, 64% { transform: scale(0.4); opacity: 0; }
+  70%, 94% { transform: none; opacity: 1; }
+  98%, 100% { transform: none; opacity: 0; }
+}
+
+/* 4. Yoklama: sırayla baş harfler yazılır, yanına tik ya da çarpı konur, gelenin sandalyesi dolar */
+.play .person {
+  animation: person 9s linear calc(var(--i) * 0.8s) infinite backwards;
+}
+.play .mark {
+  animation: mark 9s var(--ease-soft) calc(var(--i) * 0.8s) infinite backwards;
+}
+.play .seat {
+  animation: seat 9s linear calc(var(--i) * 0.8s) infinite backwards;
+}
+@keyframes person {
+  0% { opacity: 0; }
+  3%, 94% { opacity: 1; }
+  98%, 100% { opacity: 0; }
+}
+@keyframes mark {
+  0%, 6% { transform: scale(0.3); opacity: 0; }
+  10%, 94% { transform: none; opacity: 1; }
+  98%, 100% { transform: none; opacity: 0; }
+}
+@keyframes seat {
+  0%, 7% { opacity: 0; }
+  10%, 94% { opacity: 1; }
+  98%, 100% { opacity: 0; }
+}
+
+/* 5. Bildirimler: yeni bildirim üstten gelir (beş adımda bir tur), her gelişte zil çalar */
+.play .feed {
+  animation: feed 8s var(--ease-soft) infinite;
+}
+.play .bell {
+  animation: bell 1.6s ease-in-out infinite;
+}
+.play .clapper {
+  animation: clapper 1.6s ease-in-out infinite;
+}
+.play .ring {
+  animation: ring 1.6s ease-out infinite;
+}
+.play .bubble {
+  animation: bubble 8s var(--ease-soft) calc(var(--i) * 1.6s) infinite backwards;
+}
+@keyframes feed {
+  0% { transform: translateY(-150px); }
+  6%, 20% { transform: translateY(-120px); }
+  26%, 40% { transform: translateY(-90px); }
+  46%, 60% { transform: translateY(-60px); }
+  66%, 80% { transform: translateY(-30px); }
+  86%, 100% { transform: none; }
+}
+@keyframes bell {
+  0%, 70%, 100% { transform: none; }
+  10% { transform: rotate(16deg); }
+  22% { transform: rotate(-14deg); }
+  34% { transform: rotate(10deg); }
+  46% { transform: rotate(-7deg); }
+  58% { transform: rotate(3deg); }
+}
+@keyframes clapper {
+  0%, 70%, 100% { transform: none; }
+  10% { transform: translateX(-8px); }
+  22% { transform: translateX(8px); }
+  34% { transform: translateX(-6px); }
+  46% { transform: translateX(4px); }
+}
+@keyframes ring {
+  0% { opacity: 0; }
+  12%, 40% { opacity: 1; }
+  65%, 100% { opacity: 0; }
+}
+@keyframes bubble {
+  0% { transform: translateY(16px) scale(0.85); opacity: 0; }
+  6%, 52% { transform: none; opacity: 1; }
+  60%, 100% { transform: translateY(-12px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play * {
+    animation: none !important;
+  }
+}

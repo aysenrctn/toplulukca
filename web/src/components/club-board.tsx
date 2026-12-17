@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { institution } from "@/config/institution";
 import { formatDate } from "@/lib/format";
 import type { Category, Club, Event } from "@/lib/types";
 import { TODAY } from "@/mocks/today";
-import { AboutBand, OpenCommunityBand } from "./landing-sections";
+import { AboutIntro, OpenCommunityBand, StepsBand } from "./landing-sections";
 import { Ribbon } from "./ribbon";
 import { useSession } from "./session";
-import { Icon, MembershipPill, buttonClass, categoryTint, cx, tintBg } from "./ui";
+import { ClubMark, Icon, MembershipPill, buttonClass, categoryTint, cx, tintBg } from "./ui";
 import { WaveHero } from "./wave";
 
 // Kategori çiplerindeki çizgi ikonlar; sıra çiplerin sırasıdır.
@@ -26,7 +27,7 @@ const categories = Object.keys(categoryIcons) as Category[];
 
 const FEATURED = 4;
 
-/* Kalabalıktan aza; önce her kategorinin en kalabalık kulübü gelir ki ilk kartlar çeşitli olsun. */
+/* Kalabalıktan aza; önce her kategorinin en kalabalık topluluğu gelir ki ilk kartlar çeşitli olsun. */
 function featuredFirst(clubs: Club[]) {
   const sorted = [...clubs].sort((a, b) => b.members - a.members);
   const lead = sorted.filter((c, i) => sorted.findIndex((x) => x.category === c.category) === i);
@@ -34,25 +35,27 @@ function featuredFirst(clubs: Club[]) {
 }
 
 /*
-  Kulüp panosu: dalgalı başlık, ilgi alanına göre kulüp kartları, haftanın etkinlikleri.
-  Ziyaretçinin ana sayfası (`landing`) dört kartla başlar ve altında tanıtım bölümleri vardır;
-  /kulupler bütün kulüplerle açılır.
+  Topluluk panosu: dalgalı başlık, ilgi alanına göre topluluk kartları, haftanın etkinlikleri.
+  Ziyaretçinin ana sayfası (`landing`) sırayla şunu anlatır: burası ne, nasıl katılırım, hangi topluluklar var, bu hafta ne var;
+  /topluluklar kısa başlıkla ve bütün topluluklarla açılır.
 */
 export function ClubBoard({
   clubs,
   events,
   days,
   landing,
+  initialQuery = "",
 }: {
   clubs: Club[];
   events: Event[];
   days: string[];
   landing?: boolean;
+  initialQuery?: string;
 }) {
   const { loggedIn } = useSession();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [cat, setCat] = useState<Category | null>(null);
-  const [showAll, setShowAll] = useState(!landing);
+  const [showAll, setShowAll] = useState(false);
 
   const upcoming = useMemo(
     () =>
@@ -70,50 +73,79 @@ export function ClubBoard({
       .filter((c) => !needle || `${c.name} ${c.category} ${c.summary}`.toLocaleLowerCase("tr").includes(needle));
   }, [clubs, q, cat]);
 
-  const shortened = !showAll && !cat && q.trim() === "" && results.length > FEATURED;
+  // Ana sayfada, süzgeç yokken liste kısaltılıp açılabilir.
+  const collapsible = landing && !cat && q.trim() === "" && results.length > FEATURED;
+  const shortened = collapsible && !showAll;
   const shown = shortened ? results.slice(0, FEATURED) : results;
+
+  const search = (
+    <form
+      role="search"
+      className="mt-6 flex max-w-xl items-center gap-3 rounded-full border border-muted bg-surface py-1.5 pr-1.5 pl-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry"
+      onSubmit={(e) => {
+        e.preventDefault();
+        document.getElementById("topluluk-listesi")?.scrollIntoView();
+      }}
+    >
+      <Icon name="search" className="size-5 shrink-0 text-muted" />
+      <input
+        type="search"
+        aria-label="Topluluk ara"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Topluluk adı ya da ilgi alanı"
+        className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
+      />
+      <button type="submit" className={buttonClass("primary")}>
+        Ara
+      </button>
+    </form>
+  );
 
   return (
     <main>
-      <WaveHero>
-        <h1 className="max-w-2xl text-[42px] leading-[1.04] font-semibold sm:text-6xl lg:text-7xl">
-          {clubs.length} öğrenci kulübü, <br />
-          tek yerde
-        </h1>
-        <p className="mt-5 max-w-[40ch] text-lg text-ink-2 sm:text-xl">
-          {institution.name} kulüplerini ve etkinliklerini keşfet, ilgini çekene başvur.
-        </p>
-        <form
-          role="search"
-          className="mt-8 flex max-w-xl items-center gap-3 rounded-full border border-muted bg-surface py-1.5 pr-1.5 pl-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-berry"
-          onSubmit={(e) => {
-            e.preventDefault();
-            document.getElementById("kulup-listesi")?.scrollIntoView();
-          }}
-        >
-          <Icon name="search" className="size-5 shrink-0 text-muted" />
-          <input
-            type="search"
-            aria-label="Kulüp ara"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Kulüp adı ya da ilgi alanı"
-            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
-          />
-          <button type="submit" className={buttonClass("primary")}>
-            Keşfet
-          </button>
-        </form>
-      </WaveHero>
+      {landing ? (
+        <WaveHero>
+          <h1 className="max-w-2xl text-4xl leading-[1.04] font-semibold sm:text-6xl">
+            Öğrenci toplulukları <br />
+            tek yerde
+          </h1>
+          <p className="mt-5 max-w-[40ch] text-lg text-ink-2 sm:text-xl">
+            {institution.name} topluluklarını ve etkinliklerini keşfet, ilgini çekene başvur.
+          </p>
+          {search}
+        </WaveHero>
+      ) : (
+        <WaveHero compact>
+          <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">Topluluklar</h1>
+          <p className="mt-3 max-w-xl text-lg text-ink-2">
+            {institution.shortName} öğrenci topluluklarına göz at. Topluluk sayfalarını görmek için hesap gerekmez.
+          </p>
+          {search}
+        </WaveHero>
+      )}
 
-      <section id="kulup-listesi" className="mx-auto max-w-6xl px-5 pt-2">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-3xl leading-tight font-semibold sm:text-[40px]">İlgi alanına göre keşfet</h2>
-            <p className="mt-1.5 text-ink-2">Kulüp sayfalarını ve etkinlikleri hesap açmadan görebilirsin.</p>
+      {landing && (
+        <>
+          <AboutIntro />
+          <div className="mt-12">
+            <StepsBand />
           </div>
-          <p aria-live="polite" className="text-[15px] font-semibold text-ink-2 tabular-nums">
-            {results.length} kulüp
+        </>
+      )}
+
+      <section id="topluluk-listesi" className={cx("mx-auto max-w-6xl px-5", landing ? "pt-8" : "pt-2 pb-20")}>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          {landing ? (
+            <div>
+              <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">İlgi alanına göre keşfet</h2>
+              <p className="mt-1 text-ink-2">Topluluk sayfalarını ve etkinlikleri hesap açmadan görebilirsin.</p>
+            </div>
+          ) : (
+            <h2 className="text-2xl font-semibold">İlgi alanları</h2>
+          )}
+          <p aria-live="polite" className="text-base font-semibold text-ink-2 tabular-nums">
+            {results.length} topluluk
           </p>
         </div>
 
@@ -129,7 +161,7 @@ export function ClubBoard({
         </div>
 
         {shown.length > 0 ? (
-          <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-6 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {shown.map((c) => (
               <li key={c.slug} className="min-w-0">
                 <ClubCard club={c} next={upcoming.find((e) => e.club === c.slug)} loggedIn={loggedIn} />
@@ -138,7 +170,7 @@ export function ClubBoard({
           </ul>
         ) : (
           <div className="mt-6 rounded-2xl border border-dashed border-field p-9 text-center">
-            <p className="text-lg font-semibold">Aramana uyan kulüp bulamadık</p>
+            <p className="text-lg font-semibold">Aramana uyan topluluk bulamadık</p>
             <p className="mt-1 text-ink-2">Başka bir kelime dene ya da filtreleri kaldır.</p>
             <button
               type="button"
@@ -153,10 +185,19 @@ export function ClubBoard({
           </div>
         )}
 
-        {shortened && (
+        {collapsible && (
           <p className="mt-7 text-center">
-            <button type="button" onClick={() => setShowAll(true)} className={buttonClass("outline")}>
-              {clubs.length} kulübün tamamını göster
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => {
+                // Liste kısalınca sayfa aşağıda kalmasın, listenin başına dönülür.
+                if (showAll) document.getElementById("topluluk-listesi")?.scrollIntoView();
+                setShowAll(!showAll);
+              }}
+              className={buttonClass("outline")}
+            >
+              {showAll ? "Daha az göster" : "Tüm toplulukları göster"}
             </button>
           </p>
         )}
@@ -168,42 +209,51 @@ export function ClubBoard({
         </div>
       )}
 
-      <WeekList events={week} clubs={clubs} className={landing ? "pt-10" : "pt-20 pb-20"} />
-
       {landing && (
         <>
-          <div className="mt-15">
-            <AboutBand clubCount={clubs.length} categoryCount={categories.length} eventCount={week.length} />
+          <WeekList events={week} clubs={clubs} className="pt-10" />
+          <div className="mt-16">
+            <OpenCommunityBand />
           </div>
-          <OpenCommunityBand />
         </>
       )}
     </main>
   );
 }
 
+/* Mobilde tek satırlık sıkı görünüm (işaret solda, tanıtım yazısı yok), sm ve üstünde kart */
 function ClubCard({ club, next, loggedIn }: { club: Club; next?: Event; loggedIn: boolean }) {
-  const tint = tintBg[categoryTint[club.category]];
   const date = next && formatDate(next.date);
   return (
-    <article className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-berry">
-      <div aria-hidden className={cx("h-32", tint)} />
-      <div className="flex flex-1 flex-col p-4.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-          <span className={cx("rounded-full px-2.5 py-0.5 font-semibold", tint)}>{club.category}</span>
-          {loggedIn && club.membership !== "none" ? (
-            <MembershipPill status={club.membership} />
-          ) : (
-            <span className="font-medium whitespace-nowrap text-ink-2 tabular-nums">{club.members} üye</span>
-          )}
+    <article className="relative flex h-full gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-berry sm:flex-col sm:gap-0 sm:p-5">
+      {/* Renk yalnızca işarette: kart beyaz kalır, topluluk yine de rengiyle tanınır */}
+      <ClubMark club={club} size="lg" />
+      {loggedIn && (
+        <div className="absolute top-5 right-5 max-sm:hidden">
+          <MembershipPill status={club.membership} />
         </div>
-        <h3 className="mt-3.5 text-[21px] leading-[1.18] font-semibold text-balance">
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h3 className="text-lg leading-tight font-semibold text-balance sm:mt-4 sm:text-xl">
           <Link href={`/k/${club.slug}`} className="after:absolute after:inset-0 after:rounded-2xl">
             {club.name}
           </Link>
         </h3>
-        <p className="mt-2 mb-4 text-[15px] leading-snug text-ink-2">{club.summary}</p>
-        <p className="mt-auto flex items-start gap-2 border-t border-line-2 pt-3.5 text-sm">
+        <p className="mt-1 text-sm text-muted tabular-nums">
+          {club.category}, {club.members} üye
+        </p>
+        <p className="mt-3 mb-4 leading-snug text-ink-2 max-sm:hidden">{club.summary}</p>
+        {loggedIn && club.membership !== "none" && (
+          <div className="mt-2 sm:hidden">
+            <MembershipPill status={club.membership} />
+          </div>
+        )}
+        <p
+          className={cx(
+            "flex items-start gap-2 text-sm max-sm:mt-2 sm:mt-auto sm:border-t sm:border-line-2 sm:pt-4",
+            !next && "max-sm:hidden",
+          )}
+        >
           <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
           {next && date ? `${date.day} ${date.month}, ${next.title}` : "Yaklaşan etkinlik yok"}
         </p>
@@ -216,7 +266,7 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
   return (
     <section className={cx("mx-auto max-w-6xl px-5", className)}>
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5">
-        <h2 className="flex items-center gap-3.5 text-3xl leading-tight font-semibold sm:text-[40px]">
+        <h2 className="flex items-center gap-3.5 text-3xl leading-tight font-semibold sm:text-4xl">
           <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-berry text-on-accent">
             <Icon name="calendar" className="size-5.5" />
           </span>
@@ -234,10 +284,10 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
             return (
               <li key={e.slug} className="group relative flex items-center gap-4 py-5 sm:gap-6">
                 <time dateTime={e.date} className="w-20 shrink-0 text-center">
-                  <span className="block font-display text-[34px] leading-none font-semibold text-berry tabular-nums">
+                  <span className="block font-display text-3xl leading-none font-semibold text-berry tabular-nums">
                     {d.day}
                   </span>
-                  <span className="mt-1.5 block text-[13px] font-semibold">{d.weekday}</span>
+                  <span className="mt-1.5 block text-sm font-semibold">{d.weekday}</span>
                 </time>
                 <div className="min-w-0 flex-1">
                   <h3 className="text-xl leading-tight font-semibold">
@@ -248,7 +298,7 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
                       {e.title}
                     </Link>
                   </h3>
-                  <p className="mt-1.5 flex flex-wrap gap-x-4.5 gap-y-1 text-[15px] text-ink-2">
+                  <p className="mt-1.5 flex flex-wrap gap-x-4.5 gap-y-1 text-base text-ink-2">
                     <Fact icon="users">{club.short}</Fact>
                     {/* Üyelere özel etkinliğin yeri bu listede hiç yazmaz; üye etkinlik sayfasında görür */}
                     <Fact icon="pin">{e.membersOnly || !e.place ? "Konum üyelere açık" : e.place}</Fact>
@@ -257,7 +307,7 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
                 </div>
                 <span
                   className={cx(
-                    "shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold max-md:hidden",
+                    "shrink-0 rounded-full px-3 py-1 text-sm font-semibold max-md:hidden",
                     tintBg[categoryTint[club.category]],
                   )}
                 >
@@ -302,7 +352,7 @@ function Chip({
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[15px] font-medium transition-[background-color,border-color,transform] active:scale-[0.97]",
+        "inline-flex h-11 items-center gap-2 rounded-full border px-4 text-base font-medium transition-[background-color,border-color,transform] active:scale-[0.97]",
         on ? "border-ink bg-ink text-on-accent" : "border-line bg-surface hover:border-ink-2",
       )}
     >
@@ -321,4 +371,10 @@ function Chip({
       {children}
     </button>
   );
+}
+
+/* /topluluklar?q=...: üst menüdeki aramadan gelen sözcükle açılır */
+export function SearchedClubBoard(props: { clubs: Club[]; events: Event[]; days: string[] }) {
+  const q = useSearchParams().get("q") ?? "";
+  return <ClubBoard key={q} {...props} initialQuery={q} />;
 }

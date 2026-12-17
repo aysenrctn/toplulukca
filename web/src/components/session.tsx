@@ -68,6 +68,9 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>) {
           'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])',
         ),
       );
+    // Pencerenin boş yerine tıklanınca odak arkadaki sayfaya değil pencereye gelsin.
+    box.tabIndex = -1;
+    box.style.outline = "none";
     items()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return;
@@ -75,7 +78,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>) {
       if (!list.length) return;
       const first = list[0];
       const last = list[list.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {

@@ -103,7 +103,7 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
                     <ClubMark club={n.club} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className={cx("block text-sm", !n.read && "font-semibold")}>{n.text}</span>
-                      <span className="text-xs text-muted">
+                      <span className="text-sm text-muted">
                         {d.day} {d.month}
                       </span>
                     </span>
@@ -129,7 +129,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
   return (
     <Popover
       label="Hesap menüsü"
-      triggerClass="grid size-11 place-items-center rounded-full bg-lilac text-sm font-semibold text-ink transition-transform active:scale-[0.97]"
+      triggerClass="grid size-11 place-items-center rounded-full border border-line bg-surface text-sm font-semibold text-ink transition-transform active:scale-[0.97]"
       trigger={user.initials}
     >
       {(close) => (
