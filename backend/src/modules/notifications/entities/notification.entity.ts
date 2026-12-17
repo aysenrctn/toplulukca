@@ -16,6 +16,8 @@ export enum NotificationType {
   MembershipRejected = 'MEMBERSHIP_REJECTED',
   EventCancelled = 'EVENT_CANCELLED',
   EventUpdated = 'EVENT_UPDATED',
+  /** Plan 3.4: yönetici yapıldı, izni verildi ya da geri alındı, yöneticiliği bıraktı. */
+  AdminPermissionsChanged = 'ADMIN_PERMISSIONS_CHANGED',
 }
 
 export enum NotificationEmailStatus {

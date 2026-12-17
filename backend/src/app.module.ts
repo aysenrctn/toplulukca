@@ -12,6 +12,7 @@ import { CommunitiesModule } from './modules/communities/communities.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { MembershipsModule } from './modules/memberships/memberships.module.js';
 import { MetaModule } from './modules/meta/meta.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -36,6 +37,7 @@ import { UsersModule } from './modules/users/users.module.js';
     MembershipsModule,
     CommunitiesModule,
     PlatformModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

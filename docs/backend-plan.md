@@ -82,7 +82,7 @@ Bu bölümdeki seçimlerin hepsi kesinleşti (10 Aralık 2026). İleride sorun �
 | API dokümanı | `@nestjs/swagger` (OpenAPI), `/api/docs` | **Kesin** |
 | Test | Jest (birim) + Supertest (e2e); e2e testleri gerçek PostgreSQL üzerinde çalışır (bkz. 12.3) | **Kesin** |
 | E-posta | SMTP üzerinden, `nodemailer` ile; geliştirmede Docker'da Mailpit (sahte posta kutusu) | **Kesin** |
-| Zamanlanmış iş | `@nestjs/schedule` (bekleyen e-postaları gönderen iş) | **Kesin** |
+| Zamanlanmış iş | Uygulama içinde `setInterval` (bekleyen e-postaları gönderen tek iş için yeterli; ek paket yok) | **Kesin** |
 | Güvenlik | `helmet`, CORS (yalnızca frontend adresi), istek sınırı (kendi guard'ımız, bkz. 7.2.3 ve aşağıdaki not), CSRF koruması (bkz. 7.2.2) | **Kesin** |
 
 > **Not (12 Aralık 2026), istek sınırı:** İlk seçim `@nestjs/throttler` idi. Paketin güncel sürümü (6.8) yalnızca CommonJS olarak yayımlanıyor; NestJS 12 ise ESM. Bu yüzden paket, testlerde (Jest, Node 22) yüklenemiyor. İstek sınırı, 7.2.3'teki kurallarla küçük bir guard ve bellek içi sayaç olarak kendi kodumuzda yazıldı (`backend/src/common/rate-limit/`). Paketin ESM sürümü çıkarsa geri dönülebilir; kurallar ve testler aynı kalır.
@@ -783,16 +783,21 @@ Hata kodları: `EMAIL_NOT_VERIFIED`, `EVENT_NOT_OPEN`, `REGISTRATION_CLOSED`, `M
 Kurallar:
 - Kullanıcı yalnızca **kendi** bildirimlerini görür ve işaretler.
 - Her bildirimde `type`, `createdAt`, `readAt`, `communityName`, `communitySlug` ve etkinlikle ilgiliyse `eventTitle`, `eventSlug` döner. Ad ve başlık saklanmaz; okuma anında ilişkili kayıtlardan, sayfa için tek sorguyla getirilir.
-- Bildirimi başka modüller oluşturur (bkz. bölüm 8).
+- Bildirimi başka modüller oluşturur (bkz. bölüm 8). Silinmiş hesaba bildirim yazılmaz.
+- `unread-count` yanıtı `{ "count": 3 }`; iki işaretleme ucu `204` döner. Zaten okunmuş bildirimi yeniden işaretlemek okunma tarihini değiştirmez. Başkasının bildirimi ya da biçimsiz kimlik `404` döner.
 
 E-posta gönderimi:
-- Her bildirim iki kanaldan gider: platform içi kayıt **ve** e-posta. Dört tür için de geçerlidir: üyelik kabul, üyelik ret, etkinlik iptali, etkinlikte tarih/yer değişikliği.
+- Her bildirim iki kanaldan gider: platform içi kayıt **ve** e-posta. Beş tür için de geçerlidir: üyelik kabul, üyelik ret, etkinlik iptali, etkinlikte tarih/yer değişikliği ve yönetici izinlerinde değişiklik.
+- **Karar (16 Aralık 2026):** Yönetici izni değişikliği de e-posta üretir; hesabı çalınan yönetici siteye girmese de fark edebilsin. E-posta hangi iznin ya da kimin izninin değiştiğini yazmaz (3.4); topluluk adı, sayfa bağlantısı ve "bu değişikliği beklemiyorsan şifreni değiştir" uyarısı içerir.
+- **Karar (16 Aralık 2026):** Etkinlik iptali e-postasına iptal gerekçesi yazılmaz; gerekçe yalnızca etkinlik sayfasında görünür. Gerekçe serbest metindir, içine kişisel bilgi yazılabilir ve giden e-posta geri alınamaz.
+- Doğrulanmamış adrese e-posta gitmez (13.1, #11): satır `SKIPPED` yazılır. Gönderim anında da bakılır; kullanıcı bu arada e-posta bildirimini kapattıysa ya da hesabını sildiyse satır `SKIPPED` olur.
 - **E-posta isteğin içinde gönderilmez.** Bildirim satırı `email_status = PENDING` olarak yazılır; arka planda çalışan zamanlanmış iş (dakikada bir) bekleyenleri alır, gönderir ve `SENT` yapar. Böylece e-posta sunucusu yavaş ya da kapalıyken yöneticinin "onayla" isteği beklemez ve hata vermez.
 - Gönderim başarısız olursa `email_attempts` artar; 3 denemeden sonra `FAILED` olur ve loglanır. Platform içi bildirim bundan etkilenmez.
 - Kullanıcı `email_notifications_enabled = false` yaptıysa satır `SKIPPED` olarak yazılır.
 - Aynı bildirim için e-posta **bir kez** gider: iş, satırı gönderimden önce kilitleyerek alır (aynı anda iki kopya çalışsa bile çift gönderim olmaz).
 - E-posta metni Türkçedir ve bildirimle aynı kuralı izler: başka kullanıcıya ait bilgi içermez. İçinde ilgili topluluk ya da etkinlik sayfasına bağlantı bulunur (adresler 7.13'te). Bildirim ayarları sayfasına giden bağlantı, o sayfanın adresi iletilince eklenir (bkz. 13. bölüm, 14. madde).
-- 100 kişilik bir etkinlik iptalinde 100 satır oluşur; iş bunları küçük gruplar hâlinde gönderir.
+- 100 kişilik bir etkinlik iptalinde 100 satır oluşur; iş bunları **birer birer**, her satırı kendi kısa transaction'ında kilitleyerek gönderir. Böylece posta sunucusu yavaşken yalnızca o an gönderilen satır kilitli kalır; diğer kullanıcıların "okundu" istekleri beklemez.
+- Uygulama kapanırken süren gönderim bitirilir, yeni satır alınmaz.
 
 ### 7.10 `platform` · P0 · US-03
 
@@ -893,9 +898,12 @@ Topluluk kapağı ve etkinlik görseli yükleme. Yöntem açık (bkz. 13). v1'in
 notifyMembershipDecision(tx, { userId, communityId, approved: boolean }): Promise<void>
 notifyEventCancelled(tx, { eventId }): Promise<void>   // kayıtlı herkese
 notifyEventUpdated(tx, { eventId }): Promise<void>     // kayıtlı herkese
+notifyAdminPermissionsChanged(tx, { communityId, userId }): Promise<void>  // ilgili kişiye ve bütün yöneticilere (3.4)
 ```
 
-`tx` çağıranın transaction'ına ait `EntityManager`'dır; bildirim, kararla birlikte ya hep ya hiç yazılır. Sefa bu servisi bitirene kadar Ahmet aynı imzayla boş bir sürüm (stub) kullanır.
+`tx` çağıranın transaction'ına ait `EntityManager`'dır; bildirim, kararla birlikte ya hep ya hiç yazılır. Servis `NotificationsModule`'dedir; kullanan modül `imports: [NotificationsModule]` ekler.
+
+- `notifyAdminPermissionsChanged`: `userId` yönetici yapılan, izni değişen ya da yöneticiliği bırakan kişidir. O kişiye ve o anda topluluğun onaylı yöneticisi olan herkese (değişikliği yapan dahil) birer satır yazılır. Bu yüzden değişiklik yazıldıktan **sonra**, aynı transaction'da çağrılır; yeni yönetici de böylece listede sayılır.
 
 ### 8.2 `MembershipsService` (sahibi: Ahmet, çağıran: Sefa)
 

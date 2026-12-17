@@ -107,6 +107,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | Kullanıcı bu topluluğun üyesi mi, durumu ne | Modüle `imports: [MembershipsModule]`; `memberships.isApprovedMember(userId, communityId)`, `getViewerState(...)`, liste için `getViewerStates(...)` (plan 8.2) |
 | Yönetici üyeliği oluşturmak (seed, "yönetici ata") | Üyeliği yazdığın transaction'da `grantAllPermissions(manager, membership.id)` çağır; yoksa yöneticinin hiç izni olmaz (plan 3.4) |
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
+| Bildirim oluşturmak (üyelik kararı, etkinlik iptali, yönetici izni) | Modüle `imports: [NotificationsModule]`; kararı yazdığın transaction'da `notifications.notifyMembershipDecision(manager, { userId, communityId, approved })` (diğerleri plan 8.1). E-postayı zamanlanmış iş sonra gönderir |
 | E-postaya site bağlantısı koymak | `src/config/app-links.ts` (`communityLink`, `eventLink`, ...) |
 | Uca özel istek sınırı (giriş, kayıt, şifre sıfırlama) | `@RateLimit('login')`; işaretsiz uçlara genel sınır kendiliğinden uygulanır |
 
