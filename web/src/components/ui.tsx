@@ -167,11 +167,22 @@ const paths = {
   search: "m20 20-4.5-4.5M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
   bag: "M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  inbox: "M4 13 6.5 5h11L20 13v6H4zM4 13h5l1.5 2.5h3L15 13h5",
+  megaphone: "M4 10v4h3l8 4V6l-8 4zM18 9.5a3.5 3.5 0 0 1 0 5",
+  page: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  shield: "m12 3 7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z",
+  download: "M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14",
+  plus: "M12 5v14M5 12h14",
+  building: "M4 20h16M6 20V5h12v15M10 9h1m3 0h1m-5 4h1m3 0h1",
+  exit: "M10 4H5v16h5M14 8l4 4-4 4M9 12h9",
   close: "M6 6l12 12M18 6 6 18",
   check: "m5 12.5 4.5 4.5L19 7",
 };
 
-export function Icon({ name, className = "size-4" }: { name: keyof typeof paths; className?: string }) {
+export type IconName = keyof typeof paths;
+
+export function Icon({ name, className = "size-4" }: { name: IconName; className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"

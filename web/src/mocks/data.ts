@@ -182,7 +182,7 @@ export const clubs: Club[] = [
   simpleClub({ slug: "siber-guvenlik", name: "Siber Güvenlik Topluluğu", short: "Siber Güvenlik", initials: "SG", tint: "lilac", category: "Teknoloji", members: 127, summary: "CTF yarışmaları ve güvenlik atölyeleri." }),
   simpleClub({ slug: "kitap", name: "Kitap Topluluğu", short: "Kitap Topluluğu", initials: "KT", tint: "peach", category: "Sanat ve kültür", members: 118, summary: "Ayda bir kitap, ayda bir buluşma." }),
   simpleClub({ slug: "yelken", name: "Yelken Topluluğu", short: "Yelken", initials: "YT", tint: "sage", category: "Spor ve doğa", members: 84, summary: "Marmara'da yelken eğitimi ve yarışlar." }),
-  simpleClub({ slug: "satranc", name: "Satranç Topluluğu", short: "Satranç", initials: "ST", tint: "sage", category: "Spor ve doğa", members: 109, summary: "Haftalık turnuvalar ve başlangıç dersleri." }),
+  { ...simpleClub({ slug: "satranc", name: "Satranç Topluluğu", short: "Satranç", initials: "ST", tint: "sage", category: "Spor ve doğa", members: 109, summary: "Haftalık turnuvalar ve başlangıç dersleri." }), membership: "admin" },
   simpleClub({ slug: "cevre", name: "Çevre Topluluğu", short: "Çevre", initials: "ÇT", tint: "coral", category: "Sosyal sorumluluk", members: 88, summary: "Sahil temizliği ve kampüste geri dönüşüm." }),
   simpleClub({ slug: "muzik", name: "Müzik Topluluğu", short: "Müzik", initials: "MT", tint: "peach", category: "Sanat ve kültür", members: 157, summary: "Kampüs konserleri ve enstrüman grupları." }),
 ];

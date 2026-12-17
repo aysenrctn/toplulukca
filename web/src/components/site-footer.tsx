@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { independenceNote } from "@/config/institution";
-import { isAuthPath } from "@/lib/chrome";
+import { isAdminPath, isAuthPath } from "@/lib/chrome";
 import { LogoArt } from "./logo";
 
 const link = "inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-on-accent";
 
 export function SiteFooter() {
   const path = usePathname();
-  if (isAuthPath(path)) return null;
+  if (isAuthPath(path) || isAdminPath(path)) return null;
 
   return (
     <footer className="bg-night text-on-accent">

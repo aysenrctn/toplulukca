@@ -139,6 +139,20 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
             <span className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-muted" aria-disabled>
               Hesabım <span className="rounded-full bg-line-2 px-2 py-0.5 text-xs font-medium">yakında</span>
             </span>
+            {/* Örnek oturum iki role de sahiptir; API gelince yalnızca yetkisi olana gösterilir */}
+            {[
+              { href: "/yonetim", label: "Topluluk yönetimi" },
+              { href: "/platform", label: "Platform yönetimi" },
+            ].map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={close}
+                className="flex rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-soft"
+              >
+                {l.label}
+              </Link>
+            ))}
             <button
               type="button"
               onClick={() => {

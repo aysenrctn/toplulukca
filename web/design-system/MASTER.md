@@ -39,6 +39,20 @@ Aşağıdaki parçalar bu belgenin genel kurallarından bilinçli istisnalardır
 - **Logo** (`LogoArt`, `src/components/logo.tsx`): üç kişilik sembol ve kendi yazısı; arka plansız kullanılır, renkleri ve oranı değiştirilmez. Açık zeminde yazı `plum`, koyu zeminde `on-accent`. Sekme ikonu (`app/icon.svg`) yalnızca semboldür.
 - **Alt bilgi** koyu (`night`), yazılar `on-accent`.
 
+### Yönetim panelleri (`/yonetim`, `/platform`)
+
+Sitenin renkli dili burada geçerli değildir: koyu antrasit, dolu ama düzenli, az düğme.
+
+- **Renk:** orta alan `#34363a`, paneller ve sol liste `#26282b`, en soldaki şerit `#1b1c1f`. Tek vurgu sitenin pembesi (`#f2a7b8`, üstünde koyu yazı): dolu düğme, seçili bölüm, ikon, halka. `.admin` sınıfı aynı tokenlara koyu karşılık verir, bileşende ayrıca renk yazılmaz. İstisnalar: form hatası ve “Topluluk sayfası”ndaki renk seçici.
+- **Yazı:** yalnızca Figtree, sayfa başlığı 30 px.
+- **Yerleşim** (`Frame`, `Split`, `Panel`): topluluklar arası geçiş şeridi, ikonlu bölüm listesi, içerik ve sağda dar bilgi sütunu. İçerik panellerde durur, panel içine panel konmaz. Sağ sütun boşluk doldurmaz: ya o ekranın özeti, ya canlı önizleme, ya sıradaki iş.
+- **Özet:** en çok üç kutu, hızlı erişim, yaklaşan etkinlikler. İlgi bekleyen iş varsa yalnızca o kutu pembe doludur.
+- **Grafik yok;** tek görsel sayı doluluk ve katılım halkasıdır (`Ring`), yanında sayısı da yazar. Renkli rozet yok, durum yazıyla söylenir.
+- **Düğme:** ekranda en çok bir dolu düğme. Geri alınamaz ya da seyrek işlem altı çizili yazıdır ve yerinde onay ister.
+- **İzin:** izni olmayan bölüm menüde görünmez; adresi elle yazana açıklama çıkar. Platform yöneticisine başvuru cevabı, üye ve katılımcı listesi gösterilmez.
+- **Belgeler:** listeler CSV iner (`src/lib/csv.ts`); kullanıcı metni Excel'de formül olarak çalışmaz. Dosyada yalnızca panelde zaten görünen bilgi olur.
+- **Alan kimliği** `useId` ile üretilir (`components/admin/ui.tsx`): Next önceki sayfayı gizli tutar, sabit kimlikte etiket yanlış alana gider.
+
 ## Renkler (`src/app/globals.css` → `@theme`)
 
 | Token | Değer | Kullanım |

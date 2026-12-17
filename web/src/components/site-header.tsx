@@ -9,7 +9,7 @@ import { Logo } from "./logo";
 import { useSession } from "./session";
 import { Icon, buttonClass, cx } from "./ui";
 import { institution } from "@/config/institution";
-import { isAuthPath, isWavePath } from "@/lib/chrome";
+import { isAdminPath, isAuthPath, isWavePath } from "@/lib/chrome";
 import type { CurrentUser, Notification } from "@/lib/types";
 
 // Ana sayfa giriş yapmış öğrencide haftalık ajandadır; ziyaretçi ana sayfaya logodan döner.
@@ -42,7 +42,7 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
   // Kendi arama kutusu olan sayfalarda menüde ikinci bir arama gösterilmez.
   const ownSearch = path === "/topluluklar" || (path === "/" && !loggedIn);
 
-  if (isAuthPath(path)) return null;
+  if (isAuthPath(path) || isAdminPath(path)) return null;
 
   return (
     <header

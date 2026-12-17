@@ -44,6 +44,7 @@
   --color-plum: #6e2e49; /* logo yazısı */
   --color-night: #23262e; /* alt bilgi zemini */
 
+  --color-rail: #1b1c1f; /* yönetim panelinde en soldaki şerit */
   --color-on-accent: #ffffff; /* ahududu ve koyu zemin üstündeki yazı */
   --color-field: #958389; /* form alanı kenarı, beyazda 3.6:1 */
 
@@ -175,6 +176,31 @@ h1 {
   to {
     transform: translateX(-50%);
   }
+}
+
+/*
+  Yönetim panelleri (/yonetim, /platform): koyu antrasit, tek vurgu sitenin pembesi. Aynı tokenlar burada koyu
+  karşılıklarını alır; odak halkası, seçim kutuları ve form alanları kendiliğinden uyar.
+*/
+.admin {
+  --color-paper: #34363a; /* orta alan */
+  --color-surface: #26282b; /* paneller, sol liste */
+  --color-soft: #303236; /* üzerine gelme, seçili satır */
+  --color-ink: #f4f4f5;
+  --color-ink-2: #cdced2;
+  --color-muted: #a9abb0; /* panelde 6.4:1, orta alanda 5.3:1 */
+  --color-line: #43464b;
+  --color-line-2: #3b3e43;
+  --color-field: #8d9096; /* panelde 4.6:1 */
+  --color-berry: #f2a7b8; /* vurgu: ana düğme, seçili bölüm, odak halkası */
+  --color-berry-dark: #f8c6d1;
+  --color-on-accent: #1f2023;
+  --color-no: #ff9d94;
+  --font-heading: var(--font-body);
+  color-scheme: dark;
+  min-height: 100svh;
+  background: var(--color-paper);
+  color: var(--color-ink);
 }
 
 /* Tıklanabilir öğeler: imleç ve mobilde hızlı dokunma */
