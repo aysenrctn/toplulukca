@@ -7,7 +7,7 @@ import {
 export class ChangePasswordDto {
   // Girişteki gibi en az uzunluk kuralı yoktur: kural değişse de eski şifre yazılabilmeli.
   @IsString({ message: 'Mevcut şifre metin olmalı.' })
-  @MinLength(1, { message: 'Mevcut şifrenizi yazın.' })
+  @MinLength(1, { message: 'Mevcut şifreni yaz.' })
   @MaxLength(PASSWORD_MAX_LENGTH, {
     message: `Şifre en fazla ${PASSWORD_MAX_LENGTH} karakter olabilir.`,
   })

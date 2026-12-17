@@ -23,7 +23,7 @@ export class UpdateProfileDto {
   @Transform(trim)
   @IsString({ message: 'Ad soyad metin olmalı.' })
   @NoControlChars('Ad soyad')
-  @MinLength(2, { message: 'Adınızı ve soyadınızı yazın.' })
+  @MinLength(2, { message: 'Adını ve soyadını yaz.' })
   @MaxLength(100, { message: 'Ad soyad en fazla 100 karakter olabilir.' })
   fullName?: string;
 

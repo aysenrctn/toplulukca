@@ -93,7 +93,7 @@ export class EnvironmentVariables {
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_RESEND_VERIFICATION: number = 3;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_AUTH_IP: number = 300;
   @IsOptional() @IsInt() @Min(1) RATE_LIMIT_USER: number = 120;
-  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_IP: number = 600;
+  @IsOptional() @IsInt() @Min(1) RATE_LIMIT_IP: number = 3000;
 
   /**
    * E-posta gönderimi (plan 7.13). Varsayılan SMTP'dir ve SMTP_HOST ister. Konsol aktarımı

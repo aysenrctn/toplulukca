@@ -1,6 +1,6 @@
 # Toplulukça · Backend Planı (v1)
 
-> **Durum:** Kabul edildi (v1); açık kararlar bölüm 13'te · **Son güncelleme:** 11 Aralık 2026
+> **Durum:** Kabul edildi (v1); açık kararlar bölüm 13'te · **Son güncelleme:** 14 Aralık 2026
 > **Sahipleri:** Ahmet, Sefa (backend)
 > **Kaynaklar:** PRD v2.0 (20 Kasım 2026), Frontend Önerisi (Aralık 2026), repodaki `README.md` ve `CONTRIBUTING.md`
 >
@@ -163,7 +163,8 @@ Bir toplulukta birden çok yönetici olabilir ve her yöneticinin izinleri ayrı
 Kurallar:
 - **Kimse sahip olmadığı izni veremez.** Verilmek istenen izinler, verenin izinlerinin alt kümesi olmalıdır; değilse `403 PERMISSION_NOT_GRANTABLE`. Böylece hiçbir yönetici izin vererek kendi yetkisini dolaylı yoldan artıramaz.
 - **Üyeyi yönetici yapmak** `ADMINS` izni ister ve aynı istekte en az bir izin verilir. Yalnızca o topluluğun onaylı (`APPROVED`) ve e-postası doğrulanmış üyesi yönetici yapılabilir.
-- **İzni yalnızca veren geri alabilir.** Her izin satırı onu verenin kimliğini (`granted_by`) taşır. Yönetici 1, Yönetici 2'ye verdiği izni geri alabilir; Yönetici 2'nin başkasından aldığı izne dokunamaz (`403 PERMISSION_NOT_GRANTABLE`). Platform yöneticisinin verdiği izinleri (`granted_by` boş) yalnızca platform yöneticisi geri alır.
+- **İzni önce veren geri alır.** Her izin satırı onu verenin kimliğini (`granted_by`) taşır. Veren kişi o topluluğun yöneticisi olduğu sürece verdiği izni yalnızca o geri alabilir: Yönetici 1, Yönetici 2'ye verdiği izni geri alabilir; Yönetici 2'nin başkasından aldığı izne dokunamaz (`403 PERMISSION_NOT_GRANTABLE`). Platform yöneticisinin verdiği izinleri (`granted_by` boş) yalnızca platform yöneticisi geri alır.
+- **Veren ayrılınca izin sahipsiz kalmaz (karar #21, 13 Aralık 2026).** İzni veren kişi topluluktan ayrıldıysa ya da yöneticiliği bittiyse, o izni `ADMINS` iznine sahip başka bir yönetici geri alabilir. Toplulukta böyle bir yönetici de yoksa izni platform yöneticisi geri alır. "Veren hâlâ yönetici mi" sorusu istek anında üyelik tablosundan okunur; `granted_by` alanı değiştirilmez.
 - **Bir yönetici başka bir yöneticinin yöneticiliğini alamaz.** Bu, tek bir kötü niyetli ya da hesabı çalınmış yöneticinin diğerlerini çıkarıp topluluğu ele geçirmesini önler. Bir yönetici kendi izinlerini ya da yöneticiliğini bırakabilir. Bir yöneticinin elindeki bütün izinleri onu veren kişi geri aldıysa, o kişi yöneticilikten üyeliğe döner (izni olmayan yönetici kalmaz).
 - **Topluluğun her zaman `ADMINS` iznine sahip en az bir yöneticisi olur.** Bu iznin son sahibi onu bırakamaz, yöneticilikten ayrılamaz ve topluluktan çıkamaz (`409 LAST_ADMIN_MANAGER`). Aksi hâlde kimse yönetici atayamazdı.
 - **İzin değişikliği bildirim üretir.** Biri yönetici yapıldığında, izni verildiğinde ya da geri alındığında ya da yöneticiliği bıraktığında, ilgili kişiye ve topluluğun diğer bütün yöneticilerine `ADMIN_PERMISSIONS_CHANGED` bildirimi oluşturulur. Bildirim metni hangi iznin değiştiğini taşımaz; ayrıntı yönetici listesinde görülür.
@@ -389,11 +390,13 @@ Bildirim metni saklanmaz; `type` + ilişkili kayıtlardan üretilir. Böylece bi
 {
   "statusCode": 409,
   "code": "MEMBERSHIP_ALREADY_PENDING",
-  "message": "Bu topluluğa zaten bekleyen bir başvurunuz var."
+  "message": "Bu topluluğa zaten bekleyen bir başvurun var."
 }
 ```
 
 `code` İngilizce ve sabittir (hata türünü ayırt etmek için; tam liste 6.1'de), `message` Türkçedir (kullanıcıya gösterilebilir). Doğrulama hatalarında ek olarak `details: [{ field, message }]` döner.
+
+- **Hitap (karar #22, 13 Aralık 2026):** Kullanıcıya dönen mesajlar ve e-postalar "sen" diye hitap eder, frontend ile aynı: "Bu topluluğun zaten üyesisin." "Siz" kullanılmaz.
 
 - **Durum kodları:** `400` doğrulama, `401` oturum yok, `403` yetki yok, `404` bulunamadı, `409` iş kuralı çakışması, `429` çok fazla istek.
 - **Yetkisiz kaynakta `404`:** Başka topluluğun kaynağına erişmeye çalışan yöneticiye `403` değil `404` dönülür; kaynağın var olduğu bile sızmaz.
@@ -420,7 +423,7 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `CSRF_ORIGIN_MISMATCH` | 403 | İstek izinli olmayan bir adresten geldi (bkz. 7.2.2) |
 | `EMAIL_NOT_VERIFIED` | 403 | E-postasını doğrulamamış kullanıcı başvuru ya da etkinlik kaydı yapmak istedi (karar #11) |
 | `COMMUNITY_PERMISSION_REQUIRED` | 403 | Yönetici, sahip olmadığı bir izin gerektiren yönetim işlemini yapmak istedi (bkz. 3.4) |
-| `PERMISSION_NOT_GRANTABLE` | 403 | Yönetici sahip olmadığı bir izni vermek ya da kendisinin vermediği bir izni geri almak istedi (bkz. 3.4) |
+| `PERMISSION_NOT_GRANTABLE` | 403 | Yönetici sahip olmadığı bir izni vermek ya da geri alma hakkı olmayan bir izni geri almak istedi (bkz. 3.4) |
 | `MEMBERS_ONLY_EVENT` | 403 | Yalnızca üyelere açık etkinliğe üye olmayan kayıt olmak istedi |
 | `NOT_FOUND` | 404 | Kaynak yok ya da bu kullanıcıya görünür değil |
 | `USER_NOT_FOUND` | 404 | Yönetici atanırken verilen e-postayla kullanıcı yok |
@@ -540,11 +543,13 @@ Sayaçlar ve sınırlar:
 | `POST /auth/reset-password` | IP | dakikada 20 |
 | `POST /auth/resend-verification` | Kullanıcı | dakikada 3 |
 | `PATCH /me/password` | Kullanıcı | dakikada 10 (giriş sınırıyla aynı ayar: mevcut şifreyi deneme yanılmayla bulmak girişle aynı saldırıdır) |
-| Yukarıdaki altısı birlikte | IP | dakikada 300 |
+| Yukarıdaki altısı birlikte | IP | dakikada 300; **yalnızca başarısız denemeler** sayılır (aşağıdaki karar notu) |
 | `POST /auth/verify-email` | Oturum varsa kullanıcı, yoksa IP | genel sınır (aşağıdaki satır) |
-| Diğer endpoint'ler | Oturum varsa kullanıcı, yoksa IP | kullanıcı başına dakikada 120, IP başına dakikada 600 |
+| Diğer endpoint'ler | Oturum varsa kullanıcı, yoksa IP | kullanıcı başına dakikada 120, IP başına dakikada 3000 |
 
 > **Adres başına saatlik sınırın bilinen yan etkisi:** biri bir adrese saatte 5 sıfırlama isteği atarak o kişinin şifre sıfırlamasını bir saatliğine engelleyebilir (o saat içinde gönderilmiş son bağlantı geçerli kalır). Bu, tek bir adresin gelen kutusunun sıfırlama e-postalarıyla doldurulmasını önlemenin bedeli olarak kabul edildi. Sorun yaşanırsa sınır `RATE_LIMIT_FORGOT_PASSWORD_PER_EMAIL_HOURLY` ile yükseltilir.
+
+> **Karar (13 Aralık 2026, karar #20), IP başına toplam sayaç:** Toplam sayaca yalnızca başarısız denemeler yazılır; doğru şifreyle giren kullanıcı ortak IP'nin (kampüs, yurt) payını tüketmez. İstek gelince sayılır, yanıt başarılıysa (durum kodu 400'den küçük) sayaçtan geri düşülür; böylece aynı anda gönderilen istekler sınırı aşamaz. Üç uç her zaman sayılır: `register`, `forgot-password` ve `resend-verification`. Üçü de e-posta gönderir; `forgot-password` ayrıca adres kayıtlı olmasa da `204` döndüğü için başarısız deneme diye ayırt edilemez. Sayılmasalardı tek bir IP sınırsız hesap açabilir, birden çok hesapla doğrulama e-postasını tekrar tekrar isteyebilir ve e-posta gönderim kotasını tüketebilirdi. Sınır dolduğunda o IP'den gelen bütün denemeler (doğru şifreyle olanlar da) pencere bitene kadar reddedilir; sunucu şifreyi denemeden isteğin başarılı olacağını bilemez. Aynı kararla giriş yapmamış ziyaretçilerin IP sınırı 600'den 3000'e çıkarıldı (tanıtım standı gibi kalabalık anlar için).
 
 - Giriş sınırı IP + e-posta ikilisine göre sayıldığı için aynı ağdaki farklı kişiler birbirini engellemez; tek bir hesaba şifre deneyen kişi yine durdurulur. E-posta, sayaç anahtarında küçük harfe çevrilmiş hâliyle kullanılır.
 - Yalnızca IP'ye göre sayılan sınırlar ortak IP'ler (kampüs, yurt) düşünülerek **bilerek geniş** tutuldu; amaçları normal kullanımı değil, tek kaynaktan gelen toplu denemeyi durdurmaktır.
@@ -593,15 +598,16 @@ Yönetim (`CommunityAdminGuard`):
 
 Kurallar:
 - Arama ad, şehir ve kategoriye göre yapılır (US-02).
-- **Türkçe arama.** Veritabanının küçük harfe çevirmesi `İ/I/ı/i` harflerinde yanlış sonuç verir; bu yüzden arama `search_text` sütunu üzerinden yapılır. `normalizeSearch()` hem saklanan metne hem aranan metne aynı şekilde uygulanır: (1) `toLocaleLowerCase('tr-TR')` ile küçük harf (`İ→i`, `I→ı`), (2) `ı→i`, `ş→s`, `ğ→g`, `ü→u`, `ö→o`, `ç→c`, şapkalı harfler sade hâline, (3) baştaki ve sondaki boşluklar atılır, art arda boşluklar teke iner. Sonuç: "ISPARTA", "ısparta" ve "isparta" aynı kayıtları, "Çiçek" ve "cicek" aynı kayıtları bulur. Eşleşme `LIKE '%metin%'` ile yapılır; aranan metindeki `%` ve `_` kaçışlanır.
-- `category` filtresi kategori anahtarıyla, `city` filtresi il adıyla yapılır (ikisi de `/meta` listesinden).
+- **Türkçe arama.** Veritabanının küçük harfe çevirmesi `İ/I/ı/i` harflerinde yanlış sonuç verir; bu yüzden arama `search_text` sütunu üzerinden yapılır. `normalizeSearch()` hem saklanan metne hem aranan metne aynı şekilde uygulanır: (1) `toLocaleLowerCase('tr-TR')` ile küçük harf (`İ→i`, `I→ı`), (2) `ı→i`, `ş→s`, `ğ→g`, `ü→u`, `ö→o`, `ç→c`, şapkalı harfler sade hâline, (3) baştaki ve sondaki boşluklar atılır, art arda boşluklar teke iner. Sonuç: "ISPARTA", "ısparta" ve "isparta" aynı kayıtları, "Çiçek" ve "cicek" aynı kayıtları bulur. Eşleşme `LIKE '%metin%'` ile yapılır; aranan metindeki `%`, `_` ve `\` kaçışlanır. Saklanan metin her yerde `buildCommunitySearchText()` ile üretilir. Aranan metin en fazla 100 karakterdir.
+- `category` filtresi kategori anahtarıyla, `city` filtresi il adıyla yapılır (ikisi de `/meta` listesinden). Listede olmayan değer `400` döner; boş bırakılan filtre (`?city=`) yok sayılır.
+- **Sıralama.** Üye sayısı çok olan önce gelir; eşitlikte ad, Türkçe alfabeye göre.
 - **Kategori sayıları.** Liste yanıtının `meta` bloğunda `categoryCounts` döner: `{ "teknoloji": 12, "kariyer": 4, ... }`. Sayılar aktif toplulukları sayar; `q` ve `city` filtreleri uygulanır, `category` filtresi uygulanmaz (seçili kategori değişse de diğerlerinin sayısı görünsün diye). Sıfır olan kategoriler de `0` olarak döner.
 - **Liste öğeleri.** Her öğede `name`, `slug`, `shortDescription`, `city`, `category`, `brandColor`, `memberCount` ve oturum varsa `viewer: { membershipStatus }` bulunur. `viewer` sayfadaki tüm topluluklar için **tek toplu sorguyla** hesaplanır; öğe başına ayrı sorgu atılmaz (bkz. 14.3).
 - `slug` ve `name` yönetici tarafından değiştirilemez; yalnızca platform yöneticisi değiştirir.
 - Yanıtta üye **sayısı** döner, üye listesi dönmez.
 - **Topluluk sayfası yanıtı:** `id`, `slug`, `name`, `shortDescription`, `description`, `city`, `category` (anahtar), `coverImageUrl`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency`, `memberCount`, `applicationQuestions`, `viewer`. Pasif topluluk, yöneticisi dahil herkese `404` döner (yöneticisi paneli kullanır).
 - **Panel özeti yanıtı:** `{ memberCount, applications: { pendingCount, oldestPendingAppliedAt } | null, upcomingEvents: [{ slug, title, startsAt, status }] | null }`. `applications` yalnızca `MEMBERS`, `upcomingEvents` yalnızca `EVENTS` izni olan yöneticiye dolu döner; izni yoksa `null`. Yaklaşan etkinlikler: bitmemiş ve iptal edilmemiş (taslaklar dahil) en yakın 5 etkinlik.
-- **`PATCH /manage/:communitySlug/community` şimdilik yalnızca `applicationQuestions` alır** (PR #16 kapsamı). Sayfa bilgileri (tanıtım, şehir, kategori vb.) şehir ve kategori listeleri (`/meta`, 7.11) eklenince bu endpoint'e girer. Yanıt: `{ applicationQuestions }`.
+- **`PATCH /manage/:communitySlug/community`** yalnızca gönderilen alanları değiştirir: `shortDescription` (1–160 karakter, tek satır), `description` (1–3000 karakter, çok satırlı olabilir), `city`, `category`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency` (her biri en fazla 120 karakter; `null` ya da boş metin siler) ve `applicationQuestions`. `coverImageUrl` yükleme yöntemi belli olana kadar (13. bölüm, 9. madde) bu endpoint'te yoktur. Yanıt, düzenlenebilen bu alanların hepsinin son hâlidir.
 - **Başvuru soruları** (karar #1): `applicationQuestions` 0 ile 5 arasında sorudan oluşur; 0 soru seçen topluluk başvuruda hiçbir şey sormaz. Soru metni boş olamaz, en fazla 200 karakterdir. Sorular herkese açık topluluk yanıtında döner (başvuru formu için). Soru değiştirmek, bekleyen başvuruların cevaplarına dokunmaz. Güncellemede gövde `[{ id?, text }]` biçimindedir ve listenin tamamının yerine geçer: `id` var olan bir soruyla eşleşiyorsa o soru düzenlenmiş sayılır ve kimliğini korur; `id` yoksa ya da eşleşmiyorsa soru yenidir ve kimliğini sunucu verir.
 
 ### 7.5 `memberships` · P0 · US-04, US-05, US-11
@@ -627,7 +633,7 @@ Yönetim:
 | GET | `/manage/:communitySlug/admins` | Yöneticiler, izinleri ve her izni kimin verdiği (her yöneticiye açık) |
 | POST | `/manage/:communitySlug/members/:id/admin` | Üyeyi yönetici yapar; gövde `{ permissions: [...] }` (`ADMINS` izni) |
 | POST | `/manage/:communitySlug/admins/:id/permissions` | Yöneticiye izin verir; gövde `{ permissions: [...] }` (`ADMINS` izni) |
-| DELETE | `/manage/:communitySlug/admins/:id/permissions/:permission` | Kendi verdiği izni geri alır; kendi iznini bırakmak için `:id` kendi kimliğidir |
+| DELETE | `/manage/:communitySlug/admins/:id/permissions/:permission` | Kendi verdiği izni geri alır; veren artık yönetici değilse `ADMINS` izni olan yönetici geri alır (3.4). Kendi iznini bırakmak için `:id` kendi kimliğidir |
 | DELETE | `/manage/:communitySlug/admins/me` | Kendi yöneticiliğini bırakır (üye olarak kalır) |
 
 Kurallar:
@@ -804,7 +810,7 @@ Kurallar:
 - Topluluk açma ve ilk yöneticinin `memberships` kaydı (`APPROVED`, `ADMIN`) **tek transaction** içinde oluşturulur. Yöneticisiz topluluk oluşamaz.
 - İlk yönetici, kayıtlı bir kullanıcının e-postasıyla seçilir. Kullanıcı yoksa `USER_NOT_FOUND`.
 - Topluluğun son yöneticisinin yetkisi alınamaz (`LAST_ADMIN_CANNOT_BE_REMOVED`).
-- Platform yöneticisinin atadığı yönetici **bütün izinlerle** başlar; bu izinlerin `granted_by` alanı boştur ve yalnızca platform yöneticisi geri alabilir (bkz. 3.4). Platform yöneticisi bir yöneticinin yöneticiliğini aldığında, `ADMINS` iznine sahip başka yönetici kalmıyorsa istek `409 LAST_ADMIN_MANAGER` döner.
+- Platform yöneticisinin atadığı yönetici **bütün izinlerle** başlar; bu izinlerin `granted_by` alanı boştur ve yalnızca platform yöneticisi geri alabilir (bkz. 3.4). İzni veren yönetici ayrıldıysa ve toplulukta `ADMINS` iznine sahip başka yönetici yoksa, o izni de platform yöneticisi geri alır (karar #21); bunun ucu yönetici işlemleriyle birlikte eklenir. Platform yöneticisi bir yöneticinin yöneticiliğini aldığında, `ADMINS` iznine sahip başka yönetici kalmıyorsa istek `409 LAST_ADMIN_MANAGER` döner.
 - Slug başka toplulukta kullanılıyorsa `COMMUNITY_SLUG_TAKEN`.
 - İlk platform yöneticisi seed komutuyla, ortam değişkenindeki e-postadan oluşturulur.
 
@@ -1160,6 +1166,8 @@ PRD §7: *"özel üye ve katılım verilerinin çapraz görünmesi kabul edilmez
 | 47 | `ADMINS` iznine sahip son yönetici bu izni bırakmak ya da ayrılmak ister | `409 LAST_ADMIN_MANAGER` |
 | 48 | İzni geri alınan yönetici, eski oturumuyla o izni gerektiren endpoint'i çağırır | `403 COMMUNITY_PERMISSION_REQUIRED` |
 | 49 | Bir yöneticiye izin verilir | İlgili kişiye ve diğer bütün yöneticilere `ADMIN_PERMISSIONS_CHANGED` bildirimi oluşur |
+| 50 | İzni veren yönetici ayrılır; o izni önce `ADMINS` izni olmayan, sonra `ADMINS` izni olan başka bir yönetici geri almak ister | İlki `403 PERMISSION_NOT_GRANTABLE`, ikincisi başarılı (karar #21) |
+| 51 | Aynı IP'den toplam sınırdan fazla başarılı giriş yapılır; sonra aynı IP'den toplam sınır kadar hatalı şifre denenir | Başarılı girişler engellenmez; hatalı denemeler sınıra ulaşınca `429` (karar #20) |
 
 ### 12.3 Test veritabanı
 
@@ -1187,17 +1195,21 @@ Karara bağlanan maddelerde son sütun **Karar** ile başlar. Madde numaraları 
 | 5 | Bekleme listesi (PRD §8) | Proje yürütücüleri | v1'de yok |
 | 6 | Yöneticiye başvuranın e-posta/telefonu gösterilecek mi | Proje yürütücüleri | Yalnızca ad |
 | 7 | Topluluk yöneticisi başka üyeyi yönetici yapabilir mi | Proje yürütücüleri | **Karar (11 Aralık 2026):** Evet. **Ayrıntı (13 Aralık 2026):** yöneticilerin izinleri ayrıdır; yönetici kendisinde olan izinleri başka yöneticiye verebilir, başka yöneticinin yöneticiliğini alamaz. Ayrıntılar 3.4 ve 13.1'de |
-| 8 | Canlıda e-postalar hangi servisle ve hangi gönderen adresiyle gidecek (alan adı gerekir) | Backend + yürütücüler | Kod SMTP ile sağlayıcıdan bağımsız; karar yayından önce verilmeli |
+| 8 | Canlıda e-postalar hangi servisle ve hangi gönderen adresiyle gidecek (alan adı gerekir) | Backend + yürütücüler | **Karar (13 Aralık 2026):** Ücretsiz bir e-posta servisi kurulacak (ör. Brevo ya da Resend). Kod SMTP ile sağlayıcıdan bağımsız; hangi servis ve hangi alan adı olacağı yayından önce netleşecek |
 | 9 | Görsel yükleme: sunucu diski mi, harici depolama mı | Backend + yürütücüler | v1'de görselsiz; P1 |
 | 10 | Telefon zorunlu mu | Proje yürütücüleri | İsteğe bağlı |
 | 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | **Karar (11 Aralık 2026):** Evet. **Ayrıntı (13 Aralık 2026):** doğrulanmamış kullanıcı başvuru ve etkinlik kaydı yapamaz. Ayrıntılar 13.1'de |
-| 12 | Etkinlik kaydında "kaydınız alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
+| 12 | Etkinlik kaydında "kaydın alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
 | 13 | Tarayıcı API'ye ileride doğrudan (Next.js olmadan, farklı alan adından) bağlanacak mı | Backend + yürütücüler | Hayır; frontend API'ye Next.js üzerinden gidiyor, cookie ve CSRF koruması buna göre tasarlandı (bkz. 7.2.2). Değişirse CSRF token'ı eklenmesi gerekir |
 | 14 | Bildirim ayarları sayfasının adresi | Frontend ekibi iletecek | Adres gelene kadar e-postalarda bu bağlantı yer almaz |
 | 15 | Topluluk sayfasında yönetim kurulu adları gösterilecek mi | Proje yürütücüleri | **Karar (13 Aralık 2026):** v1'de yok. Ad ve görev, giriş yapmamış herkese (arama motorları dahil) açık kişisel veridir ve kişinin kendi onayını ister. İleride kişinin kendi profilinden "adım topluluk sayfasında görünsün" seçeneğiyle eklenebilir |
 | 16 | Kayıt için okul e-postası şart mı | Proje yürütücüleri | **Karar (13 Aralık 2026):** Hayır; platform her tür topluluk için. Sahte hesaba karşı e-posta doğrulaması (karar #11), istek sınırları ve yönetici onayı var. "Yalnızca öğrenciler" seçeneği istenirse ileride okul e-postası ayrıca doğrulanır |
 | 17 | Arayüz pilot süresince BANÜ'ye özel olabilir mi | Proje yürütücüleri | **Karar (13 Aralık 2026):** Evet, iki şartla: kuruma özel metinler frontend'de tek bir ayar dosyasında toplanır ve yer gibi veri yerine geçen sabit metin kullanılmaz (yer her zaman etkinlikten gelir); site resmî üniversite sitesi gibi görünmez, izin olmadan kurum logosu kullanılmaz, altta "bağımsız öğrenci projesi" ibaresi bulunur |
 | 18 | E-posta doğrulama sayfasının adresi | Frontend ekibi | **Karar (13 Aralık 2026):** `/eposta-dogrula?token=`. Token taşıyan sayfaların güvenlik kuralları 7.13'te |
+| 19 | Kayıtta "bu e-postayla hesap var" yanıtı kalacak mı (PR #11'deki öneri: hesabın varlığını belli etmeyen bir yanıt) | Proje yürütücüleri + backend | **Karar (13 Aralık 2026):** Kalır (`409 EMAIL_ALREADY_REGISTERED`) |
+| 20 | Aynı IP için istek sınırları (kampüs Wi-Fi'sinde herkes tek IP sayılıyor; PR #11) | Proje yürütücüleri + backend | **Karar (13 Aralık 2026):** IP başına toplam sayaç yalnızca başarısız denemeleri sayar; giriş yapmamış ziyaretçi sınırı dakikada 600'den 3000'e çıkar. Hesap başına dakikada 10 giriş denemesi değişmez. Ayrıntılar 7.2.3'te |
+| 21 | İzni veren yönetici topluluktan ayrılırsa verdiği izinleri kim geri alır | Proje yürütücüleri + backend | **Karar (13 Aralık 2026):** `ADMINS` iznine sahip başka bir yönetici; o da yoksa platform yöneticisi. Ayrıntılar 3.4'te |
+| 22 | Kullanıcıya hitap: "sen" mi, "siz" mi (backend "siz", frontend "sen" diyordu) | Proje yürütücüleri | **Karar (13 Aralık 2026):** "Sen". Backend mesajları ve e-postalar buna göre yazılır (bölüm 6) |
 
 ### 13.1 Verilen kararların plana etkisi
 
@@ -1206,7 +1218,7 @@ Aşağıdaki maddeler, kararların ilgili bölümlere (5, 7, 12) işlenmesi içi
 **#1 · Başvuruda kulübe özel sorular**
 - Kulübün sorularını ve başvurudaki cevapları tutacak alanlar gerekir (ör. `communities` üzerinde soru listesi, `memberships` üzerinde cevaplar). Şemayı etkilediği için ilk migration'a dahil edilmesi önerilir.
 - **Karar (13 Aralık 2026):** Her topluluk 0 ile 5 arasında soru seçer; isteyen hiç soru sormaz. Sorular zorunludur (gerekli olmayan bilgi hiç sorulmamalı). Soru en fazla 200, cevap en fazla 1000 karakter. Cevap, sorunun o anki metniyle birlikte saklanır. `application_note` kaldırılır. Şema: `communities.application_questions`, `memberships.application_answers` (5.3, 5.4). İlk migration'da `application_note` var ve soru/cevap alanları yok; değişiklik KAN-18'de **yeni bir migration** ile yapılır, mevcut migration düzenlenmez.
-- Frontend, soru yazma ekranında "TC kimlik numarası, adres, sağlık bilgisi gibi hassas bilgileri sormayın" uyarısı gösterir.
+- Frontend, soru yazma ekranında "TC kimlik numarası, adres, sağlık bilgisi gibi hassas bilgileri sorma" uyarısı gösterir.
 - Cevaplar kişisel veri sayılır: yalnızca o kulübün `MEMBERS` iznine sahip yöneticilerine ve başvuran kişinin kendisine döner.
 
 **#3 · Reddedilen kullanıcı tekrar başvurabilir**

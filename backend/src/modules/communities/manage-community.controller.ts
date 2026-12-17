@@ -7,11 +7,11 @@ import {
 } from '../../common/decorators/require-community-permission.decorator.js';
 import { CommunityAdminGuard } from '../../common/guards/community-admin.guard.js';
 import { CommunityPermission } from '../memberships/community-permission.js';
-import type { ApplicationQuestion } from './application-question.js';
 import { CommunitiesService } from './communities.service.js';
 import {
   type CommunityOverviewResponse,
-  toQuestions,
+  type EditableCommunityResponse,
+  toEditableCommunityResponse,
 } from './dto/community-responses.dto.js';
 import { UpdateCommunityDto } from './dto/update-community.dto.js';
 import type { Community } from './entities/community.entity.js';
@@ -32,19 +32,15 @@ export class ManageCommunityController {
     return this.communities.getOverview(community.id, permissions);
   }
 
+  /** Sayfa bilgileri ve başvuru soruları; yalnızca gönderilen alanlar değişir. */
   @Patch('community')
   @RequireCommunityPermission(CommunityPermission.Community)
   async update(
     @CurrentCommunity() community: Community,
     @Body() dto: UpdateCommunityDto,
-  ): Promise<{ applicationQuestions: ApplicationQuestion[] }> {
-    const applicationQuestions =
-      dto.applicationQuestions === undefined
-        ? toQuestions(community.applicationQuestions)
-        : await this.communities.updateApplicationQuestions(
-            community,
-            dto.applicationQuestions,
-          );
-    return { applicationQuestions };
+  ): Promise<EditableCommunityResponse> {
+    return toEditableCommunityResponse(
+      await this.communities.update(community.id, dto),
+    );
   }
 }

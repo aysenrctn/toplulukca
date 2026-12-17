@@ -79,7 +79,7 @@ export class UsersService {
     if (!currentOk) {
       throw new AppException(
         ErrorCode.WrongCurrentPassword,
-        'Mevcut şifreniz hatalı.',
+        'Mevcut şifren hatalı.',
         HttpStatus.BAD_REQUEST,
       );
     }
