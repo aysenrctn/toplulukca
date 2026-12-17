@@ -95,11 +95,11 @@ export class NotificationsService {
   /**
    * Yönetici izinleri değişti (plan 3.4): `userId` (yönetici yapılan, izni değişen ya da
    * yöneticiliği bırakan kişi) ve topluluğun bütün yöneticileri bildirim alır. Değişikliği
-   * yapan yönetici de listededir. Bildirim hangi iznin değiştiğini taşımaz.
+   * yapan yönetici de listededir. Bildirim ve e-postası hangi iznin değiştiğini taşımaz.
+   * E-posta kuralları diğer türlerle aynıdır (karar, 16 Aralık 2026).
    *
-   * Yalnızca platform içidir, e-posta gitmez (`SKIPPED`): plan e-postayı dört türle
-   * sınırlıyor (7.9). Çağıran, değişikliği yazdıktan sonra çağırır; böylece yeni
-   * yönetici de "bütün yöneticiler" içinde sayılır.
+   * Çağıran, değişikliği yazdıktan sonra çağırır; böylece yeni yönetici de "bütün
+   * yöneticiler" içinde sayılır.
    */
   async notifyAdminPermissionsChanged(
     tx: EntityManager,
@@ -107,7 +107,7 @@ export class NotificationsService {
   ): Promise<void> {
     await tx.query(
       `INSERT INTO notifications (user_id, type, community_id, email_status)
-       SELECT u.id, $3::${NOTIFICATION_TYPE}, $1, 'SKIPPED'
+       SELECT u.id, $3::${NOTIFICATION_TYPE}, $1, ${EMAIL_STATUS_FOR_USER}
        FROM users u
        WHERE u.deleted_at IS NULL
          AND (
@@ -197,7 +197,7 @@ export class NotificationsService {
     eventId: string,
     type: NotificationType,
   ): Promise<void> {
-    // Kayıtlı 100 kişi için 100 satır tek sorguda yazılır; e-postaları iş gruplar hâlinde gönderir.
+    // Kayıtlı 100 kişi için 100 satır tek sorguda yazılır; e-postaları iş sonra birer birer gönderir.
     await tx.query(
       `INSERT INTO notifications (user_id, type, community_id, event_id, email_status)
        SELECT u.id, $2::${NOTIFICATION_TYPE}, e.community_id, e.id, ${EMAIL_STATUS_FOR_USER}

@@ -30,6 +30,12 @@ export interface NotificationMailData {
     eventTitle: string;
     link: string;
   };
+  /** Hangi iznin ya da kimin izninin değiştiği yazılmaz (plan 3.4); ayrıntı yönetici listesinde. */
+  'admin-permissions-changed': {
+    fullName: string;
+    communityName: string;
+    link: string;
+  };
 }
 
 export type NotificationMailName = keyof NotificationMailData;
@@ -44,6 +50,8 @@ export const notificationMailSubjects: {
     `${communityName}: başvurun hakkında`,
   'event-cancelled': ({ eventTitle }) => `Etkinlik iptal edildi: ${eventTitle}`,
   'event-updated': ({ eventTitle }) => `Etkinlikte değişiklik: ${eventTitle}`,
+  'admin-permissions-changed': ({ communityName }) =>
+    `${communityName}: yönetici yetkilerinde değişiklik`,
 };
 
 /** Bu e-postayı neden aldığını söyleyen not; ayar sayfası adresi gelince bağlantı eklenecek (13. bölüm, #14). */
@@ -96,6 +104,18 @@ export const notificationMailTemplates: {
         'Güncel tarih ve yeri etkinlik sayfasından kontrol et.',
       ],
       action: { label: 'Etkinlik sayfasına git', url: link },
+      notes: [WHY_NOTE],
+    }),
+
+  // Karar (16 Aralık 2026): hesabı çalınan yönetici siteye girmese de fark edebilsin.
+  'admin-permissions-changed': ({ fullName, communityName, link }) =>
+    renderLayout({
+      fullName,
+      paragraphs: [
+        `${communityName} topluluğunun yönetici yetkilerinde bir değişiklik oldu. Kimin hangi yetkisi olduğunu yönetim panelindeki yönetici listesinde görebilirsin.`,
+        'Bu değişikliği beklemiyorsan şifreni değiştir ve topluluğun diğer yöneticilerine haber ver.',
+      ],
+      action: { label: 'Topluluk sayfasına git', url: link },
       notes: [WHY_NOTE],
     }),
 };

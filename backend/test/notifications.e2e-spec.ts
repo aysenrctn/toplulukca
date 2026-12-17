@@ -13,7 +13,6 @@ import {
   NotificationType,
 } from '../src/modules/notifications/entities/notification.entity.js';
 import {
-  EMAIL_BATCH_SIZE,
   MAX_EMAIL_ATTEMPTS,
   NotificationEmailWorker,
 } from '../src/modules/notifications/notification-email.worker.js';
@@ -214,7 +213,7 @@ describe('Bildirimler (US-10)', () => {
       expect(row.type).toBe(NotificationType.EventUpdated);
     });
 
-    it('yönetici izni değişince ilgili kişiye ve bütün yöneticilere bildirim oluşur; e-posta gitmez (12.2 #49)', async () => {
+    it('yönetici izni değişince ilgili kişiye ve bütün yöneticilere bildirim oluşur (12.2 #49)', async () => {
       const community = await createCommunity(testApp.dataSource);
       const otherCommunity = await createCommunity(testApp.dataSource);
       const firstAdmin = await createVerifiedUser();
@@ -247,7 +246,8 @@ describe('Bildirimler (US-10)', () => {
         expect(rows[0]).toMatchObject({
           type: NotificationType.AdminPermissionsChanged,
           communityId: community.id,
-          emailStatus: NotificationEmailStatus.Skipped,
+          // E-posta kuralları diğer türlerle aynı (karar, 16 Aralık 2026).
+          emailStatus: NotificationEmailStatus.Pending,
         });
       }
       expect(await rowsFor(member.id)).toHaveLength(0);
@@ -483,18 +483,18 @@ describe('Bildirimler (US-10)', () => {
       expect(mail.data.link).toBe(`http://localhost:3001/e/${event.slug}`);
     });
 
-    it('SKIPPED satırlara ve yönetici izni bildirimlerine e-posta gitmez', async () => {
+    it('SKIPPED satırlara e-posta gitmez', async () => {
       const community = await createCommunity(testApp.dataSource);
       const optedOut = await createVerifiedUser({
         emailNotificationsEnabled: false,
       });
-      const admin = await createVerifiedUser();
-      await createAdmin(testApp.dataSource, community.id, admin.id);
+      const unverifiedAdmin = await createUser(testApp.dataSource);
+      await createAdmin(testApp.dataSource, community.id, unverifiedAdmin.id);
       await decide(optedOut.id, community.id);
       await testApp.dataSource.transaction((tx) =>
         notifications.notifyAdminPermissionsChanged(tx, {
           communityId: community.id,
-          userId: admin.id,
+          userId: unverifiedAdmin.id,
         }),
       );
 
@@ -504,6 +504,103 @@ describe('Bildirimler (US-10)', () => {
         failed: 0,
       });
       expect(testApp.mail.sent).toHaveLength(0);
+    });
+
+    it('yönetici izni değişince yöneticilere e-posta gider; hangi iznin değiştiği yazmaz', async () => {
+      const community = await createCommunity(testApp.dataSource, {
+        name: 'Kodlama Kulübü',
+      });
+      const admin = await createVerifiedUser();
+      const newAdmin = await createVerifiedUser();
+      await createAdmin(testApp.dataSource, community.id, admin.id);
+      await createAdmin(testApp.dataSource, community.id, newAdmin.id);
+      await testApp.dataSource.transaction((tx) =>
+        notifications.notifyAdminPermissionsChanged(tx, {
+          communityId: community.id,
+          userId: newAdmin.id,
+        }),
+      );
+
+      expect(await worker.processPendingEmails()).toEqual({
+        sent: 2,
+        skipped: 0,
+        failed: 0,
+      });
+      for (const user of [admin, newAdmin]) {
+        const [mail] = testApp.mail.sentTo(
+          user.email,
+          'admin-permissions-changed',
+        );
+        expect(mail).toMatchObject({
+          subject: 'Kodlama Kulübü: yönetici yetkilerinde değişiklik',
+          data: {
+            communityName: 'Kodlama Kulübü',
+            link: `http://localhost:3001/k/${community.slug}`,
+          },
+        });
+        expect(Object.keys(mail.data).sort()).toEqual([
+          'communityName',
+          'fullName',
+          'link',
+        ]);
+      }
+    });
+
+    it('bir e-posta gönderilirken sıradaki başka bir bildirim beklemeden okundu işaretlenir', async () => {
+      const community = await createCommunity(testApp.dataSource);
+      const first = await createVerifiedUser();
+      const second = await createVerifiedUser();
+      await decide(first.id, community.id);
+      await decide(second.id, community.id);
+      const [secondRow] = await rowsFor(second.id);
+      const secondCookie = await sessionCookie(testApp.app, second);
+
+      // İlk gönderim, testin izni gelene kadar sürer (yavaş posta sunucusu).
+      const originalSend = testApp.mail.send.bind(testApp.mail);
+      let releaseFirst!: () => void;
+      let firstStarted!: () => void;
+      const started = new Promise<void>((resolve) => (firstStarted = resolve));
+      const gate = new Promise<void>((resolve) => (releaseFirst = resolve));
+      testApp.mail.send = async (options) => {
+        firstStarted();
+        await gate;
+        return originalSend(options);
+      };
+
+      try {
+        const run = worker.processPendingEmails();
+        await started;
+
+        const tooSlow = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('istek kilitte bekledi')), 3000),
+        );
+        await Promise.race([
+          http()
+            .post(`/api/v1/me/notifications/${secondRow.id}/read`)
+            .set('Cookie', secondCookie)
+            .expect(204),
+          tooSlow,
+        ]);
+        await Promise.race([
+          http()
+            .post('/api/v1/me/notifications/read-all')
+            .set('Cookie', secondCookie)
+            .expect(204),
+          tooSlow,
+        ]);
+
+        releaseFirst();
+        await run;
+      } finally {
+        releaseFirst();
+        testApp.mail.send = originalSend;
+      }
+
+      expect(testApp.mail.sent).toHaveLength(2);
+      const row = await testApp.dataSource
+        .getRepository(Notification)
+        .findOneByOrFail({ id: secondRow.id });
+      expect(row.readAt).not.toBeNull();
     });
 
     it('iş iki kez üst üste ya da aynı anda çalışsa da aynı bildirim için tek e-posta gider (12.2 #16)', async () => {
@@ -526,10 +623,10 @@ describe('Bildirimler (US-10)', () => {
       }
     });
 
-    it(`${EMAIL_BATCH_SIZE} kişiden kalabalık etkinlik iptalinde herkese gruplar hâlinde gider`, async () => {
+    it('kalabalık etkinlik iptalinde herkese birer e-posta gider', async () => {
       const community = await createCommunity(testApp.dataSource);
       const event = await createEvent(testApp.dataSource, community.id);
-      const count = EMAIL_BATCH_SIZE + 5;
+      const count = 25;
       const users = await Promise.all(
         Array.from({ length: count }, () => createVerifiedUser()),
       );

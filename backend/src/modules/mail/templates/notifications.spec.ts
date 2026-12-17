@@ -16,6 +16,7 @@ describe('bildirim e-postası şablonları', () => {
     'membership-rejected',
     'event-cancelled',
     'event-updated',
+    'admin-permissions-changed',
   ];
 
   it.each(names)(
@@ -61,6 +62,30 @@ describe('bildirim e-postası şablonları', () => {
     expect(mail.html).toContain('&lt;script&gt;');
   });
 
+  it('admin-permissions-changed: izin ya da kişi adı yazmaz, şifre uyarısı içerir', () => {
+    const mail = mailTemplates['admin-permissions-changed']({
+      fullName: 'Ayşe Yılmaz',
+      communityName: 'Kodlama Kulübü',
+      link: data.link,
+    });
+
+    expect(mail.text).toContain(
+      'Kodlama Kulübü topluluğunun yönetici yetkilerinde bir değişiklik oldu.',
+    );
+    expect(mail.text).toContain(
+      'Bu değişikliği beklemiyorsan şifreni değiştir',
+    );
+    for (const permission of [
+      'MEMBERS',
+      'EVENTS',
+      'ANNOUNCEMENTS',
+      'COMMUNITY',
+      'ADMINS',
+    ]) {
+      expect(mail.text).not.toContain(permission);
+    }
+  });
+
   it('konu satırları', () => {
     expect(notificationMailSubjects['membership-approved'](data)).toBe(
       'Kodlama Kulübü: başvurun kabul edildi',
@@ -73,6 +98,9 @@ describe('bildirim e-postası şablonları', () => {
     );
     expect(notificationMailSubjects['event-updated'](data)).toBe(
       'Etkinlikte değişiklik: Açık Kaynak Günü',
+    );
+    expect(notificationMailSubjects['admin-permissions-changed'](data)).toBe(
+      'Kodlama Kulübü: yönetici yetkilerinde değişiklik',
     );
   });
 });
