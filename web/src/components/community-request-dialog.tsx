@@ -110,6 +110,12 @@ function isAsked(name: Name, v: RequestValues) {
   return true;
 }
 
+/* Cevabı değişince sorulmaz olan alanların değeri gönderilmez (ör. danışman "yok" yapılınca adı ve e-postası) */
+export const askedOnly = (v: RequestValues) =>
+  Object.fromEntries(
+    (Object.keys(v) as Name[]).map((name) => [name, isAsked(name, v) ? v[name] : ""]),
+  ) as RequestValues;
+
 const errorOf = (name: Name, v: RequestValues) => (isAsked(name, v) && RULES[name]?.(v[name].trim())) || "";
 
 export function CommunityRequestDialog({
@@ -131,6 +137,8 @@ export function CommunityRequestDialog({
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<Partial<Record<Name, string>>>({});
   const last = step === STEPS.length - 1;
+  // Adımın değiştiği an: çift tıklamanın ikinci tıklaması yeni adımı göndermesin.
+  const steppedAt = useRef(0);
 
   const set = (name: Name, value: string) => {
     setValues((s) => ({ ...s, [name]: value }));
@@ -139,12 +147,14 @@ export function CommunityRequestDialog({
   };
 
   const goTo = (next: number) => {
+    steppedAt.current = performance.now();
     setStep(next);
     setErrors({});
   };
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (performance.now() - steppedAt.current < 400) return;
     const { fields } = STEPS[step];
     const next = Object.fromEntries(fields.map((n) => [n, errorOf(n, values)]));
     setErrors(next);
@@ -173,7 +183,12 @@ export function CommunityRequestDialog({
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-end bg-ink/25 backdrop-blur-md sm:place-items-center sm:p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        // Varsayılan davranış odağı arkadaki sayfaya taşır; odak açan düğmeye dönmeli.
+        e.preventDefault();
+        onClose();
+      }}
     >
       <div
         ref={box}
@@ -329,8 +344,7 @@ export function CommunityRequestDialog({
             >
               {step === 0 ? "Vazgeç" : "Geri"}
             </button>
-            {/* Ayrı key: adım değişince düğme yenilenir, çift tıklama son adımı kendiliğinden göndermez */}
-            <button key={step} type="submit" className={buttonClass("primary")}>
+            <button type="submit" className={buttonClass("primary")}>
               {last ? "Talebi gönder" : "Devam et"}
             </button>
           </div>
@@ -340,14 +354,17 @@ export function CommunityRequestDialog({
   );
 }
 
-/* Adımın kaydırılabilir gövdesi. Adım değişince odak başa gelir, ekran okuyucu yeni adımı okur. */
+/*
+  Adımın kaydırılabilir gövdesi. Adım değişince odak başa gelir, ekran okuyucu yeni adımı okur.
+  En az yükseklik adımlar arasında pencerenin boyu oynamasın diyedir; kısa ekranda küçülür, yoksa düğmeler kesilir.
+*/
 function StepBody({ takeFocus, text, children }: { takeFocus: boolean; text: string; children: ReactNode }) {
   const lead = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (takeFocus) lead.current?.focus();
   }, [takeFocus]);
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:min-h-120 sm:px-8">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:min-h-[min(30rem,calc(100svh-15rem))] sm:px-8">
       <p ref={lead} tabIndex={-1} className="text-ink-2 outline-none">
         {text}
       </p>

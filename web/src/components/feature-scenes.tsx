@@ -363,11 +363,10 @@ export function HallArt({ className }: ArtProps) {
               <Box key={`${lx}-${ly}`} at={[x + lx, y + ly, 0]} size={[3, 3, ly ? 34 : 14]} fill={PLUM_BOX} />
             ))}
             <Seat x={x} y={y} fill={[PAPER, "var(--color-soft)", mix("pink", 80, "plum")]} />
-            {p.here && (
-              <g className={m.seat} style={step(i)}>
-                <Seat x={x} y={y} fill={[mix("berry", 78, "pink"), BERRY, "var(--color-berry-dark)"]} />
-              </g>
-            )}
+            {/* Grup hep çizilir: gelen/gelmeyen değişince yeniden eklenseydi animasyonu satırından geri kalırdı */}
+            <g className={m.seat} style={step(i)}>
+              {p.here && <Seat x={x} y={y} fill={[mix("berry", 78, "pink"), BERRY, "var(--color-berry-dark)"]} />}
+            </g>
           </g>
         );
       })}

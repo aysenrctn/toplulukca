@@ -20,6 +20,7 @@ Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmışt
 | `src/lib/types.ts` | Alan türleri (Club, Event, …). API sözleşmesi netleşince güncellenir. |
 | `src/lib/format.ts` | Tarih ve kapasite yardımcıları |
 | `src/mocks/data.ts` | Örnek veri |
+| `src/mocks/stats.ts` | Ana sayfadaki örnek sayılar; yayından önce gerçek toplamlarla değişecek |
 | `src/config/institution.ts` | Kuruma özel metinler (kurum adı, site başlığı, alt bilgideki bağımsızlık ibaresi). Başka bir yerde kurum adı yazılmaz. |
 | `src/config/site.ts` | Sitenin adresi (`NEXT_PUBLIC_APP_URL`, örnek `.env.example`) |
 

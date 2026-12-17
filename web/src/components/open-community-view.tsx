@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AttendanceArt, DiscoverArt, StudentArt, WorkshopArt } from "./community-art";
 import { FeatureTour } from "./feature-tour";
-import { CommunityRequestDialog, EMPTY_REQUEST, type RequestValues } from "./community-request-dialog";
+import { CommunityRequestDialog, EMPTY_REQUEST, askedOnly, type RequestValues } from "./community-request-dialog";
 import { buttonClass } from "./ui";
 import { WaveBand, WaveHero } from "./wave";
 
@@ -89,7 +89,7 @@ export function OpenCommunityView() {
 
       <FeatureTour headingClass={heading} />
 
-      <div className="max-lg:mt-11">
+      <div className="tour-off:mt-11">
         <WaveBand>
           <section>
             <h2 className={heading}>Nasıl başlarsın</h2>
@@ -142,7 +142,7 @@ export function OpenCommunityView() {
           setValues={setRequest}
           onClose={() => setOpen(false)}
           onSend={() => {
-            setSent(request);
+            setSent(askedOnly(request));
             setOpen(false);
           }}
         />

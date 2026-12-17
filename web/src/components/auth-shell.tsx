@@ -14,7 +14,7 @@ const NAV = [
 */
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="relative isolate overflow-hidden lg:grid lg:min-h-svh lg:grid-cols-2">
+    <div className="relative isolate overflow-clip lg:grid lg:min-h-svh lg:grid-cols-2">
       <div className="flex flex-col px-5 pt-5 pb-24 lg:px-12 lg:pt-7 lg:pb-12">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
           <Logo />
