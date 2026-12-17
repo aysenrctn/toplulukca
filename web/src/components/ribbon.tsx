@@ -27,28 +27,21 @@ const ACTIVITIES = [
 ];
 
 /*
-  Kayan şerit: yalnızca ana sayfada ("page") ve giriş sayfalarının pembe yarısında ("panel").
+  Kayan şerit: yalnızca ziyaretçinin ana sayfasında.
   Süstür, ekran okuyucudan gizlidir. Üzerine gelince durur, hareket azaltma tercihinde hiç kaymaz.
 */
-export function Ribbon({ variant = "page" }: { variant?: "page" | "panel" }) {
-  const panel = variant === "panel";
+export function Ribbon() {
   return (
-    <div aria-hidden className={cx("relative overflow-hidden", panel ? "h-43" : "h-46")}>
+    <div aria-hidden className="relative h-46 overflow-hidden">
       <Band
         items={CLUBS}
         star
-        className={cx(
-          "bg-berry font-display font-semibold text-on-accent [--star:var(--color-pink)]",
-          panel ? "top-7 -rotate-[2.5deg] py-2.5 text-xl" : "top-14 -rotate-3 py-3 text-2xl",
-        )}
+        className="top-14 -rotate-3 bg-berry py-3 font-display text-2xl font-semibold text-on-accent [--star:var(--color-pink)]"
       />
       <Band
         items={ACTIVITIES}
         reverse
-        className={cx(
-          "bg-soft py-2.5 font-bold",
-          panel ? "top-24 -rotate-[0.5deg] text-base" : "top-19 rotate-[2.5deg] text-lg",
-        )}
+        className="top-19 rotate-[2.5deg] bg-soft py-2.5 text-lg font-bold"
       />
     </div>
   );

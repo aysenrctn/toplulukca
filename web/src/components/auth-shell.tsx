@@ -1,48 +1,62 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Logo } from "./logo";
-import { Ribbon } from "./ribbon";
-import { Icon } from "./ui";
+import { StandArt } from "./stand-art";
 
-const POINTS = [
-  { icon: "users", text: "Kulüplere başvur, sonucu buradan takip et" },
-  { icon: "calendar", text: "Etkinliğe kaydol, takvimine ekle" },
-  { icon: "bell", text: "Üye olduğun kulüplerin duyurularını oku" },
-] as const;
+const NAV = [
+  { href: "/kulupler", label: "Kulüpler" },
+  { href: "/bu-hafta", label: "Bu hafta" },
+];
 
-/* Giriş, kayıt ve şifre sayfaları: solda pembe tanıtım, sağda form. Dar ekranda alt alta gelir. */
+/*
+  Giriş, kayıt ve şifre sayfaları: solda form, sağda iç içe pembe daireler ve stand çizimi.
+  Dar ekranda çizim yoktur; daireler sağ üst köşede küçük durur.
+*/
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="grid lg:min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col overflow-hidden bg-pink px-5 pt-6 pb-8 lg:px-12 lg:pt-8 lg:pb-18">
-        <div className="flex">
+    <div className="relative isolate overflow-hidden lg:grid lg:min-h-svh lg:grid-cols-2">
+      <div className="flex flex-col px-5 pt-5 pb-24 lg:px-12 lg:pt-7 lg:pb-12">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
           <Logo />
-        </div>
-        <div className="mx-auto w-full max-w-lg pt-6 lg:my-auto lg:pt-24">
-          <p className="font-display text-3xl leading-[1.08] font-semibold tracking-[-0.02em] text-balance lg:text-5xl">
-            Başvuruların ve kayıtların tek hesapta
-          </p>
-          <ul className="mt-7 grid gap-3.5 text-lg max-lg:hidden">
-            {POINTS.map((p) => (
-              <li key={p.text} className="flex items-center gap-2.5">
-                <Icon name={p.icon} className="size-5 shrink-0" />
-                {p.text}
-              </li>
+          <nav aria-label="Site" className="-mx-3 flex">
+            {NAV.map((n) => (
+              <Link
+                key={n.href}
+                href={n.href}
+                className="inline-flex h-11 items-center rounded-full px-3 text-sm font-medium text-ink-2 transition-colors hover:text-ink hover:underline hover:underline-offset-4"
+              >
+                {n.label}
+              </Link>
             ))}
-          </ul>
+          </nav>
         </div>
-        <div className="-mx-12 mt-4 max-lg:hidden">
-          <Ribbon variant="panel" />
+        <main className="mx-auto w-full max-w-sm pt-10 lg:my-auto lg:py-8">{children}</main>
+      </div>
+      <div className="relative max-lg:hidden">
+        <Circles className="absolute inset-0 -z-10 size-full" />
+        <div className="sticky top-0 flex h-svh items-center justify-center py-10 pr-6 pl-20">
+          <StandArt className="h-full max-h-160 w-full" />
         </div>
       </div>
-      <main className="flex flex-col px-5 pt-6 pb-20 lg:px-12 lg:pt-8">
-        <p className="text-end text-sm">
-          <Link href="/kulupler" className="font-medium text-ink-2 underline underline-offset-2">
-            Kulüplere dön
-          </Link>
-        </p>
-        <div className="mx-auto w-full max-w-sm pt-8 lg:my-auto lg:pt-0">{children}</div>
-      </main>
+      <Circles className="absolute -top-36 -right-36 -z-10 size-72 rounded-full lg:hidden" />
     </div>
+  );
+}
+
+function Circles({ className }: { className?: string }) {
+  // Sayfada iki kez çizilir; gradyan kimliği her birinde ayrı olmalı.
+  const id = useId();
+  return (
+    <svg viewBox="0 0 640 900" preserveAspectRatio="xMinYMid slice" aria-hidden className={className}>
+      <defs>
+        <linearGradient id={id} x1="200" x2="640" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" style={{ stopColor: "color-mix(in oklab, var(--color-berry) 8%, var(--color-pink))" }} />
+          <stop offset="1" style={{ stopColor: "color-mix(in oklab, var(--color-berry) 26%, var(--color-pink))" }} />
+        </linearGradient>
+      </defs>
+      <circle cx="580" cy="450" r="580" fill="var(--color-blush)" />
+      <circle cx="670" cy="450" r="580" fill="var(--color-pink)" />
+      <circle cx="790" cy="450" r="580" fill={`url(#${id})`} />
+    </svg>
   );
 }
