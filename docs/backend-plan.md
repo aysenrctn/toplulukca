@@ -421,7 +421,7 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `INVALID_CREDENTIALS` | 401 | Girişte e-posta ya da şifre hatalı |
 | `FORBIDDEN` | 403 | Oturum var ama bu işlem için yetki yok |
 | `CSRF_ORIGIN_MISMATCH` | 403 | İstek izinli olmayan bir adresten geldi (bkz. 7.2.2) |
-| `EMAIL_NOT_VERIFIED` | 403 | E-postasını doğrulamamış kullanıcı başvuru ya da etkinlik kaydı yapmak istedi (karar #11) |
+| `EMAIL_NOT_VERIFIED` | 403 | E-postasını doğrulamamış kullanıcı başvuru ya da etkinlik kaydı yapmak istedi (karar #11); ya da platform yöneticisi adresi doğrulanmamış birini yönetici yapmak istedi (7.10) |
 | `COMMUNITY_PERMISSION_REQUIRED` | 403 | Yönetici, sahip olmadığı bir izin gerektiren yönetim işlemini yapmak istedi (bkz. 3.4) |
 | `PERMISSION_NOT_GRANTABLE` | 403 | Yönetici sahip olmadığı bir izni vermek ya da geri alma hakkı olmayan bir izni geri almak istedi (bkz. 3.4) |
 | `MEMBERS_ONLY_EVENT` | 403 | Yalnızca üyelere açık etkinliğe üye olmayan kayıt olmak istedi |
@@ -800,7 +800,8 @@ Hepsi `PlatformAdminGuard` ile korunur.
 
 | Metot | Yol | Açıklama |
 |---|---|---|
-| GET | `/platform/communities` | Tüm topluluklar (pasifler dahil) |
+| GET | `/platform/communities?q=&isActive=&page=` | Tüm topluluklar (pasifler dahil) |
+| GET | `/platform/communities/:id` | Tek topluluk; paneldeki ayrıntı sayfası için |
 | POST | `/platform/communities` | Topluluk açar + ilk yöneticiyi atar |
 | PATCH | `/platform/communities/:id` | Ad, slug, aktif/pasif |
 | POST | `/platform/communities/:id/admins` | E-postayla yönetici ekler |
@@ -808,11 +809,15 @@ Hepsi `PlatformAdminGuard` ile korunur.
 
 Kurallar:
 - Topluluk açma ve ilk yöneticinin `memberships` kaydı (`APPROVED`, `ADMIN`) **tek transaction** içinde oluşturulur. Yöneticisiz topluluk oluşamaz.
-- İlk yönetici, kayıtlı bir kullanıcının e-postasıyla seçilir. Kullanıcı yoksa `USER_NOT_FOUND`.
+- İlk yönetici, kayıtlı bir kullanıcının e-postasıyla seçilir. Kullanıcı yoksa (ya da hesabı silinmişse) `USER_NOT_FOUND`, e-postası doğrulanmamışsa `403 EMAIL_NOT_VERIFIED`: doğrulanmamış hesap yönetici yapılmaz (3.4), yoksa başkasının adresiyle kayıt olan biri topluluğu ele geçirebilirdi. İki durumda da topluluk oluşmaz.
 - Topluluğun son yöneticisinin yetkisi alınamaz (`LAST_ADMIN_CANNOT_BE_REMOVED`).
 - Platform yöneticisinin atadığı yönetici **bütün izinlerle** başlar; bu izinlerin `granted_by` alanı boştur ve yalnızca platform yöneticisi geri alabilir (bkz. 3.4). İzni veren yönetici ayrıldıysa ve toplulukta `ADMINS` iznine sahip başka yönetici yoksa, o izni de platform yöneticisi geri alır (karar #21); bunun ucu yönetici işlemleriyle birlikte eklenir. Platform yöneticisi bir yöneticinin yöneticiliğini aldığında, `ADMINS` iznine sahip başka yönetici kalmıyorsa istek `409 LAST_ADMIN_MANAGER` döner.
 - Slug başka toplulukta kullanılıyorsa `COMMUNITY_SLUG_TAKEN`.
 - İlk platform yöneticisi seed komutuyla, ortam değişkenindeki e-postadan oluşturulur.
+- **Topluluk açma gövdesi:** `name` (1–120 karakter), `slug` (en fazla 80 karakter; küçük harf, rakam ve tek tire), `shortDescription` (1–160), `city`, `category` ve `adminEmail` zorunlu; `description` (en fazla 3000; gönderilmezse kısa tanıtımla başlar) ve `brandColor` (gönderilmezse sunucu atar) isteğe bağlıdır. Topluluk hemen aktiftir; sayfanın geri kalanını ilk yönetici kendi panelinden tamamlar. Yanıt `201` ve topluluk öğesidir.
+- **Topluluk öğesi** (liste, tek topluluk, açma ve güncelleme yanıtı aynıdır): `{ id, name, slug, shortDescription, city, category, isActive, admins: [{ userId, fullName }] }`. `userId` kullanıcı kimliğidir (üyelik kimliği değil) ve yönetici çıkarma adresinde kullanılır. Yöneticinin e-postası dönmez; başvuru, üye ve kayıt bilgisi burada hiç yer almaz (3.1).
+- **Liste** ada göre sıralı (Türkçe alfabe) ve sayfalıdır. `q` ad, şehir, kategori ve adreste arar (7.4'teki Türkçe arama kuralıyla); `isActive=true|false` süzer. `meta.statusCounts: { active, passive }` aramaya uyar, `isActive` süzgecine uymaz.
+- **`PATCH`** yalnızca gönderilen alanları (`name`, `slug`, `isActive`) değiştirir; `null` kabul edilmez. Adres değişince eski adres `404` döner, yönlendirme yapılmaz. Sayfanın içeriğini platform yöneticisi değiştiremez; onu topluluğun yöneticisi düzenler (7.4).
 
 ### 7.11 `meta` · P0
 
