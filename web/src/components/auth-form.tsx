@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuthShell } from "./auth-shell";
 import { useSession } from "./session";
-import { buttonClass, cx } from "./ui";
+import { Icon, buttonClass, cx } from "./ui";
 
 /*
   Tasarım örneği: gönderince sahte oturum açılır. API gelince gerçek istek atılacak.
@@ -47,7 +47,7 @@ const copy = {
   },
   signup: {
     title: "Hesap aç",
-    lead: "Kulüplere başvurmak ve etkinliklere kayıt olmak için.",
+    lead: "Topluluklara başvurmak ve etkinliklere kayıt olmak için.",
     submit: "Hesabımı aç",
   },
   reset: {
@@ -118,8 +118,12 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
 
   return (
     <AuthShell>
-      <h1 className="text-[34px] leading-tight font-semibold">{c.title}</h1>
-      <p className="mt-2 text-ink-2">{c.lead}</p>
+      {mode === "login" || mode === "signup" ? (
+        <AuthTabs mode={mode} />
+      ) : (
+        <h1 className="text-3xl leading-tight font-semibold">{c.title}</h1>
+      )}
+      <p className={cx("text-ink-2", mode === "login" || mode === "signup" ? "mt-5" : "mt-2")}>{c.lead}</p>
 
       <form ref={form} noValidate data-endpoint="" className="mt-8 flex flex-col gap-5" onSubmit={onSubmit}>
         {fields.includes("name") && (
@@ -171,22 +175,25 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
             onBlur={() => check("confirm")}
           />
         )}
-        {mode === "login" && (
-          <p className="-mt-2 text-end text-sm">
-            <Link href="/sifre-sifirla" className="font-semibold text-ink-2 underline underline-offset-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {mode === "login" && (
+            <Link
+              href="/sifre-sifirla"
+              className="inline-flex h-11 items-center text-sm font-medium text-ink-2 underline underline-offset-2"
+            >
               Şifremi unuttum
             </Link>
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={sending}
-          aria-busy={sending}
-          className={cx(buttonClass("primary", "lg"), "w-full")}
-        >
-          {sending ? "Gönderiliyor…" : c.submit}
-        </button>
-        <p role="status" className="text-xs text-muted">
+          )}
+          <button
+            type="submit"
+            disabled={sending}
+            aria-busy={sending}
+            className={cx(buttonClass("primary", "lg"), mode === "login" ? "min-w-36" : "w-full")}
+          >
+            {sending ? "Gönderiliyor…" : c.submit}
+          </button>
+        </div>
+        <p role="status" className="text-sm text-muted">
           {notSent
             ? mode === "newPassword"
               ? "Kaydedilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca yeni şifren bu bağlantıyla kaydedilecek."
@@ -197,30 +204,47 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
         </p>
       </form>
 
-      <p className="mt-6 text-center text-sm text-ink-2">
-        {mode === "signup" ? (
-          <>
-            Zaten hesabın var mı?{" "}
-            <Link href="/giris" className="font-semibold text-berry underline underline-offset-2">
-              Giriş yap
-            </Link>
-          </>
-        ) : mode === "login" ? (
-          <>
-            Hesabın yok mu?{" "}
-            <Link href="/kayit" className="font-semibold text-berry underline underline-offset-2">
-              Hesap aç
-            </Link>
-          </>
-        ) : (
+      {(mode === "reset" || mode === "newPassword") && (
+        <p className="mt-6 text-center text-sm">
           <Link href="/giris" className="font-semibold text-ink-2 underline underline-offset-2">
             Girişe dön
           </Link>
-        )}
-      </p>
+        </p>
+      )}
     </AuthShell>
   );
 }
+
+const TABS = [
+  { mode: "login", href: "/giris" },
+  { mode: "signup", href: "/kayit" },
+] as const;
+
+/* Giriş ve kayıt arasında geçiş: açık olan sayfanın başlığıdır, diğeri bağlantı */
+function AuthTabs({ mode }: { mode: "login" | "signup" }) {
+  const tab = "block border-b-2 pb-2 text-center font-display text-2xl font-semibold tracking-[-0.01em]";
+  return (
+    <div className="grid grid-cols-2 gap-6">
+      {TABS.map((t) =>
+        t.mode === mode ? (
+          <h1 key={t.mode} className={cx(tab, "border-berry text-ink")}>
+            {copy[t.mode].title}
+          </h1>
+        ) : (
+          <Link
+            key={t.mode}
+            href={t.href}
+            className={cx(tab, "border-line text-muted transition-colors hover:border-field hover:text-ink")}
+          >
+            {copy[t.mode].title}
+          </Link>
+        ),
+      )}
+    </div>
+  );
+}
+
+const FIELD_ICON = { name: "user", email: "mail", password: "lock", confirm: "lock" } as const;
 
 function Field({
   name,
@@ -256,6 +280,10 @@ function Field({
         </span>
       </label>
       <div className="relative">
+        <Icon
+          name={FIELD_ICON[name]}
+          className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted"
+        />
         <input
           id={name}
           name={name}
@@ -268,7 +296,7 @@ function Field({
           aria-invalid={!!error}
           aria-describedby={describedBy}
           className={cx(
-            "h-12 w-full rounded-xl border px-3.5 text-base transition-[color,background-color,border-color]",
+            "h-12 w-full rounded-full border bg-surface pr-4 pl-12 text-base transition-[color,background-color,border-color]",
             error ? "border-no" : "border-field",
             isPassword && "pr-24",
           )}
@@ -278,7 +306,7 @@ function Field({
             type="button"
             onClick={() => setVisible((v) => !v)}
             aria-pressed={visible}
-            className="absolute top-1/2 right-1.5 h-9 -translate-y-1/2 rounded-lg px-3 text-sm font-semibold text-ink-2 hover:bg-line-2"
+            className="absolute top-1/2 right-0.5 h-11 -translate-y-1/2 rounded-full px-4 text-sm font-semibold text-ink-2 hover:bg-line-2"
           >
             {visible ? "Gizle" : "Göster"}
           </button>
@@ -290,7 +318,7 @@ function Field({
         </p>
       )}
       {hint && !error && (
-        <p id={`${name}-ipucu`} className="text-xs text-muted">
+        <p id={`${name}-ipucu`} className="text-sm text-muted">
           {hint}
         </p>
       )}

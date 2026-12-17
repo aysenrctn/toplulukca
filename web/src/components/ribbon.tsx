@@ -1,6 +1,5 @@
 import { cx } from "./ui";
 
-const STEPS = ["Keşfet", "Başvur", "Kaydol", "Takvime ekle", "Katıl", "Tanış"];
 const CLUBS = [
   "Yazılım ve Bilişim",
   "Robotik",
@@ -13,32 +12,36 @@ const CLUBS = [
   "Müzik",
   "Satranç",
 ];
+// Üst şeritteki toplulukların yaptığı işler
+const ACTIVITIES = [
+  "Kodlama atölyesi",
+  "Doğa yürüyüşü",
+  "Fotoğraf sergisi",
+  "Kampüs konseri",
+  "Satranç turnuvası",
+  "Liman gezisi",
+  "Yardım kermesi",
+  "Mezun sohbeti",
+  "Doğaçlama gecesi",
+  "Lehim atölyesi",
+];
 
 /*
-  Kayan şerit: yalnızca ana sayfada ("page") ve giriş sayfalarının pembe yarısında ("panel").
+  Kayan şerit: yalnızca ziyaretçinin ana sayfasında.
   Süstür, ekran okuyucudan gizlidir. Üzerine gelince durur, hareket azaltma tercihinde hiç kaymaz.
 */
-export function Ribbon({ variant = "page" }: { variant?: "page" | "panel" }) {
-  const panel = variant === "panel";
+export function Ribbon() {
   return (
-    <div aria-hidden className={cx("relative overflow-hidden", panel ? "h-43" : "h-46")}>
+    <div aria-hidden className="relative h-46 overflow-hidden">
       <Band
         items={CLUBS}
         star
-        className={cx(
-          "font-display font-semibold",
-          panel
-            ? "top-7 -rotate-[2.5deg] bg-berry py-2.5 text-[22px] text-on-accent [--star:var(--color-pink)]"
-            : "top-14 -rotate-3 bg-sun py-3 text-[27px] [--star:#ff6f9c]",
-        )}
+        className="top-14 -rotate-3 bg-berry py-3 font-display text-2xl font-semibold text-on-accent [--star:var(--color-pink)]"
       />
       <Band
-        items={[...STEPS, ...STEPS]}
+        items={ACTIVITIES}
         reverse
-        className={cx(
-          "font-bold",
-          panel ? "top-24 -rotate-[0.5deg] bg-soft py-2.5 text-base" : "top-19 rotate-[2.5deg] bg-meadow py-2.5 text-lg",
-        )}
+        className="top-19 rotate-[2.5deg] bg-soft py-2.5 text-lg font-bold"
       />
     </div>
   );

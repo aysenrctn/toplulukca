@@ -28,11 +28,11 @@ export const metadata: Metadata = {
     locale: "tr_TR",
     siteName: "Toplulukça",
     title: siteTitle,
-    description: "Kulübünü bul, başvur, etkinliklere kayıt ol.",
+    description: "Topluluğunu bul, başvur, etkinliklere kayıt ol.",
   },
 };
 
-// Bildirimler kulüp bilgisiyle sunucuda birleştirilir; istemciye yalnızca gereken alanlar gider.
+// Bildirimler topluluk bilgisiyle sunucuda birleştirilir; istemciye yalnızca gereken alanlar gider.
 const headerNotifications = notifications.map((n) => {
   const { initials, tint } = getClub(n.club)!;
   return { ...n, club: { initials, tint } };

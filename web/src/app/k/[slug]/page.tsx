@@ -9,7 +9,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/k/[slug]">) {
   const { slug } = await params;
-  return { title: getClub(slug)?.name ?? "Kulüp" };
+  return { title: getClub(slug)?.name ?? "Topluluk" };
 }
 
 export default async function ClubPage({ params }: PageProps<"/k/[slug]">) {
