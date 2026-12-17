@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { EventRow } from "./event-row";
 import { PreviewSwitch } from "./preview-switch";
@@ -292,10 +293,13 @@ function JoinArea({
   return (
     <div>
       <p className="font-semibold text-lead">Bu topluluğun yöneticisisin</p>
-      <button type="button" disabled className={cx(buttonClass("dark", "sm"), "mt-3")}>
+      {/* "Yönetici" önizlemesi her toplulukta seçilebilir; örnek panel yalnızca yönetilen topluluklarda var */}
+      <Link
+        href={club.membership === "admin" ? `/yonetim/${club.slug}` : "/yonetim"}
+        className={cx(buttonClass("dark", "sm"), "mt-3")}
+      >
         Yönetim paneli
-      </button>
-      <p className="mt-2 text-sm text-ink-2">Yönetim paneli sonraki adımda hazırlanacak.</p>
+      </Link>
     </div>
   );
 }

@@ -36,6 +36,8 @@ Giriş yapma şimdilik sahtedir: sağ alttaki "Ziyaretçi / Giriş yapmış" dü
 | `/bu-hafta` | Kampüste bu hafta (haftalık ajanda) |
 | `/topluluklar` | Topluluk panosu |
 | `/topluluk-ac` | Topluluk açma tanıtımı; talep formu aynı sayfada pencere olarak açılır (henüz sunucuya bağlı değil) |
+| `/yonetim/[slug]` | Topluluk yöneticisi paneli: özet, başvurular, üyeler, etkinlikler ve yoklama, duyurular, belgeler (CSV), topluluk sayfası, yöneticiler (örnek: `robotik` bütün izinler, `satranc` iki izin) |
+| `/platform` | Platform yöneticisi paneli: topluluklar, açılma talepleri, topluluk açma |
 | `/k/[slug]` | Topluluk sayfası, ör. `/k/yazilim-bilisim` |
 | `/e/[slug]` | Etkinlik sayfası, ör. `/e/git-github-atolyesi` |
 | `/giris`, `/kayit` | Giriş yap, hesap aç |
