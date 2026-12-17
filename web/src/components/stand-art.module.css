@@ -1,0 +1,40 @@
+/*
+  Giriş sayfasındaki standın kuruluşu: masa boş başlar, kâğıtlar ve eşyalar yukarıdan düşer, toplar soldan yuvarlanır.
+  Bir kez oynar. Animasyonsuz hâl tamamlanmış çizimdir; bittiğinde ve "hareketi azalt" ayarında o görünür.
+*/
+.play .drop {
+  animation: drop 620ms calc(500ms + var(--i) * 190ms) backwards;
+}
+.play .rollIn {
+  animation: rollIn 1300ms var(--ease-soft) calc(500ms + var(--i) * 190ms) backwards;
+}
+.play .spin {
+  animation: spin 1300ms var(--ease-soft) calc(500ms + var(--i) * 190ms) backwards;
+}
+
+/* Düşer, iki küçük sekmeyle oturur */
+@keyframes drop {
+  0% { transform: translateY(-170px); opacity: 0; animation-timing-function: ease-in; }
+  20% { opacity: 1; }
+  58% { transform: none; animation-timing-function: ease-out; }
+  72% { transform: translateY(-12px); animation-timing-function: ease-in; }
+  86% { transform: none; animation-timing-function: ease-out; }
+  93% { transform: translateY(-3px); animation-timing-function: ease-in; }
+  100% { transform: none; }
+}
+@keyframes rollIn {
+  0% { transform: translateX(-190px); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: none; }
+}
+/* Kat ettiği yol kadar döner; kendi merkezi etrafında */
+@keyframes spin {
+  0% { transform: rotate(-430deg); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play * {
+    animation: none !important;
+  }
+}
