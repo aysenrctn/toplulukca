@@ -29,7 +29,7 @@ export function cx(...c: (string | false | undefined | null)[]) {
 }
 
 /*
-  Kulüp işareti: kulübün rengi ve baş harfleri, her sayfada aynı. Renkli zeminin üstünde (`onTint`) kutusu beyazdır.
+  Topluluk işareti: topluluğun rengi ve baş harfleri, her sayfada aynı. Renkli zeminin üstünde (`onTint`) kutusu beyazdır.
   Logo yüklenebilir olunca baş harflerin yerine burada gösterilecek.
 */
 export function ClubMark({
@@ -167,6 +167,7 @@ const paths = {
   search: "m20 20-4.5-4.5M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
   bag: "M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2",
+  close: "M6 6l12 12M18 6 6 18",
   check: "m5 12.5 4.5 4.5L19 7",
 };
 

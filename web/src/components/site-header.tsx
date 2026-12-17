@@ -14,12 +14,14 @@ import type { CurrentUser, Notification } from "@/lib/types";
 
 // Ana sayfa giriş yapmış öğrencide haftalık ajandadır; ziyaretçi ana sayfaya logodan döner.
 const visitorNav = [
-  { href: "/kulupler", label: "Kulüpler" },
+  { href: "/topluluklar", label: "Topluluklar" },
   { href: "/bu-hafta", label: "Bu hafta" },
+  { href: "/topluluk-ac", label: "Topluluk aç" },
 ];
 const memberNav = [
   { href: "/", label: "Bu hafta" },
-  { href: "/kulupler", label: "Kulüpler" },
+  { href: "/topluluklar", label: "Topluluklar" },
+  { href: "/topluluk-ac", label: "Topluluk aç" },
 ];
 
 export function SiteHeader({ user, notifications }: { user: CurrentUser; notifications: Notification[] }) {
@@ -36,9 +38,9 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
   const clear = isWavePath(path) && !scrolled;
   const nav = loggedIn ? memberNav : visitorNav;
   const active = (href: string) =>
-    href === "/kulupler" ? path === href || path.startsWith("/k/") : path === href || (href === "/" && path === "/bu-hafta");
+    href === "/topluluklar" ? path === href || path.startsWith("/k/") : path === href || (href === "/" && path === "/bu-hafta");
   // Kendi arama kutusu olan sayfalarda menüde ikinci bir arama gösterilmez.
-  const ownSearch = path === "/kulupler" || (path === "/" && !loggedIn);
+  const ownSearch = path === "/topluluklar" || (path === "/" && !loggedIn);
 
   if (isAuthPath(path)) return null;
 
@@ -76,7 +78,7 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
         <div className="flex-1" />
         {!ownSearch && (
           <Form
-            action="/kulupler"
+            action="/topluluklar"
             role="search"
             className="hidden h-11 w-64 items-center gap-2 rounded-full border border-field bg-surface px-4 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry lg:flex"
           >
@@ -84,8 +86,8 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
             <input
               type="search"
               name="q"
-              aria-label="Kulüp ara"
-              placeholder="Kulüp ara"
+              aria-label="Topluluk ara"
+              placeholder="Topluluk ara"
               className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
             />
           </Form>
