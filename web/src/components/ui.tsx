@@ -28,26 +28,31 @@ export function cx(...c: (string | false | undefined | null)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-/* Kulüp işareti: pastel zemin, koyu baş harfler */
+/*
+  Topluluk işareti: topluluğun rengi ve baş harfleri, her sayfada aynı. Renkli zeminin üstünde (`onTint`) kutusu beyazdır.
+  Logo yüklenebilir olunca baş harflerin yerine burada gösterilecek.
+*/
 export function ClubMark({
   club,
   size = "md",
+  onTint,
 }: {
   club: Pick<Club, "initials" | "tint">;
   size?: "sm" | "md" | "lg" | "xl";
+  onTint?: boolean;
 }) {
   const s = {
-    sm: "size-7 text-[11px] rounded-lg",
-    md: "size-10 text-sm rounded-xl",
-    lg: "size-14 text-lg rounded-2xl",
-    xl: "size-24 text-3xl rounded-[28px]",
+    sm: "size-8 rounded-lg text-xs",
+    md: "size-10 rounded-xl text-sm",
+    lg: "size-16 rounded-2xl text-xl",
+    xl: "size-24 rounded-3xl text-3xl sm:size-28 sm:text-4xl",
   }[size];
   return (
     <span
       aria-hidden
       className={cx(
         "inline-grid shrink-0 place-items-center font-display font-semibold text-ink",
-        tintBg[club.tint],
+        onTint ? "bg-surface" : tintBg[club.tint],
         s,
       )}
     >
@@ -133,8 +138,8 @@ export function buttonClass(variant: BtnVariant = "outline", size: "sm" | "md" |
   return cx(
     "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,transform] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
     btnClass[variant],
-    size === "sm" && "h-9 px-4 text-[13px]",
-    size === "md" && "h-11 px-5 text-[15px]",
+    size === "sm" && "h-9 px-4 text-sm",
+    size === "md" && "h-11 px-5 text-base",
     size === "lg" && "h-12 px-7 text-base",
   );
 }
@@ -153,6 +158,8 @@ const paths = {
   pin: "M12 21s-6-5.6-6-11a6 6 0 1 1 12 0c0 5.4-6 11-6 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4.5l3 2",
   users: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM21 19v-1a4 4 0 0 0-3-3.9M15.5 4.6a3 3 0 0 1 0 5.8",
+  user: "M12 11.5a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5ZM5 20v-.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v.5",
+  mail: "M4 6h16v12H4zM4.5 7l7.5 6 7.5-6",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   bell: "M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4a2 2 0 0 0 4 0",
   arrow: "M5 12h14m-5-5 5 5-5 5",
@@ -160,6 +167,7 @@ const paths = {
   search: "m20 20-4.5-4.5M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4m8-4v4",
   bag: "M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2",
+  close: "M6 6l12 12M18 6 6 18",
   check: "m5 12.5 4.5 4.5L19 7",
 };
 

@@ -103,6 +103,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |
 | Slug | `slugify('Kordon Doğa')` → `kordon-doga`. Adresten gelen slug sorgudan önce `isSlug(value)` ile süzülür; biçime uymayan değer `404` döner |
 | Şehir, kategori, renk doğrulaması | `src/modules/meta/meta.constants.ts` (`isCity`, `isCategoryKey`, `categoryLabel`) ve `communities/brand-colors.ts` |
+| Topluluğun adını, şehrini ya da kategorisini yazmak | `searchText` alanını `buildCommunitySearchText(community)` ile yeniden üret (`communities/search-text.ts`); yoksa topluluk eski bilgisiyle aranır |
 | Kullanıcı bu topluluğun üyesi mi, durumu ne | Modüle `imports: [MembershipsModule]`; `memberships.isApprovedMember(userId, communityId)`, `getViewerState(...)`, liste için `getViewerStates(...)` (plan 8.2) |
 | Yönetici üyeliği oluşturmak (seed, "yönetici ata") | Üyeliği yazdığın transaction'da `grantAllPermissions(manager, membership.id)` çağır; yoksa yöneticinin hiç izni olmaz (plan 3.4) |
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |

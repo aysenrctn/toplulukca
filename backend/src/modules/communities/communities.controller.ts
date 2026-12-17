@@ -1,11 +1,14 @@
-import { Controller, Get, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard.js';
+import { paginate } from '../../common/utils/paginate.js';
 import { toViewerMembershipResponse } from '../memberships/dto/membership-responses.dto.js';
 import { MembershipsService } from '../memberships/memberships.service.js';
 import type { User } from '../users/entities/user.entity.js';
 import { CommunitiesService } from './communities.service.js';
+import { CommunityListQueryDto } from './dto/community-list-query.dto.js';
 import {
+  type CommunityListResponse,
   type CommunityResponse,
   toCommunityResponse,
 } from './dto/community-responses.dto.js';
@@ -17,6 +20,40 @@ export class CommunitiesController {
     private readonly communities: CommunitiesService,
     private readonly memberships: MembershipsService,
   ) {}
+
+  /**
+   * Keşif listesi. Oturum varsa sayfadaki bütün toplulukların `viewer` durumu tek
+   * toplu sorguyla eklenir (plan 14.3).
+   */
+  @Get()
+  @UseGuards(OptionalJwtAuthGuard)
+  async findAll(
+    @Query() query: CommunityListQueryDto,
+    @CurrentUser() user: User | null,
+  ): Promise<CommunityListResponse> {
+    const page = await this.communities.findPage(query);
+    const viewerStates = user
+      ? await this.memberships.getViewerStates(
+          user.id,
+          page.items.map((item) => item.id),
+        )
+      : null;
+
+    const { items, meta } = paginate(
+      page.items.map(({ id, ...item }) => ({
+        ...item,
+        viewer: viewerStates
+          ? {
+              membershipStatus:
+                viewerStates.get(id)?.membershipStatus ?? ('NONE' as const),
+            }
+          : null,
+      })),
+      page.total,
+      query,
+    );
+    return { items, meta: { ...meta, categoryCounts: page.categoryCounts } };
+  }
 
   /** Topluluk sayfası. Oturum varsa `viewer` bloğu kullanıcının durumunu taşır (plan 14.1). */
   @Get(':slug')

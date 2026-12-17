@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "./session";
 import { ClubMark, MembershipPill, buttonClass } from "./ui";
+import { WaveHero } from "./wave";
 import { WeekPlanner } from "./week-planner";
 import { ClubBoard } from "./club-board";
 import type { Announcement, Club, Event } from "@/lib/types";
@@ -17,11 +18,11 @@ type Props = {
   announcements: Announcement[];
 };
 
-/* Ana sayfa: ziyaretçi önce kulüpleri görür, giriş yapmış öğrenci kendi haftasını. */
+/* Ana sayfa: ziyaretçi önce toplulukları görür, giriş yapmış öğrenci kendi haftasını. */
 export function HomeView(props: Props) {
   const { loggedIn } = useSession();
   if (!loggedIn) {
-    return <ClubBoard clubs={props.clubs} weekEvents={props.events.filter((e) => props.days.includes(e.date))} />;
+    return <ClubBoard landing clubs={props.clubs} events={props.events} days={props.days} />;
   }
   return <AgendaView {...props} />;
 }
@@ -54,35 +55,37 @@ export function AgendaView({
   const shown = loggedIn ? weekEvents : weekEvents.map((e) => ({ ...e, registration: "none" as const }));
 
   return (
-    <main className="mx-auto max-w-6xl px-5 pt-8 pb-20 sm:pt-12">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-4xl font-medium sm:text-5xl">{title}</h1>
-          <p className="mt-2 max-w-xl text-ink-2">
-            {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} kulüp etkinliği
-            var.{!loggedIn && " Göz atmak için hesap gerekmez."}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setOffset((o) => o - 1)}
-            className={buttonClass("outline", "sm")}
-          >
-            Önceki hafta
-          </button>
-          {offset !== 0 && (
-            <button type="button" onClick={() => setOffset(0)} className={buttonClass("ghost", "sm")}>
-              Bu hafta
+    <main>
+      <WaveHero compact>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">{title}</h1>
+            <p className="mt-3 max-w-xl text-lg text-ink-2">
+              {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} topluluk etkinliği
+              var.{!loggedIn && " Göz atmak için hesap gerekmez."}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setOffset((o) => o - 1)}
+              className={buttonClass("outline", "sm")}
+            >
+              Önceki hafta
             </button>
-          )}
-          <button type="button" onClick={() => setOffset((o) => o + 1)} className={buttonClass("outline", "sm")}>
-            Sonraki hafta
-          </button>
+            {offset !== 0 && (
+              <button type="button" onClick={() => setOffset(0)} className={buttonClass("ghost", "sm")}>
+                Bu hafta
+              </button>
+            )}
+            <button type="button" onClick={() => setOffset((o) => o + 1)} className={buttonClass("outline", "sm")}>
+              Sonraki hafta
+            </button>
+          </div>
         </div>
-      </div>
+      </WaveHero>
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_320px]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-20 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0">
           <WeekPlanner key={week[0]} days={week} events={shown} clubs={clubs} today={TODAY} />
         </div>
@@ -107,7 +110,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
       <div className="rounded-2xl bg-pink p-5">
         <p className="font-display text-xl leading-snug font-semibold">Başvuru ve kayıt için hesap gerekir</p>
         <ol className="mt-4 space-y-2 text-sm text-ink-2">
-          {["Hesabını aç", "Kulübe başvur ya da etkinliğe kayıt ol", "Sonucu hesabından takip et"].map((t, i) => (
+          {["Hesabını aç", "Topluluğa başvur ya da etkinliğe kayıt ol", "Sonucu hesabından takip et"].map((t, i) => (
             <li key={t} className="flex items-center gap-2.5">
               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-surface text-xs font-medium text-ink-2 tabular-nums">
                 {i + 1}
@@ -119,7 +122,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
         <Link href="/kayit" className={`${buttonClass("primary")} mt-5 w-full`}>
           Hesap aç
         </Link>
-        <p className="mt-2.5 text-center text-xs text-ink-2">
+        <p className="mt-2.5 text-center text-sm text-ink-2">
           Hesabın var mı?{" "}
           <Link href="/giris" className="font-medium underline underline-offset-2">
             Giriş yap
@@ -129,9 +132,9 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
 
       <section>
         <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-lg font-semibold">Kalabalık kulüpler</h2>
-          <Link href="/kulupler" className="text-sm font-medium text-berry hover:underline">
-            Tüm kulüpler
+          <h2 className="font-display text-lg font-semibold">Kalabalık topluluklar</h2>
+          <Link href="/topluluklar" className="text-sm font-medium text-berry hover:underline">
+            Tüm topluluklar
           </Link>
         </div>
         <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line">
@@ -140,7 +143,7 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
               <Link href={`/k/${c.slug}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soft">
                 <ClubMark club={c} size="sm" />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c.short}</span>
-                <span className="text-xs text-muted">{c.members} üye</span>
+                <span className="text-sm text-muted">{c.members} üye</span>
               </Link>
             </li>
           ))}
@@ -185,7 +188,7 @@ function MemberAside({
       )}
 
       <section>
-        <h2 className="font-display text-lg font-semibold">Kulüplerin</h2>
+        <h2 className="font-display text-lg font-semibold">Toplulukların</h2>
         <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line">
           {mine.map((c) => (
             <li key={c.slug}>
@@ -199,12 +202,12 @@ function MemberAside({
         </ul>
       </section>
 
-      <NewsList title="Kulüplerinden duyurular" items={news} clubs={clubs} />
+      <NewsList title="Topluluklarından duyurular" items={news} clubs={clubs} />
 
       <section>
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-lg font-semibold">Henüz tanışmadıkların</h2>
-          <Link href="/kulupler" className="text-sm font-medium text-berry hover:underline">
+          <Link href="/topluluklar" className="text-sm font-medium text-berry hover:underline">
             Tümü
           </Link>
         </div>
@@ -213,7 +216,7 @@ function MemberAside({
             <Link key={c.slug} href={`/k/${c.slug}`} className="rounded-xl border border-line p-3 transition-colors hover:border-ink-2">
               <ClubMark club={c} size="sm" />
               <p className="mt-2 text-sm leading-tight font-semibold">{c.short}</p>
-              <p className="mt-0.5 text-xs text-muted">{c.members} üye</p>
+              <p className="mt-0.5 text-sm text-muted">{c.members} üye</p>
             </Link>
           ))}
         </div>
@@ -232,7 +235,7 @@ function NewsList({ title, items, clubs }: { title: string; items: Announcement[
           const d = formatDate(a.date);
           return (
             <article key={a.title} className="py-3">
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 {clubs.find((c) => c.slug === a.club)!.short}, <time dateTime={a.date}>{d.day} {d.month}</time>
               </p>
               <p className="mt-0.5 text-sm font-semibold">{a.title}</p>

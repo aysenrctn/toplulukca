@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useSession } from "./session";
 import { ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
+import { WaveHero } from "./wave";
 import type { Club, Event } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { downloadIcs } from "@/lib/ics";
@@ -42,40 +43,42 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
   return (
     <>
-      <main className="mx-auto max-w-6xl px-5 pt-6 pb-32 lg:pb-20">
-        <nav aria-label="Konum" className="flex items-center gap-2 text-sm text-ink-2">
-          <Link href="/kulupler" className="hover:underline">
-            Kulüpler
-          </Link>
-          <span aria-hidden>/</span>
-          <Link href={`/k/${club.slug}`} className="hover:underline">
-            {club.short}
-          </Link>
-        </nav>
+      <main>
+        {/* Başlık topluluğun kendi renginde */}
+        <WaveHero compact tint={club.tint}>
+          <nav aria-label="Konum" className="flex items-center gap-2 text-sm text-ink-2">
+            <Link href="/topluluklar" className="hover:underline">
+              Topluluklar
+            </Link>
+            <span aria-hidden>/</span>
+            <Link href={`/k/${club.slug}`} className="hover:underline">
+              {club.short}
+            </Link>
+          </nav>
+          <h1
+            className={cx(
+              "mt-5 max-w-3xl text-4xl leading-[1.06] font-semibold sm:text-5xl",
+              state === "cancelled" && "text-ink-2 line-through decoration-2",
+            )}
+          >
+            {event.title}
+          </h1>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <ClubMark club={club} size="sm" onTint />
+            <span className="font-medium text-ink-2">{club.name}</span>
+            {event.membersOnly && <Pill>Üyelere özel</Pill>}
+          </div>
+        </WaveHero>
 
-        <div className="mt-6 grid gap-10 lg:grid-cols-[1fr_340px]">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <ClubMark club={club} size="sm" />
-              <span className="text-sm font-medium text-ink-2">{club.name}</span>
-              {event.membersOnly && <Pill>Üyelere özel</Pill>}
-            </div>
-            <h1
-              className={cx(
-                "mt-4 text-4xl leading-[1.1] font-medium sm:text-5xl",
-                state === "cancelled" && "text-muted line-through decoration-2",
-              )}
-            >
-              {event.title}
-            </h1>
-
+        <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-32 lg:pb-20 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0">
             {state === "cancelled" && (
-              <div className="mt-6 rounded-2xl bg-no-soft p-4 text-sm">
+              <div className="mb-6 rounded-2xl bg-no-soft p-4 text-sm">
                 <p className="font-semibold text-no">Bu etkinlik iptal edildi</p>
               </div>
             )}
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-4">
                 <DateLeaf iso={event.date} />
                 <div>
@@ -96,8 +99,8 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
             </div>
 
             <section className="mt-10 max-w-prose">
-              <h2 className="text-lg font-semibold">Neler yapacağız?</h2>
-              <div className="mt-3 space-y-3 text-[16px] leading-relaxed text-ink-2">
+              <h2 className="text-2xl font-semibold">Neler yapacağız?</h2>
+              <div className="mt-3 space-y-3 text-base leading-relaxed text-ink-2">
                 {event.description.map((p) => (
                   <p key={p}>{p}</p>
                 ))}
@@ -106,13 +109,25 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
 
             {event.program && (
               <section className="mt-10 max-w-prose">
-                <h2 className="text-lg font-semibold">Akış</h2>
-                <ol className="mt-4 border-l-2 border-pink">
+                <h2 className="flex items-center gap-3 text-2xl font-semibold">
+                  <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-berry text-on-accent">
+                    <Icon name="clock" className="size-5" />
+                  </span>
+                  Program
+                </h2>
+                <ol className="mt-6">
                   {event.program.map((p) => (
-                    <li key={p.time} className="relative pb-4 pl-6 last:pb-0">
-                      <span className="absolute top-1.5 -left-[7px] size-3 rounded-full border-2 border-paper bg-berry" />
-                      <span className="text-sm font-semibold text-muted">{p.time}</span>
-                      <p className="font-medium">{p.text}</p>
+                    <li key={p.time} className="group relative flex gap-5 pb-6 last:pb-0">
+                      <span className="w-14 shrink-0 font-display text-xl leading-6 font-semibold text-berry tabular-nums">
+                        {p.time}
+                      </span>
+                      <span aria-hidden className="mt-1.5 size-3 shrink-0 rounded-full bg-berry" />
+                      {/* Adımları bağlayan çizgi, noktaların ortasından geçer */}
+                      <span
+                        aria-hidden
+                        className="absolute top-4 -bottom-2 left-[81px] w-0.5 bg-berry/30 group-last:hidden"
+                      />
+                      <p className="font-semibold">{p.text}</p>
                     </li>
                   ))}
                 </ol>
@@ -120,13 +135,10 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
             )}
 
             {event.bring && (
-              <section className="mt-10 flex max-w-prose items-start gap-3 rounded-2xl bg-butter/60 p-4">
-                <Icon name="bag" className="mt-0.5 size-5 shrink-0" />
-                <p>
-                  <span className="font-semibold">Yanına al: </span>
-                  {event.bring}
-                </p>
-              </section>
+              <p className="mt-9 max-w-prose">
+                <span className="font-semibold">Yanına al: </span>
+                {event.bring}
+              </p>
             )}
           </div>
 
@@ -219,7 +231,7 @@ function RegisterBox({
         </button>
       )}
 
-      <p className="mt-5 border-t border-line-2 pt-4 text-xs leading-relaxed text-muted">
+      <p className="mt-5 border-t border-line-2 pt-4 text-sm leading-relaxed text-muted">
         Kayıt ücretsiz. Gelemeyeceksen kaydını iptal et, yerin başka birine açılsın.
       </p>
     </>
@@ -275,7 +287,7 @@ function MainAction({
         <button type="button" disabled className={cx(buttonClass("outline", size), wide)}>
           Yalnızca üyeler kayıt olabilir
         </button>
-        <p className="mt-2 text-sm text-ink-2">Bu etkinliğe kayıt için önce kulübe üye olmalısın.</p>
+        <p className="mt-2 text-sm text-ink-2">Bu etkinliğe kayıt için önce topluluğa üye olmalısın.</p>
       </div>
     );
   return compact ? <Pill tone="no">İptal edildi</Pill> : null;

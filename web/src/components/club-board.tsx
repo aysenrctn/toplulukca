@@ -1,284 +1,380 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { institution } from "@/config/institution";
+import { formatDate } from "@/lib/format";
 import type { Category, Club, Event } from "@/lib/types";
 import { TODAY } from "@/mocks/today";
+import { AboutIntro, OpenCommunityBand, StepsBand } from "./landing-sections";
+import { Ribbon } from "./ribbon";
 import { useSession } from "./session";
-import {
-  ClubMark,
-  DateLeaf,
-  EventPill,
-  Icon,
-  MembershipPill,
-  buttonClass,
-  categoryTint,
-  cx,
-  tintBg,
-} from "./ui";
+import { ClubMark, Icon, MembershipPill, buttonClass, categoryTint, cx, tintBg } from "./ui";
+import { WaveHero } from "./wave";
 
-const categories: Category[] = [
-  "Teknoloji",
-  "Sanat ve kültür",
-  "Spor ve doğa",
-  "Sosyal sorumluluk",
-  "Kariyer",
-  "Denizcilik",
-];
+// Kategori çiplerindeki çizgi ikonlar; sıra çiplerin sırasıdır.
+const categoryIcons: Record<Category, string> = {
+  Teknoloji: "M5 5h14v10H5zM2 19h20",
+  "Spor ve doğa": "M3 19l6-11 4 7 2-3 6 7z",
+  "Sanat ve kültür": "M4 8h4l2-3h4l2 3h4v11H4zM12 10a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 1 0 0-6.4",
+  Kariyer: "M3 8h18v11H3zM9 8V5h6v3M3 13h18",
+  "Sosyal sorumluluk": "M12 20s-8-4.9-8-10.4A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.6C20 15.1 12 20 12 20z",
+  Denizcilik: "M12 8v13M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M4 13a8 8 0 0 0 16 0M8 11h8",
+};
+const allIcon = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z";
+const categories = Object.keys(categoryIcons) as Category[];
+
+const FEATURED = 4;
+
+/* Kalabalıktan aza; önce her kategorinin en kalabalık topluluğu gelir ki ilk kartlar çeşitli olsun. */
+function featuredFirst(clubs: Club[]) {
+  const sorted = [...clubs].sort((a, b) => b.members - a.members);
+  const lead = sorted.filter((c, i) => sorted.findIndex((x) => x.category === c.category) === i);
+  return [...lead, ...sorted.filter((c) => !lead.includes(c))];
+}
 
 /*
-  Kulüp panosu: filtre yokken kategori kutuları (Bento ızgara), filtre veya arama varsa düz liste.
-  Ziyaretçinin ilk gördüğü sayfa ve /kulupler aynı bileşeni kullanır.
+  Topluluk panosu: dalgalı başlık, ilgi alanına göre topluluk kartları, haftanın etkinlikleri.
+  Ziyaretçinin ana sayfası (`landing`) sırayla şunu anlatır: burası ne, nasıl katılırım, hangi topluluklar var, bu hafta ne var;
+  /topluluklar kısa başlıkla ve bütün topluluklarla açılır.
 */
-export function ClubBoard({ clubs, weekEvents }: { clubs: Club[]; weekEvents: Event[] }) {
+export function ClubBoard({
+  clubs,
+  events,
+  days,
+  landing,
+  initialQuery = "",
+}: {
+  clubs: Club[];
+  events: Event[];
+  days: string[];
+  landing?: boolean;
+  initialQuery?: string;
+}) {
   const { loggedIn } = useSession();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [cat, setCat] = useState<Category | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
-  const filtering = q.trim() !== "" || cat !== null;
+  const upcoming = useMemo(
+    () =>
+      events
+        .filter((e) => e.date >= TODAY && !e.cancelled)
+        .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)),
+    [events],
+  );
+  const week = upcoming.filter((e) => days.includes(e.date));
+
   const results = useMemo(() => {
     const needle = q.trim().toLocaleLowerCase("tr");
-    return clubs
+    return featuredFirst(clubs)
       .filter((c) => !cat || c.category === cat)
-      .filter((c) => !needle || `${c.name} ${c.summary}`.toLocaleLowerCase("tr").includes(needle))
-      .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+      .filter((c) => !needle || `${c.name} ${c.category} ${c.summary}`.toLocaleLowerCase("tr").includes(needle));
   }, [clubs, q, cat]);
 
-  // Kategorileri kulüp sayısına göre sırala: en kalabalık kutu en geniş yeri alır.
-  const groups = categories
-    .map((c) => ({ name: c, clubs: clubs.filter((x) => x.category === c).sort((a, b) => b.members - a.members) }))
-    .sort((a, b) => b.clubs.length - a.clubs.length);
+  // Ana sayfada, süzgeç yokken liste kısaltılıp açılabilir.
+  const collapsible = landing && !cat && q.trim() === "" && results.length > FEATURED;
+  const shortened = collapsible && !showAll;
+  const shown = shortened ? results.slice(0, FEATURED) : results;
 
-  const status = (c: Club) =>
-    loggedIn && c.membership !== "none" ? <MembershipPill status={c.membership} /> : null;
-
-  const clear = () => {
-    setQ("");
-    setCat(null);
-  };
+  const search = (
+    <form
+      role="search"
+      className="mt-6 flex max-w-xl items-center gap-3 rounded-full border border-muted bg-surface py-1.5 pr-1.5 pl-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry"
+      onSubmit={(e) => {
+        e.preventDefault();
+        document.getElementById("topluluk-listesi")?.scrollIntoView();
+      }}
+    >
+      <Icon name="search" className="size-5 shrink-0 text-muted" />
+      <input
+        type="search"
+        aria-label="Topluluk ara"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Topluluk adı ya da ilgi alanı"
+        className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
+      />
+      <button type="submit" className={buttonClass("primary")}>
+        Ara
+      </button>
+    </form>
+  );
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pt-6 pb-20 sm:px-5 sm:pt-8">
-      {/* Renk bloğu: başlık, arama, filtre */}
-      <section className="rounded-3xl bg-pink px-5 pt-10 pb-8 text-center sm:px-10 sm:pt-14 sm:pb-10">
-        <h1 className="mx-auto max-w-2xl text-4xl leading-[1.05] font-medium sm:text-6xl">
-          {clubs.length} öğrenci kulübü, tek yerde
-        </h1>
-        <p className="mt-4 text-ink-2 sm:text-lg">
-          {institution.name} kulüplerini incele, ilgini çekene başvur.
-        </p>
+    <main>
+      {landing ? (
+        <WaveHero>
+          <h1 className="max-w-2xl text-4xl leading-[1.04] font-semibold sm:text-6xl">
+            Öğrenci toplulukları <br />
+            tek yerde
+          </h1>
+          <p className="mt-5 max-w-[40ch] text-lg text-ink-2 sm:text-xl">
+            {institution.name} topluluklarını ve etkinliklerini keşfet, ilgini çekene başvur.
+          </p>
+          {search}
+        </WaveHero>
+      ) : (
+        <WaveHero compact>
+          <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">Topluluklar</h1>
+          <p className="mt-3 max-w-xl text-lg text-ink-2">
+            {institution.shortName} öğrenci topluluklarına göz at. Topluluk sayfalarını görmek için hesap gerekmez.
+          </p>
+          {search}
+        </WaveHero>
+      )}
 
-        <label className="mx-auto mt-8 flex h-14 max-w-xl items-center gap-3 rounded-full border border-muted bg-surface px-5 shadow-soft focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-berry">
-          <Icon name="search" className="size-5 text-muted" />
-          <span className="sr-only">Kulüp ara</span>
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Kulüp adı ya da ilgi alanı"
-            className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
-          />
-          {q && (
-            <button
-              type="button"
-              onClick={() => setQ("")}
-              className="h-9 rounded-full px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-line-2"
-            >
-              Temizle
-            </button>
+      {landing && (
+        <>
+          <AboutIntro />
+          <div className="mt-12">
+            <StepsBand />
+          </div>
+        </>
+      )}
+
+      <section id="topluluk-listesi" className={cx("mx-auto max-w-6xl px-5", landing ? "pt-8" : "pt-2 pb-20")}>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          {landing ? (
+            <div>
+              <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">İlgi alanına göre keşfet</h2>
+              <p className="mt-1 text-ink-2">Topluluk sayfalarını ve etkinlikleri hesap açmadan görebilirsin.</p>
+            </div>
+          ) : (
+            <h2 className="text-2xl font-semibold">İlgi alanları</h2>
           )}
-        </label>
+          <p aria-live="polite" className="text-base font-semibold text-ink-2 tabular-nums">
+            {results.length} topluluk
+          </p>
+        </div>
 
-        <div className="mt-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Kategori filtresi">
-          <Chip on={!cat} onClick={() => setCat(null)}>
+        <div role="group" aria-label="İlgi alanı" className="mt-6 flex flex-wrap gap-2">
+          <Chip on={!cat} icon={allIcon} onClick={() => setCat(null)}>
             Hepsi
           </Chip>
           {categories.map((c) => (
-            <Chip key={c} on={cat === c} onClick={() => setCat(cat === c ? null : c)}>
+            <Chip key={c} on={cat === c} icon={categoryIcons[c]} onClick={() => setCat(c)}>
               {c}
-              <span className={cx("ml-1.5 tabular-nums", cat === c ? "text-on-accent/80" : "text-muted")}>
-                {clubs.filter((x) => x.category === c).length}
-              </span>
             </Chip>
           ))}
         </div>
-      </section>
 
-      {!filtering ? (
-        <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {/* 3 sütunlu ızgara: [geniş kategori][hafta]/[kat][kat][hafta]/[kat][kat][kat] */}
-          {groups.map((g, i) => [
-            <CategoryCard
-              key={g.name}
-              name={g.name}
-              clubs={g.clubs}
-              wide={i === 0}
-              index={i === 0 ? 0 : i + 1}
-              onOpen={() => setCat(g.name)}
-              status={status}
-            />,
-            i === 0 && <WeekBox key="week" events={weekEvents} />,
-          ])}
-        </div>
-      ) : (
-        <div className="mx-auto mt-8 max-w-4xl">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted" aria-live="polite">
-              {cat ? `${cat}: ${results.length} kulüp` : `${results.length} kulüp bulundu`}
-            </p>
-            <button type="button" onClick={clear} className={buttonClass("ghost", "sm")}>
-              Tüm kategoriler
-            </button>
-          </div>
-          <ul className="mt-3 divide-y divide-line-2 overflow-hidden rounded-2xl border border-line">
-            {results.map((c) => (
-              <li key={c.slug}>
-                <Link
-                  href={`/k/${c.slug}`}
-                  className="flex items-center gap-4 px-5 py-4 transition-[color,background-color,border-color] hover:bg-soft sm:px-6"
-                >
-                  <ClubMark club={c} size="lg" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-display text-lg leading-tight font-semibold">{c.name}</p>
-                    <p className="mt-1 text-sm text-ink-2">{c.summary}</p>
-                    <p className="mt-1 text-xs text-muted">
-                      {c.category}, {c.members} üye
-                    </p>
-                  </div>
-                  <div className="hidden shrink-0 sm:block">
-                    {status(c) ?? <span className={buttonClass("outline", "sm")}>İncele</span>}
-                  </div>
-                </Link>
+        {shown.length > 0 ? (
+          <ul className="mt-6 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+            {shown.map((c) => (
+              <li key={c.slug} className="min-w-0">
+                <ClubCard club={c} next={upcoming.find((e) => e.club === c.slug)} loggedIn={loggedIn} />
               </li>
             ))}
-            {!results.length && (
-              <li className="px-6 py-12 text-center">
-                <p className="font-semibold">Aramana uyan kulüp bulamadık</p>
-                <p className="mt-1 text-sm text-muted">Başka bir kelime dene ya da filtreleri kaldır.</p>
-                <button type="button" onClick={clear} className={cx(buttonClass("outline", "sm"), "mt-4")}>
-                  Filtreleri temizle
-                </button>
-              </li>
-            )}
           </ul>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-dashed border-field p-9 text-center">
+            <p className="text-lg font-semibold">Aramana uyan topluluk bulamadık</p>
+            <p className="mt-1 text-ink-2">Başka bir kelime dene ya da filtreleri kaldır.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setQ("");
+                setCat(null);
+              }}
+              className={cx(buttonClass("outline", "sm"), "mt-4")}
+            >
+              Filtreleri temizle
+            </button>
+          </div>
+        )}
+
+        {collapsible && (
+          <p className="mt-7 text-center">
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => {
+                // Liste kısalınca sayfa aşağıda kalmasın, listenin başına dönülür.
+                if (showAll) document.getElementById("topluluk-listesi")?.scrollIntoView();
+                setShowAll(!showAll);
+              }}
+              className={buttonClass("outline")}
+            >
+              {showAll ? "Daha az göster" : "Tüm toplulukları göster"}
+            </button>
+          </p>
+        )}
+      </section>
+
+      {landing && (
+        <div className="mt-14">
+          <Ribbon />
         </div>
+      )}
+
+      {landing && (
+        <>
+          <WeekList events={week} clubs={clubs} className="pt-10" />
+          <div className="mt-16">
+            <OpenCommunityBand />
+          </div>
+        </>
       )}
     </main>
   );
 }
 
-function CategoryCard({
-  name,
-  clubs,
-  wide,
-  index,
-  onOpen,
-  status,
-}: {
-  name: Category;
-  clubs: Club[];
-  wide: boolean;
-  index: number;
-  onOpen: () => void;
-  status: (c: Club) => React.ReactNode;
-}) {
-  const shown = clubs.slice(0, wide ? 4 : 3);
+/* Mobilde tek satırlık sıkı görünüm (işaret solda, tanıtım yazısı yok), sm ve üstünde kart */
+function ClubCard({ club, next, loggedIn }: { club: Club; next?: Event; loggedIn: boolean }) {
+  const date = next && formatDate(next.date);
   return (
-    <section
-      style={{ "--i": index } as React.CSSProperties}
-      className={cx(
-        "stagger min-w-0 rounded-2xl border border-line bg-surface",
-        wide && "md:col-span-2",
+    <article className="relative flex h-full gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-berry sm:flex-col sm:gap-0 sm:p-5">
+      {/* Renk yalnızca işarette: kart beyaz kalır, topluluk yine de rengiyle tanınır */}
+      <ClubMark club={club} size="lg" />
+      {loggedIn && (
+        <div className="absolute top-5 right-5 max-sm:hidden">
+          <MembershipPill status={club.membership} />
+        </div>
       )}
-    >
-      {/* Kategori rengi yalnızca başlığın yanındaki küçük karede; renk kulüp işaretlerinde kalır */}
-      <div className="flex items-center justify-between gap-3 border-b border-line-2 px-5 py-4">
-        <h2 className="flex items-center gap-3 text-xl font-semibold">
-          <span aria-hidden className={cx("size-4 shrink-0 rounded-sm ring-1 ring-ink/10", tintBg[categoryTint[name]])} />
-          {name}
-        </h2>
-        <button
-          type="button"
-          onClick={onOpen}
-          className="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-line-2 hover:text-ink"
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h3 className="text-lg leading-tight font-semibold text-balance sm:mt-4 sm:text-xl">
+          <Link href={`/k/${club.slug}`} className="after:absolute after:inset-0 after:rounded-2xl">
+            {club.name}
+          </Link>
+        </h3>
+        <p className="mt-1 text-sm text-muted tabular-nums">
+          {club.category}, {club.members} üye
+        </p>
+        <p className="mt-3 mb-4 leading-snug text-ink-2 max-sm:hidden">{club.summary}</p>
+        {loggedIn && club.membership !== "none" && (
+          <div className="mt-2 sm:hidden">
+            <MembershipPill status={club.membership} />
+          </div>
+        )}
+        <p
+          className={cx(
+            "flex items-start gap-2 text-sm max-sm:mt-2 sm:mt-auto sm:border-t sm:border-line-2 sm:pt-4",
+            !next && "max-sm:hidden",
+          )}
         >
-          Tümü ({clubs.length})
-        </button>
+          <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
+          {next && date ? `${date.day} ${date.month}, ${next.title}` : "Yaklaşan etkinlik yok"}
+        </p>
       </div>
-      <ul className={cx("px-3 py-2", wide && "sm:grid sm:grid-cols-2 sm:gap-x-4")}>
-        {shown.map((club) => (
-          <li key={club.slug}>
-            <Link
-              href={`/k/${club.slug}`}
-              className="flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-soft"
-            >
-              <ClubMark club={club} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{club.short}</span>
-                {wide && <span className="block truncate text-xs text-muted">{club.summary}</span>}
-              </span>
-              {status(club) ?? <span className="text-xs text-muted tabular-nums">{club.members} üye</span>}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    </article>
   );
 }
 
-function WeekBox({ events }: { events: Event[] }) {
-  const upcoming = events
-    .filter((e) => e.date >= TODAY && !e.cancelled)
-    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-  const tomorrow = new Date(Date.parse(TODAY) + 86_400_000).toISOString().slice(0, 10);
-  const soon = upcoming.filter((e) => e.date <= tomorrow).length;
-
+function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]; className?: string }) {
   return (
-    <section
-      style={{ "--i": 1 } as React.CSSProperties}
-      className="stagger flex min-w-0 flex-col rounded-2xl bg-berry-soft p-5 lg:row-span-2"
-    >
-      <h2 className="font-display text-2xl leading-tight font-semibold">Bu hafta kampüste</h2>
-      <p className="mt-1 text-ink-2">
-        {upcoming.length} etkinlik var{soon > 0 && `, ${soon} tanesi bugün ve yarın`}.
-      </p>
-      <ul className="mt-4 flex-1 divide-y divide-berry/15">
-        {upcoming.slice(0, 4).map((e) => (
-          <li key={e.slug}>
-            <Link
-              href={`/e/${e.slug}`}
-              className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-surface/70"
-            >
-              <DateLeaf iso={e.date} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{e.title}</span>
-                <span className="text-sm text-ink-2 tabular-nums">{e.start}</span>
-              </span>
-              <EventPill event={{ ...e, registration: "none" }} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <Link href="/bu-hafta" className={cx(buttonClass("primary"), "mt-5 w-full")}>
-        Haftanın tamamını gör
-      </Link>
+    <section className={cx("mx-auto max-w-6xl px-5", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-5">
+        <h2 className="flex items-center gap-3.5 text-3xl leading-tight font-semibold sm:text-4xl">
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-berry text-on-accent">
+            <Icon name="calendar" className="size-5.5" />
+          </span>
+          Bu hafta kampüste
+        </h2>
+        <Link href="/bu-hafta" className={buttonClass("outline", "sm")}>
+          Tüm etkinlikler
+        </Link>
+      </div>
+      {events.length > 0 ? (
+        <ul className="divide-y divide-line border-y border-line">
+          {events.map((e) => {
+            const club = clubs.find((c) => c.slug === e.club)!;
+            const d = formatDate(e.date);
+            return (
+              <li key={e.slug} className="group relative flex items-center gap-4 py-5 sm:gap-6">
+                <time dateTime={e.date} className="w-20 shrink-0 text-center">
+                  <span className="block font-display text-3xl leading-none font-semibold text-berry tabular-nums">
+                    {d.day}
+                  </span>
+                  <span className="mt-1.5 block text-sm font-semibold">{d.weekday}</span>
+                </time>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-xl leading-tight font-semibold">
+                    <Link
+                      href={`/e/${e.slug}`}
+                      className="transition-colors group-hover:text-berry after:absolute after:inset-0"
+                    >
+                      {e.title}
+                    </Link>
+                  </h3>
+                  <p className="mt-1.5 flex flex-wrap gap-x-4.5 gap-y-1 text-base text-ink-2">
+                    <Fact icon="users">{club.short}</Fact>
+                    {/* Üyelere özel etkinliğin yeri bu listede hiç yazmaz; üye etkinlik sayfasında görür */}
+                    <Fact icon="pin">{e.membersOnly || !e.place ? "Konum üyelere açık" : e.place}</Fact>
+                    <Fact icon="clock">{e.start}</Fact>
+                  </p>
+                </div>
+                <span
+                  className={cx(
+                    "shrink-0 rounded-full px-3 py-1 text-sm font-semibold max-md:hidden",
+                    tintBg[categoryTint[club.category]],
+                  )}
+                >
+                  {club.category}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="border-y border-line py-8 text-ink-2">
+          Bu hafta için kalan etkinlik yok. Sonraki haftalara etkinlik sayfasından bakabilirsin.
+        </p>
+      )}
     </section>
   );
 }
 
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+function Fact({ icon, children }: { icon: "users" | "pin" | "clock"; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Icon name={icon} className="size-4 shrink-0" />
+      {children}
+    </span>
+  );
+}
+
+function Chip({
+  on,
+  icon,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  icon: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={onClick}
       className={cx(
-        "h-10 rounded-full px-4 text-sm font-medium transition-[background-color,transform] active:scale-[0.97]",
-        on ? "bg-ink text-on-accent" : "bg-surface/80 text-ink-2 hover:bg-surface",
+        "inline-flex h-11 items-center gap-2 rounded-full border px-4 text-base font-medium transition-[background-color,border-color,transform] active:scale-[0.97]",
+        on ? "border-ink bg-ink text-on-accent" : "border-line bg-surface hover:border-ink-2",
       )}
     >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="size-4"
+        aria-hidden
+      >
+        <path d={icon} />
+      </svg>
       {children}
     </button>
   );
+}
+
+/* /topluluklar?q=...: üst menüdeki aramadan gelen sözcükle açılır */
+export function SearchedClubBoard(props: { clubs: Club[]; events: Event[]; days: string[] }) {
+  const q = useSearchParams().get("q") ?? "";
+  return <ClubBoard key={q} {...props} initialQuery={q} />;
 }

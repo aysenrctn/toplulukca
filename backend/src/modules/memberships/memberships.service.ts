@@ -11,6 +11,7 @@ import {
   paginate,
   skipTake,
 } from '../../common/utils/paginate.js';
+import { TURKISH_COLLATION } from '../../common/utils/turkish-collation.js';
 import type { ApplicationQuestion } from '../communities/application-question.js';
 import type { BrandColor } from '../communities/brand-colors.js';
 import { Community } from '../communities/entities/community.entity.js';
@@ -50,9 +51,6 @@ const ACTIVE_STATUSES = [MembershipStatus.Pending, MembershipStatus.Approved];
  * veritabanından hiç çekilmez (karar #6); yanıta yanlışlıkla da giremez.
  */
 const LISTED_USER_FIELDS = ['id', 'fullName'] as const;
-
-/** PostgreSQL'in ICU ile gelen Türkçe sıralaması (postgres:17-alpine imajında hazır). */
-const TURKISH_COLLATION = 'tr-x-icu';
 
 interface MyMembershipRow {
   status: MembershipStatus;

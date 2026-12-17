@@ -7,11 +7,15 @@
 
 @import "tailwindcss";
 
+/* "Neler yapabilirsin" sahnesinin ekranda sabit kaldığı boyut; daha kısa ekranda son madde kesilir */
+@custom-variant tour (@media (min-width: 64rem) and (min-height: 37rem));
+@custom-variant tour-off (@media not ((min-width: 64rem) and (min-height: 37rem)));
+
 /*
   Toplulukça renkleri
   - Zemin beyaz, metin koyu patlıcan; mavi yok.
   - Ahududu yalnızca ana aksiyonda ve küçük vurgularda.
-  - Pastel tonlar kulüplerin kendi rengi.
+  - Pastel tonlar toplulukların kendi rengi.
 */
 @theme {
   --color-paper: #ffffff;
@@ -36,9 +40,12 @@
   --color-mint: #d2eadf;
   --color-sand: #ebe0d2;
 
+  --color-blush: #fbe8ec; /* dalgalı bölümlerin açık pembesi */
+  --color-plum: #6e2e49; /* logo yazısı */
+  --color-night: #23262e; /* alt bilgi zemini */
+
   --color-on-accent: #ffffff; /* ahududu ve koyu zemin üstündeki yazı */
   --color-field: #958389; /* form alanı kenarı, beyazda 3.6:1 */
-  --color-texture: rgb(42 31 36 / 0.05);
 
   --color-ok: #3d6a3a;
   --color-ok-soft: #e2eedd;
@@ -143,18 +150,31 @@ h1 {
 :focus-visible {
   /* odak halkası anında görünür: renk geçişine girmez */
   transition-property: none;
-  outline: 2px solid var(--color-berry);
-  outline-offset: 2px;
-  border-radius: 6px;
 }
 
-/* Kulüp kapaklarında kullanılan ince çizgili doku */
-.texture-lines {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    var(--color-texture) 0 2px,
-    transparent 2px 12px
-  );
+/* base katmanında: öğenin kendi köşesi (rounded-full) ve outline-* sınıfları bunu geçersiz kılabilsin */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-berry);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+/* Kayan şerit (Ribbon): içerik iki eş yarıdan oluşur, bir yarı kadar kayınca başa döner */
+.ribbon {
+  animation: ribbon 70s linear infinite;
+}
+
+.ribbon-reverse {
+  animation-direction: reverse;
+  animation-duration: 80s;
+}
+
+@keyframes ribbon {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 /* Tıklanabilir öğeler: imleç ve mobilde hızlı dokunma */
@@ -171,6 +191,10 @@ button {
 
 /* Hareket azaltma tercihine saygı */
 @media (prefers-reduced-motion: reduce) {
+  .ribbon {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {
