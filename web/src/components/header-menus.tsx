@@ -118,6 +118,15 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
               );
             })}
           </ul>
+          <div className="mt-1 border-t border-line-2 pt-1">
+            <Link
+              href="/bildirim-ayarlari"
+              onClick={close}
+              className="flex rounded-lg px-3 py-2.5 text-sm font-medium text-ink-2 transition-colors hover:bg-soft"
+            >
+              Bildirim ayarları
+            </Link>
+          </div>
         </>
       )}
     </Popover>
@@ -139,6 +148,13 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
             <span className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-muted" aria-disabled>
               Hesabım <span className="rounded-full bg-line-2 px-2 py-0.5 text-xs font-medium">yakında</span>
             </span>
+            <Link
+              href="/bildirim-ayarlari"
+              onClick={close}
+              className="flex rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-soft"
+            >
+              Bildirim ayarları
+            </Link>
             {/* Örnek oturum iki role de sahiptir; API gelince yalnızca yetkisi olana gösterilir */}
             {[
               { href: "/yonetim", label: "Topluluk yönetimi" },

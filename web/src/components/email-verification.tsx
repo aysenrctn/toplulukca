@@ -1,0 +1,250 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { PreviewSwitch } from "./preview-switch";
+import { useSession } from "./session";
+import { ButtonLink, Icon, buttonClass, cx, type IconName } from "./ui";
+
+/*
+  E-posta doğrulama (karar #11, plan 7.2). Tasarım örneği: istekler henüz sunucuya bağlı değil.
+  - Bağlantı 24 saat geçerli ve tek kullanımlık; yeni bağlantı istenince eskisi geçersiz olur.
+  - Doğrulama bir düğmeyle yapılır, sayfa açılınca kendiliğinden yapılmaz: bazı e-posta
+    servisleri bağlantıları önceden açıp tarar. Kendiliğinden doğrulansaydı başkasının adresiyle
+    açılan hesap, adres sahibi hiçbir şey yapmadan doğrulanmış olurdu.
+*/
+
+const VALID_HOURS = 24;
+
+/* Durumun ikonu: kendi kutusunda, metnin rengiyle (tasarım sistemi › Biçim) */
+function StateMark({ icon, tone }: { icon: IconName; tone: "plain" | "ok" | "no" }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "grid size-14 place-items-center rounded-2xl",
+        tone === "ok" ? "bg-ok-soft text-ok" : tone === "no" ? "bg-no-soft text-no" : "bg-blush text-berry",
+      )}
+    >
+      <Icon name={icon} className="size-6" />
+    </span>
+  );
+}
+
+/* Kayıttan sonra ya da uyarıdaki bağlantıdan gelinen ekran: gelen kutuna bak, gerekirse yeniden iste */
+export function CheckInbox({ email }: { email: string }) {
+  const { loggedIn, emailVerified } = useSession();
+
+  if (!loggedIn)
+    return (
+      <>
+        <StateMark icon="mail" tone="plain" />
+        <h1 className="mt-6 text-3xl leading-tight font-semibold">E-postanı doğrula</h1>
+        <p className="mt-2 text-ink-2">
+          Doğrulama bağlantısını e-postandan açabilirsin. Yeni bir bağlantı istemek için önce giriş yap.
+        </p>
+        <ButtonLink href="/giris" variant="primary" size="lg" className="mt-8 w-full">
+          Giriş yap
+        </ButtonLink>
+      </>
+    );
+
+  if (emailVerified)
+    return (
+      <>
+        <StateMark icon="check" tone="ok" />
+        <h1 className="mt-6 text-3xl leading-tight font-semibold">E-posta adresin doğrulanmış</h1>
+        <p className="mt-2 text-ink-2">Topluluklara başvurabilir ve etkinliklere kayıt olabilirsin.</p>
+        <ButtonLink href="/topluluklar" variant="primary" size="lg" className="mt-8 w-full">
+          Topluluklara göz at
+        </ButtonLink>
+      </>
+    );
+
+  return (
+    <>
+      <StateMark icon="mail" tone="plain" />
+      <h1 className="mt-6 text-3xl leading-tight font-semibold">E-postanı doğrula</h1>
+      <p className="mt-2 text-ink-2">
+        <span className="font-semibold break-all text-ink">{email}</span> adresine bir doğrulama bağlantısı gönderdik.
+        Bağlantı {VALID_HOURS} saat geçerli.
+      </p>
+      <p className="mt-4 text-sm text-ink-2">
+        Doğrulayana kadar siteyi gezebilirsin; topluluklara başvurmak ve etkinliklere kayıt olmak için adresini
+        doğrulaman gerekiyor.
+      </p>
+
+      <ButtonLink href="/topluluklar" variant="primary" size="lg" className="mt-8 w-full">
+        Topluluklara göz at
+      </ButtonLink>
+
+      <ResendLink />
+    </>
+  );
+}
+
+/* Yeniden gönderme: backend dakikada 3 istek kabul eder; gönderdikten sonra kısa bir süre beklenir */
+const RESEND_WAIT_SECONDS = 30;
+
+function ResendLink() {
+  const [sending, setSending] = useState(false);
+  const [wait, setWait] = useState(0);
+  const [notSent, setNotSent] = useState(false);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const resend = () => {
+    setSending(true);
+    // Örnek gecikme: gerçek istek (POST /auth/resend-verification) gelince kaldırılacak
+    setTimeout(() => {
+      setSending(false);
+      setNotSent(true);
+      setWait(RESEND_WAIT_SECONDS);
+    }, 600);
+  };
+
+  return (
+    <div className="mt-8 border-t border-line-2 pt-5 text-sm">
+      <p className="font-semibold">E-posta gelmedi mi?</p>
+      <p className="mt-1 text-ink-2">
+        İstenmeyen ya da diğer klasörlere bak. Yeni bağlantı istersen öncekiler geçersiz olur.
+      </p>
+      <button
+        type="button"
+        onClick={resend}
+        disabled={sending || wait > 0}
+        aria-busy={sending}
+        className={cx(buttonClass("outline", "md"), "mt-4 w-full")}
+      >
+        {sending ? "Gönderiliyor…" : wait > 0 ? `Yeniden göndermek için ${wait} sn` : "Bağlantıyı yeniden gönder"}
+      </button>
+      <p role="status" className="mt-3 text-muted">
+        {notSent
+          ? "Gönderilmedi: bu sayfa henüz sunucuya bağlı değil. Backend hazır olunca bu adrese yeni bağlantı gidecek."
+          : "Önizleme: bu sayfa henüz sunucuya bağlı değil."}
+      </p>
+    </div>
+  );
+}
+
+type VerifyState = "ready" | "verified" | "invalid";
+
+/* E-postadaki bağlantı açıldı: tek düğmeyle doğrula */
+export function VerifyEmail({ token }: { token: string }) {
+  const { loggedIn, setEmailVerified } = useSession();
+  const [state, setState] = useState<VerifyState>("ready");
+  const [sending, setSending] = useState(false);
+  const [notSent, setNotSent] = useState(false);
+  // Token bellekte tutulur; API gelince POST /auth/verify-email gövdesiyle gönderilecek.
+  const verifyToken = useRef(token);
+
+  // Plan 7.13: token tarayıcı geçmişinde kalmasın diye adres çubuğundan hemen silinir.
+  useEffect(() => {
+    if (token && window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  }, [token]);
+
+  const verify = () => {
+    if (!verifyToken.current) return;
+    setSending(true);
+    // Örnek gecikme: gerçek istek gelince kaldırılacak. 204 → doğrulandı, 400 VERIFICATION_TOKEN_INVALID → geçersiz.
+    setTimeout(() => {
+      setSending(false);
+      setNotSent(true);
+    }, 600);
+  };
+
+  const preview = (s: VerifyState) => {
+    setState(s);
+    setNotSent(false);
+    if (s === "verified") setEmailVerified(true);
+  };
+
+  return (
+    <>
+      {state === "ready" && (
+        <>
+          <StateMark icon="mail" tone="plain" />
+          <h1 className="mt-6 text-3xl leading-tight font-semibold">E-posta adresini doğrula</h1>
+          <p className="mt-2 text-ink-2">
+            Bu adresin sana ait olduğunu onaylamak için düğmeye bas. Bağlantı bir kez kullanılabilir.
+          </p>
+          <button
+            type="button"
+            onClick={verify}
+            disabled={sending}
+            aria-busy={sending}
+            className={cx(buttonClass("primary", "lg"), "mt-8 w-full")}
+          >
+            {sending ? "Doğrulanıyor…" : "E-postamı doğrula"}
+          </button>
+          <p role="status" className="mt-3 text-sm text-muted">
+            {notSent
+              ? "Doğrulanmadı: bu sayfa henüz sunucuya bağlı değil. Backend hazır olunca adresin bu bağlantıyla doğrulanacak."
+              : "Önizleme: bu sayfa henüz sunucuya bağlı değil."}
+          </p>
+          <p className="mt-6 text-sm text-ink-2">
+            Bu hesabı sen açmadıysan bir şey yapmana gerek yok; adres doğrulanmadan hesap başvuru ve kayıt yapamaz.
+          </p>
+        </>
+      )}
+
+      {state === "verified" && (
+        <>
+          <StateMark icon="check" tone="ok" />
+          <h1 className="mt-6 text-3xl leading-tight font-semibold">E-postan doğrulandı</h1>
+          <p className="mt-2 text-ink-2">
+            Artık topluluklara başvurabilir ve etkinliklere kayıt olabilirsin.
+          </p>
+          <ButtonLink href={loggedIn ? "/" : "/giris"} variant="primary" size="lg" className="mt-8 w-full">
+            {loggedIn ? "Ana sayfaya git" : "Giriş yap"}
+          </ButtonLink>
+        </>
+      )}
+
+      {state === "invalid" && (
+        <>
+          <StateMark icon="close" tone="no" />
+          <h1 className="mt-6 text-3xl leading-tight font-semibold">Bu bağlantı artık geçerli değil</h1>
+          <p className="mt-2 text-ink-2">
+            Süresi dolmuş, daha önce kullanılmış ya da yerine yeni bir bağlantı istenmiş olabilir. Adresin zaten
+            doğrulandıysa bir şey yapmana gerek yok.
+          </p>
+          {loggedIn ? (
+            <ButtonLink href="/eposta-dogrula" variant="primary" size="lg" className="mt-8 w-full">
+              Yeni bağlantı iste
+            </ButtonLink>
+          ) : (
+            <>
+              <ButtonLink href="/giris" variant="primary" size="lg" className="mt-8 w-full">
+                Giriş yap
+              </ButtonLink>
+              <p className="mt-3 text-sm text-ink-2">Giriş yaptıktan sonra yeni bir doğrulama bağlantısı isteyebilirsin.</p>
+            </>
+          )}
+        </>
+      )}
+
+      {state !== "verified" && (
+        <p className="mt-8 text-center text-sm">
+          <Link href="/topluluklar" className="font-semibold text-ink-2 underline underline-offset-2">
+            Topluluklara dön
+          </Link>
+        </p>
+      )}
+
+      <PreviewSwitch
+        value={state}
+        onChange={preview}
+        options={[
+          { value: "ready", label: "Bağlantı açıldı" },
+          { value: "verified", label: "Doğrulandı" },
+          { value: "invalid", label: "Geçersiz" },
+        ]}
+      />
+    </>
+  );
+}

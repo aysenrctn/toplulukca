@@ -7,37 +7,64 @@ import type { Club } from "@/lib/types";
 
 /*
   Tasarım örneği için sahte oturum. Gerçek kimlik doğrulama gelince
-  bu dosya sunucu tarafındaki oturumla değiştirilecek.
+  bu dosya sunucu tarafındaki oturumla değiştirilecek (`/auth/me`, `emailVerified`).
 */
-type Session = { loggedIn: boolean; setLoggedIn: (v: boolean) => void };
+type Session = {
+  loggedIn: boolean;
+  /** E-posta adresi doğrulandı mı (karar #11). Doğrulanmamış kullanıcı başvuru ve kayıt yapamaz. */
+  emailVerified: boolean;
+  setLoggedIn: (v: boolean) => void;
+  setEmailVerified: (v: boolean) => void;
+};
 
-const SessionContext = createContext<Session>({ loggedIn: false, setLoggedIn: () => {} });
+const SessionContext = createContext<Session>({
+  loggedIn: false,
+  emailVerified: true,
+  setLoggedIn: () => {},
+  setEmailVerified: () => {},
+});
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [loggedIn, setLoggedIn] = useState(false);
-  return <SessionContext value={{ loggedIn, setLoggedIn }}>{children}</SessionContext>;
+  const [emailVerified, setEmailVerified] = useState(true);
+  return (
+    <SessionContext value={{ loggedIn, emailVerified, setLoggedIn, setEmailVerified }}>{children}</SessionContext>
+  );
 }
 
 export function useSession() {
   return useContext(SessionContext);
 }
 
-/* Sağ altta: giriş yapmış / ziyaretçi görünümü arasında geçiş (yalnızca tasarım incelemesi) */
+/** Giriş yapmış ama e-posta adresini doğrulamamış kullanıcı */
+export function useNeedsVerification() {
+  const { loggedIn, emailVerified } = useSession();
+  return loggedIn && !emailVerified;
+}
+
+const SESSION_VIEWS = [
+  { id: "visitor", label: "Ziyaretçi", loggedIn: false, verified: true },
+  { id: "unverified", label: "Doğrulanmamış", loggedIn: true, verified: false },
+  { id: "member", label: "Giriş yapmış", loggedIn: true, verified: true },
+] as const;
+
+/* Sağ altta: ziyaretçi, e-postası doğrulanmamış ve giriş yapmış görünümler arasında geçiş (yalnızca tasarım incelemesi) */
 export function SessionSwitch() {
-  const { loggedIn, setLoggedIn } = useSession();
+  const { loggedIn, emailVerified, setLoggedIn, setEmailVerified } = useSession();
+  const current = !loggedIn ? "visitor" : emailVerified ? "member" : "unverified";
   return (
     <div className="fixed right-4 bottom-4 z-40 flex items-center gap-1 rounded-full border border-dashed border-ink-2/40 bg-surface/95 p-1 text-xs shadow-sm max-sm:hidden">
-      {[
-        { v: false, label: "Ziyaretçi" },
-        { v: true, label: "Giriş yapmış" },
-      ].map((o) => (
+      {SESSION_VIEWS.map((o) => (
         <button
-          key={o.label}
+          key={o.id}
           type="button"
-          onClick={() => setLoggedIn(o.v)}
+          onClick={() => {
+            setLoggedIn(o.loggedIn);
+            setEmailVerified(o.verified);
+          }}
           className={cx(
             "rounded-full px-2.5 py-1 font-medium whitespace-nowrap",
-            loggedIn === o.v ? "bg-ink text-on-accent" : "text-ink-2 hover:bg-line-2",
+            current === o.id ? "bg-ink text-on-accent" : "text-ink-2 hover:bg-line-2",
           )}
         >
           {o.label}
