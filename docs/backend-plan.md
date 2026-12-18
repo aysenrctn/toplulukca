@@ -326,7 +326,7 @@ Tabloyu ekleyen migration, o an yönetici olan (`APPROVED` + `ADMIN`) bütün ü
 | registration_rule | enum | `OPEN` (her kullanıcı), `MEMBERS_ONLY` |
 | registration_deadline | timestamptz, boş olabilir | `<= starts_at` olmalı |
 | status | enum | `DRAFT`, `PUBLISHED`, `CANCELLED` |
-| cancelled_at, cancel_reason | boş olabilir | |
+| cancelled_at, cancel_reason | boş olabilir | `status = CANCELLED` ise `cancelled_at` dolu olmalı (`CHK_events_cancelled_at`) |
 | search_text | text | Başlığın arama için normalize edilmiş hâli (bkz. 7.4) |
 
 "Yaklaşan / geçmiş" ayrımı ayrı bir alan değil, `starts_at` ile şimdiki zamanın karşılaştırmasıdır.
@@ -690,6 +690,7 @@ Yönetim:
 | Metot | Yol | Açıklama |
 |---|---|---|
 | GET | `/manage/:communitySlug/events` | Taslaklar dahil |
+| GET | `/manage/:communitySlug/events/:id` | Tek etkinlik (düzenleme formu için) |
 | POST | `/manage/:communitySlug/events` | Oluşturur (`DRAFT` ya da `PUBLISHED`) |
 | PATCH | `/manage/:communitySlug/events/:id` | Günceller |
 | POST | `/manage/:communitySlug/events/:id/publish` | Taslağı yayımlar |
@@ -698,8 +699,13 @@ Yönetim:
 Kurallar:
 - `DRAFT` etkinlik yalnızca yönetim endpoint'lerinde görünür.
 - İptal edilen etkinlik **silinmez**; listelerde `CANCELLED` durumuyla kalır (US-07). Etkinlik silme endpoint'i yoktur (taslak hariç, P1).
+- Yönetim uçlarının hepsi `EVENTS` izni ister. Etkinlik `id` **ve** topluluk kimliğiyle aranır; başka topluluğun etkinliği ya da biçimi bozuk kimlik `404` döner.
+- Slug başlıktan + 4 karakterlik rastgele ekten üretilir ve başlık değişse de **değişmez** (paylaşılmış bağlantı bozulmasın).
+- Yüz yüze etkinlikte `locationText`, çevrim içi etkinlikte `onlineUrl` (yalnızca `https://`) zorunludur; eksikse `400 VALIDATION_ERROR`. Diğer türün alanı boşaltılır.
+- Yayımlama: yalnızca taslak, başlamamış etkinlik; zaten yayımlanmışsa değişiklik yapmadan döner.
+- İptal: yalnızca yayımlanmış, başlamamış etkinlik (taslak iptal edilemez, `EVENT_NOT_EDITABLE`). `cancelled_at` her zaman doldurulur; veritabanı da denetler (`CHK_events_cancelled_at`). İsteğe bağlı gerekçe (`reason`, en fazla 500 karakter) etkinlik sayfasında görünür. Zaten iptal edilmişse değişiklik yapmadan döner, bildirim ikinci kez gitmez.
 - İptal edilince kayıtlı herkese `EVENT_CANCELLED` bildirimi oluşturulur.
-- Yayımlanmış etkinlikte **tarih, saat ya da yer** değişirse kayıtlı herkese `EVENT_UPDATED` bildirimi oluşturulur. Başlık ya da açıklama değişikliği bildirim üretmez.
+- Yayımlanmış etkinlikte **tarih, saat ya da yer** (yer türü, adres, çevrim içi bağlantı) gerçekten değişirse kayıtlı herkese `EVENT_UPDATED` bildirimi oluşturulur; aynı değeri yeniden göndermek değişiklik sayılmaz. Başlık, açıklama ya da kontenjan değişikliği bildirim üretmez. Bildirim, değişiklikle aynı transaction'da yazılır.
 - Kapasite, mevcut aktif kayıt sayısının altına düşürülemez (`CAPACITY_BELOW_REGISTRATIONS`); kayıt sayısına **eşit** bir değere düşürülebilir. Kontrol, kayıtla aynı satır kilidi altında yapılır; böylece aynı anda gelen bir kayıt kuralı bozamaz.
 - Başlamış ya da iptal edilmiş etkinlik güncellenemez (`EVENT_NOT_EDITABLE`).
 - `onlineUrl` yalnızca kayıtlı kullanıcıya ve yöneticiye döner.
@@ -769,7 +775,7 @@ Kayıt olurken sırayla kontrol edilenler (hepsi tek transaction içinde):
 
 Diğer kurallar:
 - İptal edip tekrar kayıt olan kullanıcı için yeni satır açılır.
-- Kayıt listesi **yalnızca o topluluğun yöneticilerine** açıktır (US-09). Herkese açık yanıtta yalnızca `registeredCount` döner.
+- Kayıt listesi **yalnızca o topluluğun yöneticilerine** açıktır (US-09). Herkese açık yanıtta yalnızca kalan yer (`remainingSpots`) döner; kayıt sayısı dönmez (13. bölüm #23).
 - Katılım, etkinlik sırasında ya da sonrasında işaretlenir ve düzeltilebilir. İptal edilmiş kayıtta katılım işaretlenemez (`REGISTRATION_NOT_ACTIVE`).
 - Etkinlik iptal edilince kayıt satırlarına dokunulmaz; `/me/registrations` yanıtı etkinliğin `CANCELLED` durumunu da taşır, böylece durum belirsiz kalmaz (US-08).
 
@@ -1229,6 +1235,7 @@ Karara bağlanan maddelerde son sütun **Karar** ile başlar. Madde numaraları 
 | 20 | Aynı IP için istek sınırları (kampüs Wi-Fi'sinde herkes tek IP sayılıyor; PR #11) | Proje yürütücüleri + backend | **Karar (13 Aralık 2026):** IP başına toplam sayaç yalnızca başarısız denemeleri sayar; giriş yapmamış ziyaretçi sınırı dakikada 600'den 3000'e çıkar. Hesap başına dakikada 10 giriş denemesi değişmez. Ayrıntılar 7.2.3'te |
 | 21 | İzni veren yönetici topluluktan ayrılırsa verdiği izinleri kim geri alır | Proje yürütücüleri + backend | **Karar (13 Aralık 2026):** `ADMINS` iznine sahip başka bir yönetici; o da yoksa platform yöneticisi. Ayrıntılar 3.4'te |
 | 22 | Kullanıcıya hitap: "sen" mi, "siz" mi (backend "siz", frontend "sen" diyordu) | Proje yürütücüleri | **Karar (13 Aralık 2026):** "Sen". Backend mesajları ve e-postalar buna göre yazılır (bölüm 6) |
+| 23 | Etkinlik sayfasında kontenjan ve katılımcı sayısı görünecek mi | Proje yürütücüleri | **Karar (13 Aralık 2026):** Hayır; yalnızca "X yer kaldı" görünür (`remainingSpots`, sınırsızsa `null`). Kontenjan ve kayıtlı sayısı yalnızca yönetim yanıtlarında döner. Ayrıntılar 14.2'de |
 
 ### 13.1 Verilen kararların plana etkisi
 
@@ -1298,8 +1305,7 @@ Herkese açık yanıtlar, oturum varsa kişiye özel bir `viewer` bloğu taşır
 {
   "slug": "acik-kaynak-katki-gunu-x7k2",
   "status": "PUBLISHED",
-  "capacity": 40,
-  "registeredCount": 37,
+  "remainingSpots": 3,
   "viewer": {
     "registrationStatus": "NONE",
     "canRegister": false,
@@ -1315,9 +1321,12 @@ Herkese açık yanıtlar, oturum varsa kişiye özel bir `viewer` bloğu taşır
 
 Başka değer yoktur. Etkinlik iptal edilirse kullanıcının kaydı `REGISTERED` olarak kalır; iptal bilgisi etkinliğin `status: "CANCELLED"` alanından okunur.
 
+- **Karar (13 Aralık 2026, 13. bölüm #23):** herkese açık etkinlik yanıtlarında (tekil ve listeler) `capacity` ve `registeredCount` yoktur; yalnızca `remainingSpots` döner: kalan yer, sınırsız etkinlikte `null`. İkisi birlikte dönseydi katılımcı sayısı hesaplanabilirdi. Kontenjan ve kayıt sayısı yönetim yanıtlarında (`/manage/...`) döner.
+- Tekil yanıtta oturum olmasa da `viewer` döner (`registrationStatus: NONE`, `blockedReason: LOGIN_REQUIRED`); listelerde oturum yoksa `viewer: null` (14.3).
+
 `canRegister`: kullanıcı şu an kayıt olabilir mi (`true`/`false`). `false` ise nedeni `blockedReason` alanındadır; `true` ise `blockedReason: null`.
 
-`blockedReason` değerleri: `LOGIN_REQUIRED`, `EMAIL_NOT_VERIFIED`, `MEMBERS_ONLY`, `EVENT_FULL`, `REGISTRATION_CLOSED`, `EVENT_CANCELLED`, `EVENT_PAST`. Bu alan bilgi amaçlıdır; kural kayıt isteğinde sunucuda tekrar kontrol edilir.
+`blockedReason` değerleri, birden fazlası geçerliyse bu sırayla (önce etkinliğin durumu, sonra kişinin): `EVENT_CANCELLED`, `EVENT_PAST`, `REGISTRATION_CLOSED`, `LOGIN_REQUIRED`, `ALREADY_REGISTERED` (aktif kaydı var; düğme "kaydını iptal et" olur), `EMAIL_NOT_VERIFIED`, `MEMBERS_ONLY`, `EVENT_FULL`. Bu alan bilgi amaçlıdır; kural kayıt isteğinde sunucuda tekrar kontrol edilir.
 
 ### 14.3 Liste yanıtlarında
 
