@@ -9,6 +9,10 @@ import {
   MembershipRole,
   MembershipStatus,
 } from '../src/modules/memberships/entities/membership.entity.js';
+import {
+  Notification,
+  NotificationType,
+} from '../src/modules/notifications/entities/notification.entity.js';
 import type {
   PlatformCommunityListResponse,
   PlatformCommunityResponse,
@@ -26,6 +30,11 @@ import { createTestApp, type TestApp } from './utils/test-app.js';
 
 const BASE = '/api/v1/platform/communities';
 const ORIGIN = 'http://localhost:3001';
+/** Platformun atadığı yöneticinin yanıttaki izinleri. */
+const ALL_GRANTS = ALL_COMMUNITY_PERMISSIONS.map((permission) => ({
+  permission,
+  source: 'PLATFORM',
+}));
 
 describe('/platform/communities (platform yöneticisi)', () => {
   let testApp: TestApp;
@@ -144,7 +153,9 @@ describe('/platform/communities (platform yöneticisi)', () => {
         city: 'Balıkesir',
         category: 'teknoloji',
         isActive: true,
-        admins: [{ userId: admin.id, fullName: 'Elif Kaya' }],
+        admins: [
+          { userId: admin.id, fullName: 'Elif Kaya', permissions: ALL_GRANTS },
+        ],
       });
 
       const memberships = await ds().getRepository(Membership).find();
@@ -162,6 +173,13 @@ describe('/platform/communities (platform yöneticisi)', () => {
         [...ALL_COMMUNITY_PERMISSIONS].sort(),
       );
       expect(permissions.every((row) => row.grantedById === null)).toBe(true);
+      expect(await ds().getRepository(Notification).find()).toMatchObject([
+        {
+          userId: admin.id,
+          communityId: body.id,
+          type: NotificationType.AdminPermissionsChanged,
+        },
+      ]);
     });
 
     it('açılan topluluk hemen keşifte görünür ve ilk yönetici panelini kullanır', async () => {
@@ -347,8 +365,8 @@ describe('/platform/communities (platform yöneticisi)', () => {
         category: robotik.category,
         isActive: true,
         admins: [
-          { userId: cagri.id, fullName: 'Çağrı' },
-          { userId: zeynep.id, fullName: 'Zeynep' },
+          { userId: cagri.id, fullName: 'Çağrı', permissions: ALL_GRANTS },
+          { userId: zeynep.id, fullName: 'Zeynep', permissions: ALL_GRANTS },
         ],
       });
       expect(meta).toEqual({

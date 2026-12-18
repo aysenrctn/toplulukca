@@ -20,6 +20,7 @@ export const ErrorCode = {
   MembersOnlyEvent: 'MEMBERS_ONLY_EVENT',
   EmailNotVerified: 'EMAIL_NOT_VERIFIED',
   CommunityPermissionRequired: 'COMMUNITY_PERMISSION_REQUIRED',
+  PermissionNotGrantable: 'PERMISSION_NOT_GRANTABLE',
   // 404
   NotFound: 'NOT_FOUND',
   UserNotFound: 'USER_NOT_FOUND',
@@ -28,6 +29,7 @@ export const ErrorCode = {
   CommunitySlugTaken: 'COMMUNITY_SLUG_TAKEN',
   MembershipAlreadyPending: 'MEMBERSHIP_ALREADY_PENDING',
   MembershipAlreadyMember: 'MEMBERSHIP_ALREADY_MEMBER',
+  MembershipAlreadyAdmin: 'MEMBERSHIP_ALREADY_ADMIN',
   ApplicationAlreadyDecided: 'APPLICATION_ALREADY_DECIDED',
   LastAdminCannotLeave: 'LAST_ADMIN_CANNOT_LEAVE',
   LastAdminCannotBeRemoved: 'LAST_ADMIN_CANNOT_BE_REMOVED',

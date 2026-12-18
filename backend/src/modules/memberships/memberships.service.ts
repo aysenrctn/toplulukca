@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { isUUID } from 'class-validator';
 import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { AppException, notFound } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
@@ -15,13 +16,17 @@ import { TURKISH_COLLATION } from '../../common/utils/turkish-collation.js';
 import type { ApplicationQuestion } from '../communities/application-question.js';
 import type { BrandColor } from '../communities/brand-colors.js';
 import { Community } from '../communities/entities/community.entity.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type { User } from '../users/entities/user.entity.js';
+import {
+  assertNotLastManager,
+  demoteToMember,
+  lockAdminRoster,
+} from './admin-roster.js';
 import type { ApplicationAnswer } from './application-answer.js';
-import { CommunityPermission } from './community-permission.js';
 import type { ApplicationStatus } from './dto/application-list-query.dto.js';
 import type { ApplicationAnswerDto } from './dto/apply.dto.js';
 import type { MyMembershipResponse } from './dto/membership-responses.dto.js';
-import { AdminPermission } from './entities/admin-permission.entity.js';
 import {
   Membership,
   MembershipRole,
@@ -52,6 +57,17 @@ const ACTIVE_STATUSES = [MembershipStatus.Pending, MembershipStatus.Approved];
  */
 const LISTED_USER_FIELDS = ['id', 'fullName'] as const;
 
+/** Başvuru yanıtı için okunan alanlar; kullanıcıdan yalnızca adı (karar #6). */
+const APPLICATION_FIELDS = {
+  id: true,
+  userId: true,
+  status: true,
+  createdAt: true,
+  decidedAt: true,
+  applicationAnswers: true,
+  user: { id: true, fullName: true },
+} as const;
+
 interface MyMembershipRow {
   status: MembershipStatus;
   role: MembershipRole;
@@ -62,10 +78,7 @@ interface MyMembershipRow {
   is_active: boolean;
 }
 
-/**
- * Başvuru ve üyelik (plan 7.5). Kabul, ret ve yönetici atama bildirim servisine
- * bağlıdır (plan 8.1); o servis eklenince bu sınıfa girer.
- */
+/** Başvuru ve üyelik (plan 7.5). Yönetici işlemleri `CommunityAdminsService`'tedir. */
 @Injectable()
 export class MembershipsService {
   constructor(
@@ -74,6 +87,7 @@ export class MembershipsService {
     @InjectRepository(Community)
     private readonly communities: Repository<Community>,
     private readonly dataSource: DataSource,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -218,10 +232,9 @@ export class MembershipsService {
    * ama ADMINS izni yalnızca ayrılmak isteyendeyse o da ayrılamaz (`LAST_ADMIN_MANAGER`).
    * İkisi birden geçerliyse ilki döner (plan 3.4, 7.5).
    *
-   * Yönetici kadrosunu değiştiren işlemler topluluk satırını kilitler; aynı anda
-   * ayrılmak isteyen son iki yöneticiden yalnızca biri ayrılabilir. Sıradan üye kilit
-   * almaz. Kilit `FOR NO KEY UPDATE` türündedir: topluluğa o sırada yazılan başvuru ve
-   * etkinlik satırlarının yabancı anahtar kontrolünü bekletmez.
+   * Yönetici ayrılırken kadro kilitlenir (`lockAdminRoster`); aynı anda ayrılmak isteyen
+   * son iki yöneticiden yalnızca biri ayrılabilir. Sıradan üye kilit almaz. Yöneticinin
+   * ayrılması, kalan yöneticilere bildirim yazar (plan 3.4).
    */
   async leave(userId: string, communitySlug: string): Promise<void> {
     const community = isSlug(communitySlug)
@@ -263,65 +276,39 @@ export class MembershipsService {
     userId: string,
     communityId: string,
   ): Promise<void> {
-    await tx.findOneOrFail(Community, {
-      select: { id: true },
-      where: { id: communityId },
-      lock: { mode: 'for_no_key_update' },
-    });
+    const roster = await lockAdminRoster(tx, communityId);
+    const own = roster.find((admin) => admin.userId === userId);
 
-    // Kilit alındıktan sonra okunur: bu noktadan sonra yönetici kadrosu değişemez.
-    const own = await tx.findOneBy(Membership, {
-      communityId,
-      userId,
-      status: MembershipStatus.Approved,
-    });
-    if (!own) throw notFound();
-
-    if (own.role === MembershipRole.Admin) {
-      const otherAdmins = (
-        await tx.find(Membership, {
-          select: { id: true },
-          where: {
-            communityId,
-            status: MembershipStatus.Approved,
-            role: MembershipRole.Admin,
-          },
-        })
-      ).filter((admin) => admin.id !== own.id);
-      if (otherAdmins.length === 0) {
+    if (own) {
+      if (roster.length === 1) {
         throw new AppException(
           ErrorCode.LastAdminCannotLeave,
           'Topluluğun tek yöneticisi olduğun için ayrılamazsın. Önce başka bir üyeyi yönetici yap.',
           HttpStatus.CONFLICT,
         );
       }
-
-      const ownsAdminsPermission = await tx.existsBy(AdminPermission, {
-        membershipId: own.id,
-        permission: CommunityPermission.Admins,
-      });
-      if (ownsAdminsPermission) {
-        const anotherManager = await tx.existsBy(AdminPermission, {
-          membershipId: In(otherAdmins.map((admin) => admin.id)),
-          permission: CommunityPermission.Admins,
-        });
-        if (!anotherManager) {
-          throw new AppException(
-            ErrorCode.LastAdminManager,
-            'Yönetici atayabilen tek kişi sensin. Ayrılmadan önce bu izni başka bir yöneticiye ver.',
-            HttpStatus.CONFLICT,
-          );
-        }
-      }
-      await tx.delete(AdminPermission, { membershipId: own.id });
+      assertNotLastManager(
+        roster,
+        own,
+        'Yönetici atayabilen tek kişi sensin. Ayrılmadan önce bu izni başka bir yöneticiye ver.',
+      );
+      // Rol de düşer: ayrılan satır ADMIN kalamaz (CHK_memberships_admin_is_approved).
+      await demoteToMember(tx, own.membershipId);
     }
 
-    // Rol de düşer: ayrılan satır ADMIN kalamaz (CHK_memberships_admin_is_approved).
-    await tx.update(
+    // Kilit beklenirken yöneticiliği bitmiş ya da üyelikten çıkmış olabilir.
+    const left = await tx.update(
       Membership,
-      { id: own.id },
-      { status: MembershipStatus.Left, role: MembershipRole.Member },
+      { communityId, userId, status: MembershipStatus.Approved },
+      { status: MembershipStatus.Left },
     );
+    if (!left.affected) throw notFound();
+    if (own) {
+      await this.notifications.notifyAdminPermissionsChanged(tx, {
+        communityId,
+        userId,
+      });
+    }
   }
 
   /**
@@ -418,20 +405,65 @@ export class MembershipsService {
   ): Promise<Paginated<Membership>> {
     const direction = status === MembershipStatus.Pending ? 'ASC' : 'DESC';
     const [items, total] = await this.memberships.findAndCount({
-      select: {
-        id: true,
-        status: true,
-        createdAt: true,
-        decidedAt: true,
-        applicationAnswers: true,
-        user: { id: true, fullName: true },
-      },
+      select: APPLICATION_FIELDS,
       where: { communityId, status },
       relations: { user: true },
       order: { createdAt: direction, id: direction },
       ...skipTake(query),
     });
     return paginate(items, total, query);
+  }
+
+  /**
+   * Bekleyen başvuruyu kabul ya da reddeder (US-05). Karar koşullu güncellemeyle yazılır:
+   * aynı başvuruya iki yönetici aynı anda karar verirse yalnızca ilki işler, diğeri
+   * `APPLICATION_ALREADY_DECIDED` alır (plan 5.9). Başvurana bildirim aynı transaction'da
+   * yazılır; e-postayı bildirim işi sonra gönderir.
+   */
+  async decide(
+    communityId: string,
+    applicationId: string,
+    decidedById: string,
+    approved: boolean,
+  ): Promise<Membership> {
+    if (!isUUID(applicationId)) throw notFound();
+    return this.dataSource.transaction(async (tx) => {
+      const result = await tx.update(
+        Membership,
+        { id: applicationId, communityId, status: MembershipStatus.Pending },
+        {
+          status: approved
+            ? MembershipStatus.Approved
+            : MembershipStatus.Rejected,
+          decidedAt: () => 'now()',
+          decidedById,
+        },
+      );
+      if (!result.affected) {
+        const exists = await tx.existsBy(Membership, {
+          id: applicationId,
+          communityId,
+        });
+        if (!exists) throw notFound();
+        throw new AppException(
+          ErrorCode.ApplicationAlreadyDecided,
+          'Bu başvuruya zaten karar verilmiş.',
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const application = await tx.findOneOrFail(Membership, {
+        select: APPLICATION_FIELDS,
+        where: { id: applicationId, communityId },
+        relations: { user: true },
+      });
+      await this.notifications.notifyMembershipDecision(tx, {
+        userId: application.userId,
+        communityId,
+        approved,
+      });
+      return application;
+    });
   }
 
   private async assertNoActiveMembership(
