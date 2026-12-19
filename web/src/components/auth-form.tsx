@@ -64,7 +64,7 @@ const copy = {
 
 export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const router = useRouter();
-  const { setLoggedIn } = useSession();
+  const { setLoggedIn, setEmailVerified } = useSession();
   const fields: FieldName[] =
     mode === "signup"
       ? ["name", "email", "password"]
@@ -110,6 +110,12 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
         return;
       }
       setLoggedIn(true);
+      // Yeni hesabın adresi doğrulanmamıştır (karar #11): kayıttan sonra "gelen kutuna bak" ekranı açılır.
+      if (mode === "signup") {
+        setEmailVerified(false);
+        router.push("/eposta-dogrula");
+        return;
+      }
       router.push("/");
     }, 600);
   };

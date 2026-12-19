@@ -78,4 +78,4 @@ export type Notification = {
   read: boolean;
 };
 
-export type CurrentUser = { name: string; initials: string };
+export type CurrentUser = { name: string; initials: string; email: string };

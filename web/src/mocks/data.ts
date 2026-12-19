@@ -383,7 +383,8 @@ export const announcements: Announcement[] = [
   },
 ];
 
-export const currentUser = { name: "Elif K.", initials: "EK" };
+// Adres uydurmadır; ornek.com gerçek bir kişiye ait değildir.
+export const currentUser = { name: "Elif K.", initials: "EK", email: "elif.k@ornek.com" };
 
 export function getClub(slug: string) {
   return clubs.find((c) => c.slug === slug);

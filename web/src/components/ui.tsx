@@ -136,7 +136,7 @@ const btnClass: Record<BtnVariant, string> = {
 
 export function buttonClass(variant: BtnVariant = "outline", size: "sm" | "md" | "lg" = "md") {
   return cx(
-    "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,transform] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
+    "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,transform] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100",
     btnClass[variant],
     size === "sm" && "h-9 px-4 text-sm",
     size === "md" && "h-11 px-5 text-base",

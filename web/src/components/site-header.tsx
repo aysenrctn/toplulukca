@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AccountMenu, NotificationsMenu } from "./header-menus";
 import { Logo } from "./logo";
 import { useSession } from "./session";
+import { VerifyNotice } from "./verify-notice";
 import { Icon, buttonClass, cx } from "./ui";
 import { institution } from "@/config/institution";
 import { isAdminPath, isAuthPath, isWavePath } from "@/lib/chrome";
@@ -126,6 +127,7 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
           </Link>
         ))}
       </nav>
+      <VerifyNotice />
     </header>
   );
 }
