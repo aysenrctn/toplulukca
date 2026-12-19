@@ -41,6 +41,11 @@ export enum EventStatus {
   'CHK_events_deadline_not_after_start',
   `"registration_deadline" IS NULL OR "registration_deadline" <= "starts_at"`,
 )
+// İptal edilen etkinlikte iptal zamanı her zaman doludur (PR #8 incelemesi).
+@Check(
+  'CHK_events_cancelled_at',
+  `"status" <> 'CANCELLED' OR "cancelled_at" IS NOT NULL`,
+)
 export class Event extends AppBaseEntity {
   @Column({ type: 'uuid' })
   communityId: string;

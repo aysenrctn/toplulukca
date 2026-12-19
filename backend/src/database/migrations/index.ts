@@ -2,6 +2,7 @@ import { InitialSchema1796991766504 } from './1796991766504-InitialSchema.js';
 import { AddAdminPermissions1797170377421 } from './1797170377421-AddAdminPermissions.js';
 import { AddApplicationQuestions1797170981459 } from './1797170981459-AddApplicationQuestions.js';
 import { AddAdminPermissionsChangedNotification1797290074712 } from './1797290074712-AddAdminPermissionsChangedNotification.js';
+import { RequireEventCancelledAt1797600000000 } from './1797600000000-RequireEventCancelledAt.js';
 
 /**
  * Çalıştırılacak migration'ların listesi, eski olandan yeniye.
@@ -12,4 +13,5 @@ export const migrations = [
   AddAdminPermissions1797170377421,
   AddApplicationQuestions1797170981459,
   AddAdminPermissionsChangedNotification1797290074712,
+  RequireEventCancelledAt1797600000000,
 ];
