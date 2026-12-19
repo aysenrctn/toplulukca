@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EventRow } from "./event-row";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useDialogFocus, useEscape, useNeedsVerification, useSession } from "./session";
@@ -9,6 +9,7 @@ import { VerifyFirst } from "./verify-notice";
 import { ClubMark, Icon, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
 import type { Announcement, Club, Event, Membership } from "@/lib/types";
+import { LAST_ADMIN_TEXT, type LastAdminBlock } from "@/lib/admin";
 import { formatDate } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
 
@@ -16,10 +17,13 @@ type Tab = "events" | "news" | "about";
 
 export function ClubView({
   club,
+  lastAdmin,
   events,
   news,
 }: {
   club: Club;
+  /** Yöneticiyse ayrılmasını engelleyen son yönetici kuralı */
+  lastAdmin: LastAdminBlock | null;
   events: Event[];
   news: Announcement[];
 }) {
@@ -69,6 +73,7 @@ export function ClubView({
                 <JoinArea
                   status={status}
                   club={club}
+                  lastAdmin={lastAdmin}
                   appliedAt={appliedAt}
                   onJoin={() => (loggedIn ? setApplying(true) : setPrompt(true))}
                   onWithdraw={() => setStatus("none")}
@@ -250,12 +255,14 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 function JoinArea({
   status,
   club,
+  lastAdmin,
   appliedAt,
   onJoin,
   onWithdraw,
 }: {
   status: Membership;
   club: Club;
+  lastAdmin: LastAdminBlock | null;
   appliedAt?: string;
   onJoin: () => void;
   onWithdraw: () => void;
@@ -294,16 +301,85 @@ function JoinArea({
         <p className="mt-1 text-sm text-ink-2">Topluluğun etkinliklerine herkese açık olanlardan katılmaya devam edebilirsin.</p>
       </div>
     );
+  return <AdminBox club={club} block={lastAdmin} onLeave={onWithdraw} />;
+}
+
+/*
+  Yönetici de topluluktan ayrılabilir; yöneticiliği de biter. Son yönetici kuralına takılıyorsa (plan 3.4)
+  istek gönderilmeden nedeni ve ne yapacağı yazılır (backend LAST_ADMIN_CANNOT_LEAVE / LAST_ADMIN_MANAGER).
+*/
+function AdminBox({ club, block, onLeave }: { club: Club; block: LastAdminBlock | null; onLeave: () => void }) {
+  const [asking, setAsking] = useState(false);
+  // Vazgeçince odak "Ayrıl" düğmesine döner
+  const leaveButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!asking && refocus.current) leaveButton.current?.focus();
+    refocus.current = false;
+  }, [asking]);
+  const close = () => {
+    refocus.current = true;
+    setAsking(false);
+  };
+  // "Yönetici" önizlemesi her toplulukta seçilebilir; örnek panel yalnızca yönetilen topluluklarda var
+  const panel = club.membership === "admin" ? `/yonetim/${club.slug}` : "/yonetim";
+  const text = block && LAST_ADMIN_TEXT[block];
   return (
     <div>
       <p className="font-semibold text-lead">Bu topluluğun yöneticisisin</p>
-      {/* "Yönetici" önizlemesi her toplulukta seçilebilir; örnek panel yalnızca yönetilen topluluklarda var */}
-      <Link
-        href={club.membership === "admin" ? `/yonetim/${club.slug}` : "/yonetim"}
-        className={cx(buttonClass("dark", "sm"), "mt-3")}
-      >
-        Yönetim paneli
-      </Link>
+      {/* Onay açıkken gizlenir: ekranda tek dolu düğme kalır */}
+      {!asking && (
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <Link href={panel} className={buttonClass("dark", "sm")}>
+            Yönetim paneli
+          </Link>
+          <button
+            ref={leaveButton}
+            type="button"
+            onClick={() => setAsking(true)}
+            className="h-9 rounded-full px-3 text-sm font-medium text-ink-2 underline underline-offset-2 transition-colors hover:bg-line-2"
+          >
+            Ayrıl
+          </button>
+        </div>
+      )}
+      {asking &&
+        (text ? (
+          <div role="alert" className="mt-3">
+            <p className="font-semibold">Şu an ayrılamazsın</p>
+            <p className="mt-1 text-sm text-ink-2">{text.leave}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href={club.membership === "admin" ? `${panel}/yoneticiler` : panel} className={buttonClass("outline", "sm")}>
+                Yöneticilere git
+              </Link>
+              <button type="button" autoFocus onClick={close} className={buttonClass("ghost", "sm")}>
+                Tamam
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div
+            role="alertdialog"
+            aria-labelledby="admin-leave-title"
+            aria-describedby="admin-leave-detail"
+            className="mt-3"
+          >
+            <p id="admin-leave-title" className="font-semibold">
+              Topluluktan ayrılmak istediğine emin misin?
+            </p>
+            <p id="admin-leave-detail" className="mt-1 text-sm text-ink-2">
+              Yöneticiliğin de biter. Tekrar katılmak istersen yeniden başvurman gerekir.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={onLeave} className={buttonClass("dark", "sm")}>
+                Evet, ayrıl
+              </button>
+              <button type="button" autoFocus onClick={close} className={buttonClass("ghost", "sm")}>
+                Vazgeç
+              </button>
+            </div>
+          </div>
+        ))}
     </div>
   );
 }

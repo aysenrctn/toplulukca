@@ -1,4 +1,4 @@
-import type { AdminEvent, Permission } from "./admin-types";
+import type { Admin, AdminEvent, Permission } from "./admin-types";
 import { formatDate } from "./format";
 
 export const PERMISSIONS: { key: Permission; label: string; does: string }[] = [
@@ -8,6 +8,40 @@ export const PERMISSIONS: { key: Permission; label: string; does: string }[] = [
   { key: "COMMUNITY", label: "Topluluk sayfası", does: "Sayfa bilgilerini ve başvuru sorularını değiştirir" },
   { key: "ADMINS", label: "Yöneticiler", does: "Yönetici yapar, izin verir" },
 ];
+
+/*
+  Son yönetici kuralı (plan 3.4). Backend reddeder; arayüz düğmeye basılmadan nedenini ve ne yapılacağını söyler.
+  - LAST_ADMIN_CANNOT_LEAVE: topluluğun tek yöneticisi ayrılamaz, yöneticilikten çıkamaz.
+  - LAST_ADMIN_MANAGER: yönetici atama (ADMINS) izni yalnızca bu kişideyse bu izni bırakamaz,
+    yöneticilikten çıkamaz, topluluktan ayrılamaz.
+*/
+export type LastAdminBlock = "LAST_ADMIN_CANNOT_LEAVE" | "LAST_ADMIN_MANAGER";
+
+export function lastAdminBlock(admins: Admin[], me: string): LastAdminBlock | null {
+  if (!admins.some((a) => a.id === me)) return null;
+  if (admins.length === 1) return "LAST_ADMIN_CANNOT_LEAVE";
+  const managers = admins.filter((a) => a.grants.some((g) => g.permission === "ADMINS"));
+  return managers.length === 1 && managers[0].id === me ? "LAST_ADMIN_MANAGER" : null;
+}
+
+/*
+  API bağlanınca bu iki kod gelirse metin koddan değil, taze yönetici listesiyle lastAdminBlock()'tan seçilir:
+  backend tek yöneticinin yöneticilikten çıkmasında ve ADMINS iznini bırakmasında da LAST_ADMIN_MANAGER döner,
+  LAST_ADMIN_CANNOT_LEAVE yalnızca topluluktan ayrılırken gelir.
+*/
+// leave: topluluktan ayrılma, stepDown: yöneticilikten çıkma, keep: yönetici atama iznini bırakma
+export const LAST_ADMIN_TEXT: Record<LastAdminBlock, { leave: string; stepDown: string; keep: string }> = {
+  LAST_ADMIN_CANNOT_LEAVE: {
+    leave: "Bu topluluğun tek yöneticisisin. Ayrılmadan önce başka bir üyeyi yönetici yap.",
+    stepDown: "Bu topluluğun tek yöneticisisin. Yöneticilikten çıkmadan önce başka bir üyeyi yönetici yap.",
+    keep: "Bu topluluğun tek yöneticisisin. Bu izni bırakmadan önce başka bir üyeyi yönetici yap ve bu izni ona da ver.",
+  },
+  LAST_ADMIN_MANAGER: {
+    leave: "Yönetici atama izni yalnızca sende. Ayrılmadan önce bu izni başka bir yöneticiye ver.",
+    stepDown: "Yönetici atama izni yalnızca sende. Yöneticilikten çıkmadan önce bu izni başka bir yöneticiye ver.",
+    keep: "Yönetici atama izni yalnızca sende. Bırakmadan önce bu izni başka bir yöneticiye ver.",
+  },
+};
 
 export const MAX_QUESTIONS = 5;
 export const QUESTION_MAX_LENGTH = 200;

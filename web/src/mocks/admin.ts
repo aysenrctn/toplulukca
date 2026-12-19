@@ -2,6 +2,7 @@
   ÖRNEK VERİDİR. Yönetim panelini API gelene kadar çalıştırır; yalnızca sunucu bileşenlerinden import edilir.
   Kişiler uydurmadır, adları kısaltılmıştır. Gerçek kişi bilgisi eklemeyin.
   Örnek oturumdaki kişi Robotik'te bütün izinlere, Satranç'ta yalnızca etkinlik ve duyuru izinlerine sahiptir.
+  Robotik'te yönetici atama (ADMINS) izni yalnızca ondadır: "son yönetici" uyarısı orada görünür.
 */
 import "server-only";
 import type {
@@ -177,7 +178,7 @@ const robotik: ManagedCommunity = {
   // "rb-a0" yöneticilikten ayrılmış biridir: verdiği izni ADMINS izni olan geri alabilir (karar #21)
   admins: [
     { id: "rb-a1", fullName: currentUser.name, grants: (["MEMBERS", "EVENTS", "ANNOUNCEMENTS", "COMMUNITY", "ADMINS"] as const).map((permission) => ({ permission, grantedBy: null })) },
-    { id: "rb-a2", fullName: "Okan E.", grants: [{ permission: "MEMBERS", grantedBy: null }, { permission: "EVENTS", grantedBy: "rb-a1" }, { permission: "ADMINS", grantedBy: null }] },
+    { id: "rb-a2", fullName: "Okan E.", grants: [{ permission: "MEMBERS", grantedBy: null }, { permission: "EVENTS", grantedBy: "rb-a1" }] },
     { id: "rb-a3", fullName: "Ece A.", grants: [{ permission: "ANNOUNCEMENTS", grantedBy: "rb-a1" }, { permission: "EVENTS", grantedBy: "rb-a2" }, { permission: "MEMBERS", grantedBy: "rb-a0" }] },
   ],
   events: robotikEvents,
