@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PreviewSwitch } from "./preview-switch";
-import { VerifyFirst } from "./club-view";
 import { AuthPrompt, useNeedsVerification, useSession } from "./session";
+import { VerifyFirst } from "./verify-notice";
 import { ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
 import type { Club, Event } from "@/lib/types";

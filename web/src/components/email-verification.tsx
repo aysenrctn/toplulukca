@@ -115,8 +115,9 @@ function ResendLink() {
       </p>
       <button
         type="button"
-        onClick={resend}
-        disabled={sending || wait > 0}
+        // disabled yerine aria-disabled: odak düğmede kalır, klavyeyle gezen kişi yerini kaybetmez
+        onClick={sending || wait > 0 ? undefined : resend}
+        aria-disabled={sending || wait > 0}
         aria-busy={sending}
         className={cx(buttonClass("outline", "md"), "mt-4 w-full")}
       >
@@ -174,8 +175,8 @@ export function VerifyEmail({ token }: { token: string }) {
           </p>
           <button
             type="button"
-            onClick={verify}
-            disabled={sending}
+            onClick={sending ? undefined : verify}
+            aria-disabled={sending}
             aria-busy={sending}
             className={cx(buttonClass("primary", "lg"), "mt-8 w-full")}
           >

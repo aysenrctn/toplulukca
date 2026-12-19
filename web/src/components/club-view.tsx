@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { EventRow } from "./event-row";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useDialogFocus, useEscape, useNeedsVerification, useSession } from "./session";
+import { VerifyFirst } from "./verify-notice";
 import { ClubMark, Icon, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
 import type { Announcement, Club, Event, Membership } from "@/lib/types";
@@ -303,29 +304,6 @@ function JoinArea({
       >
         Yönetim paneli
       </Link>
-    </div>
-  );
-}
-
-/* E-postası doğrulanmamış kullanıcı başvuru ve kayıt yapamaz (karar #11; backend 403 EMAIL_NOT_VERIFIED) */
-export function VerifyFirst({ action, compact }: { action: string; compact?: boolean }) {
-  if (compact)
-    return (
-      <Link href="/eposta-dogrula" className={buttonClass("outline", "md")}>
-        E-postanı doğrula
-      </Link>
-    );
-  return (
-    <div>
-      <button type="button" disabled className={cx(buttonClass("outline", "lg"), "w-full")}>
-        Önce e-postanı doğrula
-      </button>
-      <p className="mt-2.5 text-sm text-ink-2">
-        {action} için e-posta adresini doğrulaman gerekiyor.{" "}
-        <Link href="/eposta-dogrula" className="font-semibold text-ink underline underline-offset-2">
-          Doğrulama e-postası
-        </Link>
-      </p>
     </div>
   );
 }

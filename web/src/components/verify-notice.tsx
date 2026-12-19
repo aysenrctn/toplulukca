@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useNeedsVerification } from "./session";
-import { Icon } from "./ui";
+import { Icon, buttonClass, cx } from "./ui";
 
 /*
   E-posta adresini doğrulamamış kullanıcıya her sayfada, üst menünün altında görünen uyarı (karar #11).
@@ -28,6 +28,29 @@ export function VerifyNotice() {
           Doğrulama e-postası
         </Link>
       </div>
+    </div>
+  );
+}
+
+/* E-postası doğrulanmamış kullanıcı başvuru ve kayıt yapamaz (karar #11; backend 403 EMAIL_NOT_VERIFIED) */
+export function VerifyFirst({ action, compact }: { action: string; compact?: boolean }) {
+  if (compact)
+    return (
+      <Link href="/eposta-dogrula" className={buttonClass("outline", "md")}>
+        E-postanı doğrula
+      </Link>
+    );
+  return (
+    <div>
+      <button type="button" aria-disabled className={cx(buttonClass("outline", "lg"), "w-full")}>
+        Önce e-postanı doğrula
+      </button>
+      <p className="mt-2.5 text-sm text-ink-2">
+        {action} için e-posta adresini doğrulaman gerekiyor.{" "}
+        <Link href="/eposta-dogrula" className="font-semibold text-ink underline underline-offset-2">
+          Doğrulama e-postası
+        </Link>
+      </p>
     </div>
   );
 }

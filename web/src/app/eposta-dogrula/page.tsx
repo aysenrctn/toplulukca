@@ -12,6 +12,8 @@ export const metadata: Metadata = { title: "E-postanı doğrula", referrer: "no-
   token varsa doğrulama ekranı, yoksa kayıttan sonra gösterilen "gelen kutuna bak" ekranı açılır.
   Plan 7.13: token okunduktan hemen sonra adres çubuğundan silinir (VerifyEmail),
   Referrer-Policy: no-referrer gönderilir (next.config.ts), sayfada dış kaynak yoktur.
+  Not: Buradaki e-posta adresi örnek veridir. API bağlanınca adres sunucu sayfasından prop olarak
+  geçmeyecek, istemcide oturumdan (GET /me) okunacak; kişiye özel veri statik HTML'e girmesin.
 */
 export default function VerifyEmailPage({ searchParams }: PageProps<"/eposta-dogrula">) {
   return (

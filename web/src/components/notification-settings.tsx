@@ -32,12 +32,32 @@ export function NotificationSettings({ email }: { email: string }) {
         </p>
       </WaveHero>
 
-      <div className="mx-auto max-w-6xl px-5 pb-24">
-        <div className="max-w-2xl">
+      {/* Başlıkla aynı hizada; sağda ayarın neyi kapsadığını anlatan kısa not */}
+      <div className="mx-auto grid max-w-6xl gap-6 px-5 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
+        <div className="min-w-0">
           {loggedIn ? <EmailSetting email={email} verified={emailVerified} /> : <LoginFirst />}
         </div>
+        <SettingsNote />
       </div>
     </main>
+  );
+}
+
+function SettingsNote() {
+  return (
+    <aside className="rounded-2xl bg-soft p-6 text-sm text-ink-2 lg:self-start">
+      <h2 className="text-base font-semibold text-ink">Bilmen gerekenler</h2>
+      <ul className="mt-3 space-y-3">
+        <li className="flex gap-2.5">
+          <Icon name="bell" className="mt-0.5 size-4 shrink-0 text-muted" />
+          Site içi bildirimler her zaman açık; e-postayı kapatsan da zil simgesinde görürsün.
+        </li>
+        <li className="flex gap-2.5">
+          <Icon name="lock" className="mt-0.5 size-4 shrink-0 text-muted" />
+          Şifre sıfırlama ve e-posta doğrulama e-postaları bu ayardan etkilenmez; onları sen istediğinde gönderiyoruz.
+        </li>
+      </ul>
+    </aside>
   );
 }
 
@@ -66,10 +86,13 @@ function EmailSetting({ email, verified }: { email: string; verified: boolean })
   const descId = useId();
 
   const toggle = () => {
-    setEnabled((v) => !v);
+    const previous = enabled;
+    setEnabled(!previous);
     setSaving(true);
-    // Örnek gecikme: gerçek istek (PATCH /me) gelince kaldırılacak; hata olursa anahtar eski hâline döner.
+    // Örnek gecikme: gerçek istek (PATCH /me) gelince kaldırılacak. Kayıt yapılamadığı için anahtar
+    // eski hâline döner; seçim kaydedilmiş gibi görünmesin. API'de de hata olursa aynısı yapılır.
     setTimeout(() => {
+      setEnabled(previous);
       setSaving(false);
       setNotSaved(true);
     }, 600);
@@ -116,16 +139,13 @@ function EmailSetting({ email, verified }: { email: string; verified: boolean })
             </li>
           ))}
         </ul>
-        <p className="mt-5 text-sm text-muted">
-          Şifre sıfırlama ve e-posta doğrulama e-postaları bu ayardan etkilenmez; onları sen istediğinde gönderiyoruz.
-        </p>
       </div>
 
       <p role="status" className="border-t border-line-2 px-6 py-4 text-sm text-muted sm:px-8">
         {saving
           ? "Kaydediliyor…"
           : notSaved
-            ? "Kaydedilmedi: bu sayfa henüz sunucuya bağlı değil. Backend hazır olunca seçimin hesabına kaydedilecek."
+            ? "Kaydedilmedi, anahtar önceki konumuna döndü: bu sayfa henüz sunucuya bağlı değil. Backend hazır olunca seçimin hesabına kaydedilecek."
             : "Önizleme: bu sayfa henüz sunucuya bağlı değil."}
       </p>
     </section>
@@ -153,10 +173,11 @@ function Switch({
       aria-checked={checked}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
-      disabled={disabled}
-      onClick={onChange}
+      // disabled yerine aria-disabled: kaydedilirken odak anahtarda kalır
+      aria-disabled={disabled}
+      onClick={disabled ? undefined : onChange}
       className={cx(
-        "relative mt-1 inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors disabled:cursor-wait",
+        "relative mt-1 inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors aria-disabled:cursor-wait",
         checked ? "border-berry bg-berry" : "border-field bg-line-2",
       )}
     >
