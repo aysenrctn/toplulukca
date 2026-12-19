@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { EventRow } from "./event-row";
 import { PreviewSwitch } from "./preview-switch";
-import { AuthPrompt, useDialogFocus, useEscape, useSession } from "./session";
+import { AuthPrompt, useDialogFocus, useEscape, useNeedsVerification, useSession } from "./session";
+import { VerifyFirst } from "./verify-notice";
 import { ClubMark, Icon, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
 import type { Announcement, Club, Event, Membership } from "@/lib/types";
@@ -259,6 +260,9 @@ function JoinArea({
   onJoin: () => void;
   onWithdraw: () => void;
 }) {
+  const needsVerification = useNeedsVerification();
+  if (status === "none" && needsVerification)
+    return <VerifyFirst action="Topluluğa başvurmak" />;
   if (status === "none")
     return (
       <>
