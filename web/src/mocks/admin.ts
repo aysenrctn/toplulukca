@@ -48,7 +48,13 @@ const registrations = (event: string, count: number, seed: number, taken = false
     attended: taken ? (i % 9 === 8 ? null : i % 5 !== 3) : null,
   }));
 
-const base = { locationType: "IN_PERSON", registrationRule: "OPEN", registrationDeadline: "" } as const;
+const base: Pick<AdminEvent, "locationType" | "registrationRule" | "registrationDeadline" | "bring" | "program"> = {
+  locationType: "IN_PERSON",
+  registrationRule: "OPEN",
+  registrationDeadline: "",
+  bring: "",
+  program: [],
+};
 
 const ALAN = "Robotiğin hangi alanı ilgini çekiyor?";
 const DENEYIM = "Daha önce bir proje yaptın mı?";
@@ -108,6 +114,13 @@ const robotikEvents: AdminEvent[] = [
     capacity: 18,
     registrationRule: "MEMBERS_ONLY",
     registrationDeadline: "2026-12-15",
+    bring: "Varsa kendi havya ve yan keskin pensen",
+    program: [
+      { time: "15:00", text: "Takımların kurulması ve parça dağıtımı" },
+      { time: "15:20", text: "Şasi montajı" },
+      { time: "16:30", text: "Motor ve sürücü bağlantısı" },
+      { time: "17:10", text: "İlk deneme sürüşü" },
+    ],
     status: "PUBLISHED",
     registrations: registrations("rb-e2", 13, 11),
   },
