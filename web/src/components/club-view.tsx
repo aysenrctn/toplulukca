@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EventRow } from "./event-row";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useDialogFocus, useEscape, useNeedsVerification, useSession } from "./session";
@@ -310,53 +310,71 @@ function JoinArea({
 */
 function AdminBox({ club, block, onLeave }: { club: Club; block: LastAdminBlock | null; onLeave: () => void }) {
   const [asking, setAsking] = useState(false);
+  // Vazgeçince odak "Ayrıl" düğmesine döner
+  const leaveButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!asking && refocus.current) leaveButton.current?.focus();
+    refocus.current = false;
+  }, [asking]);
+  const close = () => {
+    refocus.current = true;
+    setAsking(false);
+  };
   // "Yönetici" önizlemesi her toplulukta seçilebilir; örnek panel yalnızca yönetilen topluluklarda var
   const panel = club.membership === "admin" ? `/yonetim/${club.slug}` : "/yonetim";
   const text = block && LAST_ADMIN_TEXT[block];
   return (
     <div>
       <p className="font-semibold text-lead">Bu topluluğun yöneticisisin</p>
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <Link href={panel} className={buttonClass("dark", "sm")}>
-          Yönetim paneli
-        </Link>
-        {!asking && (
+      {/* Onay açıkken gizlenir: ekranda tek dolu düğme kalır */}
+      {!asking && (
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <Link href={panel} className={buttonClass("dark", "sm")}>
+            Yönetim paneli
+          </Link>
           <button
+            ref={leaveButton}
             type="button"
             onClick={() => setAsking(true)}
             className="h-9 rounded-full px-3 text-sm font-medium text-ink-2 underline underline-offset-2 transition-colors hover:bg-line-2"
           >
             Ayrıl
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {asking &&
         (text ? (
-          <div role="alert" className="mt-4 border-t border-line-2 pt-4">
+          <div role="alert" className="mt-3">
             <p className="font-semibold">Şu an ayrılamazsın</p>
             <p className="mt-1 text-sm text-ink-2">{text.leave}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link href={club.membership === "admin" ? `${panel}/yoneticiler` : panel} className={buttonClass("outline", "sm")}>
                 Yöneticilere git
               </Link>
-              <button type="button" autoFocus onClick={() => setAsking(false)} className={buttonClass("ghost", "sm")}>
+              <button type="button" autoFocus onClick={close} className={buttonClass("ghost", "sm")}>
                 Tamam
               </button>
             </div>
           </div>
         ) : (
-          <div role="alertdialog" aria-labelledby="admin-leave-title" className="mt-4 border-t border-line-2 pt-4">
+          <div
+            role="alertdialog"
+            aria-labelledby="admin-leave-title"
+            aria-describedby="admin-leave-detail"
+            className="mt-3"
+          >
             <p id="admin-leave-title" className="font-semibold">
               Topluluktan ayrılmak istediğine emin misin?
             </p>
-            <p className="mt-1 text-sm text-ink-2">
+            <p id="admin-leave-detail" className="mt-1 text-sm text-ink-2">
               Yöneticiliğin de biter. Tekrar katılmak istersen yeniden başvurman gerekir.
             </p>
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={onLeave} className={buttonClass("dark", "sm")}>
                 Evet, ayrıl
               </button>
-              <button type="button" autoFocus onClick={() => setAsking(false)} className={buttonClass("ghost", "sm")}>
+              <button type="button" autoFocus onClick={close} className={buttonClass("ghost", "sm")}>
                 Vazgeç
               </button>
             </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LAST_ADMIN_TEXT, PERMISSIONS, lastAdminBlock, type LastAdminBlock } from "@/lib/admin";
 import type { Admin, Permission } from "@/lib/admin-types";
 import { cx } from "../ui";
@@ -245,6 +245,13 @@ function OwnForm({
   const before = admin.grants.map((g) => g.permission);
   const [wanted, setWanted] = useState(before);
   const [leaving, setLeaving] = useState(false);
+  // Onaydan vazgeçince odak "Yöneticilikten çık" düğmesine döner
+  const leaveButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!leaving && refocus.current) leaveButton.current?.focus();
+    refocus.current = false;
+  }, [leaving]);
   const same = wanted.length === before.length && wanted.every((p) => before.includes(p));
   const text = block && LAST_ADMIN_TEXT[block];
   return (
@@ -255,7 +262,9 @@ function OwnForm({
           className="space-y-6"
           onSubmit={(e) => {
             e.preventDefault();
-            onSave(admin, wanted);
+            // Bütün izinleri bırakmak yöneticilikten çıkmaktır: geri alınamaz, önce yerinde onay
+            if (!wanted.length) setLeaving(true);
+            else onSave(admin, wanted);
           }}
         >
           <div>
@@ -313,11 +322,14 @@ function OwnForm({
             question="Yöneticilikten çıkmak istiyor musun?"
             detail="Bütün izinlerin bırakılır, üye olarak kalırsın. Yeniden yönetici olman için başka bir yöneticinin seni ataması gerekir."
             yes="Yöneticilikten çık"
-            onNo={() => setLeaving(false)}
+            onNo={() => {
+              refocus.current = true;
+              setLeaving(false);
+            }}
             onYes={() => onSave(admin, [])}
           />
         ) : (
-          <button type="button" onClick={() => setLeaving(true)} className={btn("quiet")}>
+          <button ref={leaveButton} type="button" onClick={() => setLeaving(true)} className={btn("quiet")}>
             Yöneticilikten çık
           </button>
         )}

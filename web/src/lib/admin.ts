@@ -24,13 +24,17 @@ export function lastAdminBlock(admins: Admin[], me: string): LastAdminBlock | nu
   return managers.length === 1 && managers[0].id === me ? "LAST_ADMIN_MANAGER" : null;
 }
 
-/* Aynı metinler API bağlanınca bu iki hata kodu gelirse de gösterilir */
+/*
+  API bağlanınca bu iki kod gelirse metin koddan değil, taze yönetici listesiyle lastAdminBlock()'tan seçilir:
+  backend tek yöneticinin yöneticilikten çıkmasında ve ADMINS iznini bırakmasında da LAST_ADMIN_MANAGER döner,
+  LAST_ADMIN_CANNOT_LEAVE yalnızca topluluktan ayrılırken gelir.
+*/
 // leave: topluluktan ayrılma, stepDown: yöneticilikten çıkma, keep: yönetici atama iznini bırakma
 export const LAST_ADMIN_TEXT: Record<LastAdminBlock, { leave: string; stepDown: string; keep: string }> = {
   LAST_ADMIN_CANNOT_LEAVE: {
     leave: "Bu topluluğun tek yöneticisisin. Ayrılmadan önce başka bir üyeyi yönetici yap.",
     stepDown: "Bu topluluğun tek yöneticisisin. Yöneticilikten çıkmadan önce başka bir üyeyi yönetici yap.",
-    keep: "Bu topluluğun tek yöneticisisin. Bu izni bırakmadan önce başka bir üyeyi yönetici yap.",
+    keep: "Bu topluluğun tek yöneticisisin. Bu izni bırakmadan önce başka bir üyeyi yönetici yap ve bu izni ona da ver.",
   },
   LAST_ADMIN_MANAGER: {
     leave: "Yönetici atama izni yalnızca sende. Ayrılmadan önce bu izni başka bir yöneticiye ver.",
