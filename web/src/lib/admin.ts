@@ -1,4 +1,4 @@
-import type { AdminEvent, Permission } from "./admin-types";
+import type { AdminEvent, Permission, ProgramStep } from "./admin-types";
 import { formatDate } from "./format";
 
 export const PERMISSIONS: { key: Permission; label: string; does: string }[] = [
@@ -29,7 +29,47 @@ export const toSlug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-export type EventDraft = Omit<AdminEvent, "id" | "status" | "registrations" | "cancelReason">;
+/* Formdaki program satırı: `key` yalnızca satırı silerken doğru kutunun gitmesi içindir, kaydedilmez */
+export type DraftStep = ProgramStep & { key: string };
+export type EventDraft = Omit<AdminEvent, "id" | "status" | "registrations" | "cancelReason" | "program"> & {
+  program: DraftStep[];
+};
+
+// #28 kararı (18 Aralık): bring ≤ 200, program ≤ 20 adım, adım ≤ 120, saatler artan sırada
+export const BRING_MAX_LENGTH = 200;
+export const PROGRAM_MAX_STEPS = 20;
+export const STEP_MAX_LENGTH = 120;
+
+/*
+  Boş satır: metni boş ve saati de boş. "Adım ekle"ye basıp vazgeçilen hazır satır da boş sayılır:
+  tek satırsa ve saati etkinliğin başlangıcıysa (ilk adım o saatle hazır gelir).
+*/
+const isBlankStep = (s: DraftStep, steps: DraftStep[], start: string) =>
+  !s.text.trim() && (!s.time || (steps.length === 1 && s.time === start));
+
+/* Boş satır kaydedilmez; formda da kaldırılır */
+export const dropBlankSteps = (steps: DraftStep[], start: string) => steps.filter((s) => !isBlankStep(s, steps, start));
+
+/* Backend'e giden biçim */
+export const cleanProgram = (steps: DraftStep[], start: string): ProgramStep[] =>
+  dropBlankSteps(steps, start).map((s) => ({ time: s.time, text: s.text.trim() }));
+
+/* Satır başına hata; boş satırlar atlanır, sıra boş olmayan bir önceki adıma göre denetlenir */
+export function validateProgram(steps: DraftStep[], start: string) {
+  const errors: Record<string, { time?: string; text?: string }> = {};
+  let previous = "";
+  for (const s of steps) {
+    const text = s.text.trim();
+    if (isBlankStep(s, steps, start)) continue;
+    const e: { time?: string; text?: string } = {};
+    if (!s.time) e.time = "Saati yaz.";
+    else if (previous && s.time <= previous) e.time = "Önceki adımdan sonra olmalı.";
+    if (!text) e.text = "Bu adımda ne olacağını yaz.";
+    if (e.time || e.text) errors[s.key] = e;
+    if (s.time) previous = s.time;
+  }
+  return errors;
+}
 
 /* Backend'in kuralları (plan 7.7); sunucu da aynısını denetler. `today` örnek verinin bugünüdür. */
 export function validateEvent(e: EventDraft, registered: number, today: string) {
