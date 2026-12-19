@@ -137,7 +137,7 @@ export function PageHead({
 
 /* İşlem sonucu: sayfanın üstünde düz bir satır, ekran okuyucuya da söylenir */
 export function useNotice() {
-  const [text, setText] = useState("");
+  const [text, setText] = useState<ReactNode>("");
   const view = (
     <p role="status" className={text ? "mb-6 rounded-xl border-l-4 border-berry bg-surface px-4 py-3" : undefined}>
       {text}
