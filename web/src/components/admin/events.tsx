@@ -9,6 +9,7 @@ import {
   PROGRAM_MAX_STEPS,
   STEP_MAX_LENGTH,
   cleanProgram,
+  dropBlankSteps,
   shortDate,
   validateEvent,
   validateProgram,
@@ -128,18 +129,9 @@ const EMPTY: EventDraft = {
   bring: "",
   program: [],
 };
-// Hatalı alana giderken sıra formdaki sırayla aynıdır; program satırları "location"dan sonra gelir.
-const ORDER: (keyof EventDraft)[] = [
-  "title",
-  "description",
-  "date",
-  "start",
-  "end",
-  "location",
-  "bring",
-  "capacity",
-  "registrationDeadline",
-];
+// Hatalı alana giderken sıra formdaki sırayla aynıdır: önce programdan önceki alanlar, sonra program satırları, sonra kalanlar.
+const BEFORE_PROGRAM: (keyof EventDraft)[] = ["title", "description", "date", "start", "end", "location"];
+const AFTER_PROGRAM: (keyof EventDraft)[] = ["bring", "capacity", "registrationDeadline"];
 
 /* Yalnızca formun alanları: yoklama ya da durum formdaki eski kopyayla ezilmesin */
 const draftOf = (e: AdminEvent): EventDraft => ({
@@ -199,17 +191,17 @@ function EventForm({ event }: { event?: AdminEvent }) {
 
   const save = (status: AdminEvent["status"]) => {
     const next = validateEvent(v, registered, TODAY);
-    const nextSteps = validateProgram(v.program);
+    const nextSteps = validateProgram(v.program, v.start);
     setErrors(next);
     setStepErrors(nextSteps);
     const badSteps = v.program.flatMap((s) =>
       (["time", "text"] as const).filter((part) => nextSteps[s.key]?.[part]).map((part) => stepName(s.key, part)),
     );
-    const bad = [...ORDER.slice(0, 6).filter((k) => next[k]), ...badSteps, ...ORDER.slice(6).filter((k) => next[k])];
+    const bad = [...BEFORE_PROGRAM.filter((k) => next[k]), ...badSteps, ...AFTER_PROGRAM.filter((k) => next[k])];
     if (bad.length) return focusFirst(form.current, bad);
-    const saved = { ...v, bring: v.bring.trim(), program: cleanProgram(v.program) };
-    // Tamamen boş satırlar kaydedilmez; form da kaydedilen hâli gösterir.
-    setV((s) => ({ ...s, program: s.program.filter((p) => p.time || p.text.trim()) }));
+    const saved = { ...v, bring: v.bring.trim(), program: cleanProgram(v.program, v.start) };
+    // Boş satırlar kaydedilmez; form da kaydedilen hâli gösterir.
+    setV((s) => ({ ...s, program: dropBlankSteps(s.program, s.start) }));
     if (event) {
       update((c) => ({ events: c.events.map((e) => (e.id === event.id ? { ...e, ...saved, status } : e)) }));
       setNotice(
@@ -304,7 +296,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
               onChange={(program, changed) => {
                 set({ program });
                 // Hata gösteriliyorsa yeniden hesaplanır: bir saati düzeltmek sonraki adımın sıra hatasını da kaldırır.
-                if (changed) setStepErrors((e) => (Object.keys(e).length ? validateProgram(program) : e));
+                if (changed) setStepErrors((e) => (Object.keys(e).length ? validateProgram(program, v.start) : e));
               }}
             />
             <TextField
@@ -542,7 +534,7 @@ function EventSide({ event, v }: { event?: AdminEvent; v: EventDraft }) {
               ["Durum", event ? statusText(event) : "Yeni"],
               ["Tarih", v.date ? formatDate(v.date).long : "Seçilmedi"],
               ["Saat", v.start && v.end ? `${v.start}-${v.end}` : "Yazılmadı"],
-              ["Program", cleanProgram(v.program).length ? `${cleanProgram(v.program).length} adım` : "Yok"],
+              ["Program", cleanProgram(v.program, v.start).length ? `${cleanProgram(v.program, v.start).length} adım` : "Yok"],
               ["Katılım", v.registrationRule === "OPEN" ? "Herkese açık" : "Üyelere özel"],
               ["Kontenjan", v.capacity ?? "Sınırsız"],
             ]}
