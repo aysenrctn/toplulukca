@@ -137,7 +137,7 @@ export function PageHead({
 
 /* İşlem sonucu: sayfanın üstünde düz bir satır, ekran okuyucuya da söylenir */
 export function useNotice() {
-  const [text, setText] = useState("");
+  const [text, setText] = useState<ReactNode>("");
   const view = (
     <p role="status" className={text ? "mb-6 rounded-xl border-l-4 border-berry bg-surface px-4 py-3" : undefined}>
       {text}
@@ -246,6 +246,7 @@ export function Field({
   hint,
   error,
   optional,
+  hiddenLabel,
   className,
   children,
 }: {
@@ -255,12 +256,14 @@ export function Field({
   hint?: string;
   error?: string;
   optional?: boolean;
+  /** Geniş ekranda etiket yalnızca ekran okuyucuya: sütun başlığı olan satırlarda (ör. program adımları); dar ekranda görünür */
+  hiddenLabel?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className={cx("text-sm font-medium", hiddenLabel && "sm:sr-only")}>
         {label}
         {optional && <span className="font-normal text-muted"> (isteğe bağlı)</span>}
       </label>
@@ -280,7 +283,15 @@ export function Field({
   );
 }
 
-type Own = { name: string; label: string; hint?: string; error?: string; optional?: boolean; wrap?: string };
+type Own = {
+  name: string;
+  label: string;
+  hint?: string;
+  error?: string;
+  optional?: boolean;
+  hiddenLabel?: boolean;
+  wrap?: string;
+};
 
 const common = (id: string, { name, hint, error }: Own) => ({
   id,
@@ -296,12 +307,13 @@ export function TextField({
   hint,
   error,
   optional,
+  hiddenLabel,
   wrap,
   className,
   ...rest
 }: Own & Omit<ComponentProps<"input">, "id" | "name">) {
   const id = useId();
-  const own = { name, label, hint, error, optional };
+  const own = { name, label, hint, error, optional, hiddenLabel };
   return (
     <Field id={id} {...own} className={wrap}>
       <input {...common(id, own)} {...rest} className={cx(control, "h-11", border(error), className)} />

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LAST_ADMIN_TEXT, PERMISSIONS, lastAdminBlock, type LastAdminBlock } from "@/lib/admin";
 import type { Admin, Permission } from "@/lib/admin-types";
@@ -49,7 +50,14 @@ export function Admins() {
         : self
           ? grants.length
             ? "İzinlerin güncellendi."
-            : "Yöneticilikten çıktın, üye olarak kaldın."
+            : (
+                <>
+                  Yöneticilikten çıktın, üye olarak kaldın.{" "}
+                  <Link href={`/k/${community.slug}`} className="text-ink underline underline-offset-4">
+                    Topluluk sayfasına dön
+                  </Link>
+                </>
+              )
           : grants.length
             ? `${admin.fullName} için izinler güncellendi.`
             : `${admin.fullName} yöneticilikten çıktı, üye olarak kaldı.`,
