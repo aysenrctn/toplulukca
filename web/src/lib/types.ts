@@ -34,11 +34,14 @@ export type Club = {
   requirement: string;
   frequency: string;
   room: string;
-  questions: number;
+  /** Topluluğun başvuru soruları (0-5, hepsi zorunlu; karar #1). Boşsa başvuru soru sormadan gönderilir. */
+  questions: ApplicationQuestion[];
   membership: Membership;
   // Başvuru bekliyorsa gönderildiği gün (backend: viewer.appliedAt).
   appliedAt?: string; // YYYY-MM-DD
 };
+
+export type ApplicationQuestion = { id: string; text: string };
 
 export type Event = {
   id: string;

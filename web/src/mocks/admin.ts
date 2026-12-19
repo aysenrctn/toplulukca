@@ -56,8 +56,9 @@ const base: Pick<AdminEvent, "locationType" | "registrationRule" | "registration
   program: [],
 };
 
-const ALAN = "Robotiğin hangi alanı ilgini çekiyor?";
-const DENEYIM = "Daha önce bir proje yaptın mı?";
+// Sorular topluluk sayfasındakiyle aynı kaynaktan gelir (mocks/data.ts)
+const ROBOTIK_QUESTIONS = getClub("robotik")!.questions;
+const [ALAN, DENEYIM] = ROBOTIK_QUESTIONS.map((q) => q.text);
 const application = (
   id: string,
   fullName: string,
@@ -174,10 +175,7 @@ const robotik: ManagedCommunity = {
   me: "rb-a1",
   permissions: ["MEMBERS", "EVENTS", "ANNOUNCEMENTS", "COMMUNITY", "ADMINS"],
   page: pageOf("robotik"),
-  questions: [
-    { id: "rb-1", text: ALAN },
-    { id: "rb-2", text: DENEYIM },
-  ],
+  questions: ROBOTIK_QUESTIONS,
   applications: [
     application("ap-1", "Ilgın A.", "2026-12-06", ["Henüz karar vermedim, önce temel elektronik atölyesini görmek istiyorum.", "Bir kez sensör okuma denemesi yaptım."]),
     application("ap-2", "Batuhan K.", "2026-12-08", ["Mekanik. Makine mühendisliği 2. sınıftayım, SolidWorks kullanıyorum.", "Hayır, ama atölyelere katılmak isterim."]),

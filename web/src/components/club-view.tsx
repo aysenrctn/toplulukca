@@ -8,7 +8,8 @@ import { AuthPrompt, useDialogFocus, useEscape, useNeedsVerification, useSession
 import { VerifyFirst } from "./verify-notice";
 import { ClubMark, Icon, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
-import type { Announcement, Club, Event, Membership } from "@/lib/types";
+import type { Announcement, ApplicationQuestion, Club, Event, Membership } from "@/lib/types";
+import { ANSWER_MAX_LENGTH, validateAnswer, validateAnswers } from "@/lib/applications";
 import { LAST_ADMIN_TEXT, type LastAdminBlock } from "@/lib/admin";
 import { formatDate } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
@@ -268,7 +269,7 @@ function JoinArea({
   onWithdraw: () => void;
 }) {
   const needsVerification = useNeedsVerification();
-  if (status === "none" && needsVerification)
+  if ((status === "none" || status === "rejected") && needsVerification)
     return <VerifyFirst action="Topluluğa başvurmak" />;
   if (status === "none")
     return (
@@ -277,7 +278,7 @@ function JoinArea({
           Topluluğa katıl
         </button>
         <p className="mt-2.5 text-center text-sm text-muted">
-          {club.questions > 0 && `Başvuruda ${club.questions} kısa soru var. `}Topluluğun yöneticileri onaylayınca üye olursun.
+          {club.questions.length > 0 && `Başvuruda ${club.questions.length} kısa soru var. `}Topluluğun yöneticileri onaylayınca üye olursun.
         </p>
       </>
     );
@@ -297,8 +298,13 @@ function JoinArea({
   if (status === "rejected")
     return (
       <div>
-        <p className="font-semibold text-no">Başvurun bu dönem kabul edilmedi</p>
-        <p className="mt-1 text-sm text-ink-2">Topluluğun etkinliklerine herkese açık olanlardan katılmaya devam edebilirsin.</p>
+        <p className="font-semibold text-no">Başvurun kabul edilmedi</p>
+        <p className="mt-1 text-sm text-ink-2">
+          İstersen yeniden başvurabilirsin. Bu arada topluluğun herkese açık etkinliklerine katılabilirsin.
+        </p>
+        <button type="button" onClick={onJoin} className={cx(buttonClass("outline", "lg"), "mt-3 w-full")}>
+          Yeniden başvur
+        </button>
       </div>
     );
   return <AdminBox club={club} block={lastAdmin} onLeave={onWithdraw} />;
@@ -431,13 +437,28 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
-  // Plan 13.1 #1: topluluk 0-5 soru ekler, hepsi zorunlu, cevap en çok 1000 karakter.
-  // Sorusu olmayan toplulukta hiçbir şey sorulmaz.
-  const questions = [
-    "Bölümün ve sınıfın?",
-    "Toplulukta en çok neyle ilgilenmek istersin?",
-    "Daha önce benzer bir toplulukta yer aldın mı?",
-  ].slice(0, club.questions);
+  // Plan 13.1, karar #1: topluluk 0-5 soru ekler, hepsi zorunlu. Sorusu olmayan toplulukta hiçbir şey sorulmaz.
+  const questions = club.questions;
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next = validateAnswers(questions, values);
+    setErrors(next);
+    const firstBad = questions.find((q) => next[q.id]);
+    if (firstBad) {
+      document.getElementById(`cevap-${firstBad.id}`)?.focus();
+      return;
+    }
+    // API gelince applicationBody(questions, values) POST /communities/:slug/applications'a gider.
+    setSending(true);
+    // Örnek gecikme: gerçek istek gelince kalkar. Pencere kapanırsa iptal edilir.
+    timer.current = setTimeout(onSend, 600);
+  };
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-ink/30 sm:place-items-center" onClick={onClose}>
@@ -446,7 +467,8 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
         role="dialog"
         aria-modal
         aria-labelledby="apply-title"
-        className="w-full max-w-lg rounded-t-3xl bg-surface p-6 sm:rounded-3xl sm:p-8"
+        aria-describedby="apply-lead"
+        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface p-6 sm:rounded-3xl sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
@@ -458,44 +480,96 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
             </h2>
           </div>
         </div>
-        <form
-          className="mt-6 space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSend();
-          }}
-        >
-          {questions.length === 0 && (
-            <p className="text-ink-2">Bu topluluk başvuruda soru sormuyor. Başvurun, adınla birlikte topluluğun yöneticilerine iletilir.</p>
-          )}
+        <p id="apply-lead" className="mt-4 text-ink-2">
+          {questions.length
+            ? "Topluluğun yöneticileri cevaplarına bakıp başvurunu karara bağlar. Kısa cevaplar yeterli."
+            : "Bu topluluk başvuruda soru sormuyor. Başvurun, adınla birlikte topluluğun yöneticilerine iletilir."}
+        </p>
+        <form noValidate data-endpoint="" className="mt-5 space-y-5" onSubmit={onSubmit}>
           {questions.map((q, i) => (
-            <label key={q} className="block">
-              <span className="text-sm font-semibold">
-                {i + 1}. {q}
-              </span>
-              <textarea
-                rows={2}
-                required
-                maxLength={1000}
-                className="mt-1.5 w-full resize-none rounded-xl border border-field bg-surface px-3.5 py-2.5 text-base"
-              />
-            </label>
+            <AnswerField
+              key={q.id}
+              question={q}
+              number={questions.length > 1 ? i + 1 : undefined}
+              value={values[q.id] ?? ""}
+              error={errors[q.id]}
+              onChange={(v) => setValues((s) => ({ ...s, [q.id]: v }))}
+              // Alan terk edilince yalnızca yazılmış cevap denetlenir; boş cevap gönderirken uyarılır.
+              onBlur={() => {
+                const v = values[q.id] ?? "";
+                if (v.trim() || errors[q.id]) setErrors((s) => ({ ...s, [q.id]: validateAnswer(v) }));
+              }}
+            />
           ))}
           <p className="text-sm text-muted">
             {questions.length > 0 &&
               "Cevaplarını yalnızca bu topluluğun yöneticileri görür. Sağlık bilgisi gibi hassas bilgiler yazma. "}
-            Önizleme: başvuru henüz bir sunucuya gönderilmez,
-            durum yalnızca bu sayfada değişir.
+            Önizleme: başvuru henüz bir sunucuya gönderilmez, durum yalnızca bu sayfada değişir.
           </p>
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className={buttonClass("ghost")}>
               Vazgeç
             </button>
-            <button type="submit" className={buttonClass("primary")}>
-              Başvuruyu gönder
+            <button type="submit" disabled={sending} aria-busy={sending} className={buttonClass("primary")}>
+              {sending ? "Gönderiliyor…" : "Başvuruyu gönder"}
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+/* Başvurudaki tek soru: görünür etiket, cevap alanı, satır içi hata ve karakter sayacı */
+function AnswerField({
+  question,
+  number,
+  value,
+  error,
+  onChange,
+  onBlur,
+}: {
+  question: ApplicationQuestion;
+  number?: number;
+  value: string;
+  error?: string;
+  onChange: (v: string) => void;
+  onBlur: () => void;
+}) {
+  const id = `cevap-${question.id}`;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">
+        {number !== undefined && <span className="tabular-nums">{number}. </span>}
+        {question.text}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        required
+        maxLength={ANSWER_MAX_LENGTH}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        aria-invalid={!!error}
+        aria-describedby={cx(error && `${id}-hata`, `${id}-sayac`)}
+        className={cx(
+          "min-h-24 w-full resize-y rounded-xl border bg-surface px-4 py-3 text-base transition-[border-color]",
+          error ? "border-no" : "border-field",
+        )}
+      />
+      <div className="flex items-start justify-between gap-3">
+        {error ? (
+          <p id={`${id}-hata`} className="text-sm font-medium text-no">
+            {error}
+          </p>
+        ) : (
+          <span />
+        )}
+        <p id={`${id}-sayac`} className="shrink-0 text-sm text-muted tabular-nums">
+          {value.length}/{ANSWER_MAX_LENGTH}
+          <span className="sr-only"> karakter</span>
+        </p>
       </div>
     </div>
   );
