@@ -256,14 +256,14 @@ export function Field({
   hint?: string;
   error?: string;
   optional?: boolean;
-  /** Etiket yalnızca ekran okuyucuya: sütun başlığı olan satırlarda (ör. program adımları) */
+  /** Geniş ekranda etiket yalnızca ekran okuyucuya: sütun başlığı olan satırlarda (ör. program adımları); dar ekranda görünür */
   hiddenLabel?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={id} className={cx("text-sm font-medium", hiddenLabel && "sr-only")}>
+      <label htmlFor={id} className={cx("text-sm font-medium", hiddenLabel && "sm:sr-only")}>
         {label}
         {optional && <span className="font-normal text-muted"> (isteğe bağlı)</span>}
       </label>

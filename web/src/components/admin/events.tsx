@@ -207,7 +207,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
     );
     const bad = [...ORDER.slice(0, 6).filter((k) => next[k]), ...badSteps, ...ORDER.slice(6).filter((k) => next[k])];
     if (bad.length) return focusFirst(form.current, bad);
-    const saved = { ...v, program: cleanProgram(v.program) };
+    const saved = { ...v, bring: v.bring.trim(), program: cleanProgram(v.program) };
     // Tamamen boş satırlar kaydedilmez; form da kaydedilen hâli gösterir.
     setV((s) => ({ ...s, program: s.program.filter((p) => p.time || p.text.trim()) }));
     if (event) {
@@ -303,7 +303,8 @@ function EventForm({ event }: { event?: AdminEvent }) {
               disabled={locked}
               onChange={(program, changed) => {
                 set({ program });
-                if (changed) setStepErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== changed)));
+                // Hata gösteriliyorsa yeniden hesaplanır: bir saati düzeltmek sonraki adımın sıra hatasını da kaldırır.
+                if (changed) setStepErrors((e) => (Object.keys(e).length ? validateProgram(program) : e));
               }}
             />
             <TextField
@@ -473,7 +474,7 @@ function ProgramEditor({
 
       {steps.length > 0 && (
         <>
-          {/* Dar ekranda metin kutusu alt satıra iner; sütun başlığı yerine yer tutucu kalır */}
+          {/* Dar ekranda metin kutusu alt satıra iner; sütun başlığı yerine her kutunun etiketi görünür */}
           <div aria-hidden className="mt-4 grid grid-cols-[7rem_minmax(0,1fr)_3rem] gap-x-3 text-sm text-ink-2 max-sm:hidden">
             <span>Saat</span>
             <span>Ne olacak</span>
@@ -498,14 +499,13 @@ function ProgramEditor({
                   label={`${i + 1}. adımda ne olacak`}
                   hiddenLabel
                   wrap="max-sm:order-last max-sm:col-span-3"
-                  placeholder="Ne olacak"
                   maxLength={STEP_MAX_LENGTH}
                   value={s.text}
                   error={errors[s.key]?.text}
                   onChange={(e) => edit(s.key, { text: e.target.value })}
                 />
                 {!disabled && (
-                  <button type="button" onClick={() => remove(i)} className={cx(btn("quiet"), "px-0 max-sm:col-start-3")}>
+                  <button type="button" onClick={() => remove(i)} className={cx(btn("quiet"), "px-0 max-sm:col-start-3 max-sm:self-end")}>
                     Sil<span className="sr-only">: {i + 1}. adım</span>
                   </button>
                 )}
@@ -542,7 +542,7 @@ function EventSide({ event, v }: { event?: AdminEvent; v: EventDraft }) {
               ["Durum", event ? statusText(event) : "Yeni"],
               ["Tarih", v.date ? formatDate(v.date).long : "Seçilmedi"],
               ["Saat", v.start && v.end ? `${v.start}-${v.end}` : "Yazılmadı"],
-              ["Program", v.program.length ? `${v.program.length} adım` : "Yok"],
+              ["Program", cleanProgram(v.program).length ? `${cleanProgram(v.program).length} adım` : "Yok"],
               ["Katılım", v.registrationRule === "OPEN" ? "Herkese açık" : "Üyelere özel"],
               ["Kontenjan", v.capacity ?? "Sınırsız"],
             ]}

@@ -107,7 +107,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
               </div>
             </section>
 
-            {event.program && (
+            {!!event.program?.length && (
               <section className="mt-10 max-w-prose">
                 <h2 className="flex items-center gap-3 text-2xl font-semibold">
                   <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-berry text-on-accent">
