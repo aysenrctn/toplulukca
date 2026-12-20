@@ -8,7 +8,12 @@ npm install
 npm run dev      # http://localhost:3001 (backend 3000'de çalışır, APP_URL 3001 bekler)
 npm run build
 npm run lint
+npm test         # Vitest: src/lib altındaki *.test.ts dosyaları
 ```
+
+## Testler
+
+Saf yardımcılar (tarih biçimleri, takvim dosyası, yönetim kuralları) Vitest ile test edilir; test dosyası test ettiği dosyanın yanında durur (`admin.ts` → `admin.test.ts`). CI'da `web.yml` her PR'da `npm test` çalıştırır.
 
 ## Örnek veri
 
