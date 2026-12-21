@@ -20,6 +20,9 @@ export type Member = { id: string; fullName: string; role: "MEMBER" | "ADMIN"; j
 export type Visibility = "PUBLIC" | "MEMBERS_ONLY";
 
 export type EventRegistration = { id: string; fullName: string; attended: boolean | null };
+/** Saat etkinliğin yerel saatidir (Europe/Istanbul), "HH:MM" */
+export type ProgramStep = { time: string; text: string };
+
 export type AdminEvent = {
   id: string;
   title: string;
@@ -33,6 +36,10 @@ export type AdminEvent = {
   capacity: number | null;
   registrationRule: "OPEN" | "MEMBERS_ONLY";
   registrationDeadline: string;
+  /** "Yanına alman gerekenler"; boşsa "" (backend null) */
+  bring: string;
+  /** Program adımları, saatler artan sırada; yoksa boş liste (backend null) */
+  program: ProgramStep[];
   status: "DRAFT" | "PUBLISHED" | "CANCELLED";
   cancelReason?: string;
   registrations: EventRegistration[];

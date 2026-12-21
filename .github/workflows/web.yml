@@ -90,6 +90,10 @@ jobs:
         if: steps.degisiklik.outputs.web == 'true'
         run: npx tsc --noEmit
 
+      - name: Testler
+        if: steps.degisiklik.outputs.web == 'true'
+        run: npm test
+
       - name: Derleme
         if: steps.degisiklik.outputs.web == 'true'
         run: npm run build

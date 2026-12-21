@@ -2,12 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { AdminEvent } from "@/lib/admin-types";
-import { shortDate, validateEvent, type EventDraft } from "@/lib/admin";
+import {
+  BRING_MAX_LENGTH,
+  PROGRAM_MAX_STEPS,
+  STEP_MAX_LENGTH,
+  cleanProgram,
+  dropBlankSteps,
+  shortDate,
+  validateEvent,
+  validateProgram,
+  type DraftStep,
+  type EventDraft,
+} from "@/lib/admin";
 import { formatDate } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
-import { cx } from "../ui";
+import { Icon, cx } from "../ui";
 import { newId, useCommunity } from "./store";
 import { downloadRegistrations } from "./documents";
 import {
@@ -115,21 +126,20 @@ const EMPTY: EventDraft = {
   capacity: null,
   registrationRule: "OPEN",
   registrationDeadline: "",
+  bring: "",
+  program: [],
 };
-const ORDER: (keyof EventDraft)[] = [
-  "title",
-  "description",
-  "date",
-  "start",
-  "end",
-  "location",
-  "capacity",
-  "registrationDeadline",
-];
+// Hatalı alana giderken sıra formdaki sırayla aynıdır: önce programdan önceki alanlar, sonra program satırları, sonra kalanlar.
+const BEFORE_PROGRAM: (keyof EventDraft)[] = ["title", "description", "date", "start", "end", "location"];
+const AFTER_PROGRAM: (keyof EventDraft)[] = ["bring", "capacity", "registrationDeadline"];
 
 /* Yalnızca formun alanları: yoklama ya da durum formdaki eski kopyayla ezilmesin */
-const draftOf = (e: AdminEvent) =>
-  Object.fromEntries((Object.keys(EMPTY) as (keyof EventDraft)[]).map((k) => [k, e[k]])) as EventDraft;
+const draftOf = (e: AdminEvent): EventDraft => ({
+  ...(Object.fromEntries((Object.keys(EMPTY) as (keyof EventDraft)[]).map((k) => [k, e[k]])) as EventDraft),
+  program: e.program.map((s) => ({ ...s, key: newId() })),
+});
+
+const stepName = (key: string, part: "time" | "text") => `program-${key}-${part}`;
 
 function useEvent(id: string) {
   return useCommunity().community.events.find((e) => e.id === id);
@@ -153,6 +163,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
   const form = useRef<HTMLFormElement>(null);
   const [v, setV] = useState<EventDraft>(event ? draftOf(event) : EMPTY);
   const [errors, setErrors] = useState<ReturnType<typeof validateEvent>>({});
+  const [stepErrors, setStepErrors] = useState<ReturnType<typeof validateProgram>>({});
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useNotice();
@@ -170,7 +181,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
     setV((s) => ({ ...s, ...patch }));
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch))));
   };
-  const bind = (k: "title" | "description" | "date" | "start" | "end" | "location" | "registrationDeadline") => ({
+  const bind = (k: "title" | "description" | "date" | "start" | "end" | "location" | "bring" | "registrationDeadline") => ({
     name: k,
     value: v[k],
     error: errors[k],
@@ -180,11 +191,19 @@ function EventForm({ event }: { event?: AdminEvent }) {
 
   const save = (status: AdminEvent["status"]) => {
     const next = validateEvent(v, registered, TODAY);
+    const nextSteps = validateProgram(v.program, v.start);
     setErrors(next);
-    const bad = ORDER.filter((k) => next[k]);
+    setStepErrors(nextSteps);
+    const badSteps = v.program.flatMap((s) =>
+      (["time", "text"] as const).filter((part) => nextSteps[s.key]?.[part]).map((part) => stepName(s.key, part)),
+    );
+    const bad = [...BEFORE_PROGRAM.filter((k) => next[k]), ...badSteps, ...AFTER_PROGRAM.filter((k) => next[k])];
     if (bad.length) return focusFirst(form.current, bad);
+    const saved = { ...v, bring: v.bring.trim(), program: cleanProgram(v.program, v.start) };
+    // Boş satırlar kaydedilmez; form da kaydedilen hâli gösterir.
+    setV((s) => ({ ...s, program: dropBlankSteps(s.program, s.start) }));
     if (event) {
-      update((c) => ({ events: c.events.map((e) => (e.id === event.id ? { ...e, ...v, status } : e)) }));
+      update((c) => ({ events: c.events.map((e) => (e.id === event.id ? { ...e, ...saved, status } : e)) }));
       setNotice(
         status !== event.status
           ? "Etkinlik yayımlandı."
@@ -194,7 +213,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
       );
       window.scrollTo({ top: 0 });
     } else {
-      update((c) => ({ events: [...c.events, { ...v, id: newId(), status, registrations: [] }] }));
+      update((c) => ({ events: [...c.events, { ...saved, id: newId(), status, registrations: [] }] }));
       router.push(`${base}/etkinlikler`);
     }
   };
@@ -269,6 +288,24 @@ function EventForm({ event }: { event?: AdminEvent }) {
                 {...bind("location")}
               />
             </div>
+            <ProgramEditor
+              steps={v.program}
+              errors={stepErrors}
+              start={v.start}
+              disabled={locked}
+              onChange={(program, changed) => {
+                set({ program });
+                // Hata gösteriliyorsa yeniden hesaplanır: bir saati düzeltmek sonraki adımın sıra hatasını da kaldırır.
+                if (changed) setStepErrors((e) => (Object.keys(e).length ? validateProgram(program, v.start) : e));
+              }}
+            />
+            <TextField
+              label="Yanına alman gerekenler"
+              optional
+              hint="Etkinlik sayfasında “Yanına al” satırında görünür."
+              maxLength={BRING_MAX_LENGTH}
+              {...bind("bring")}
+            />
             <RadioField
               name="registrationRule"
               legend="Kimler kaydolabilir"
@@ -368,6 +405,122 @@ function EventForm({ event }: { event?: AdminEvent }) {
   );
 }
 
+/*
+  Program adımları (#28 kararı): saat + ne olacağı, en fazla 20 adım, saatler artan sırada.
+  Satırlar eklenip silinir; silinince odak sonraki satıra, satır kalmadıysa "Adım ekle"ye gider.
+*/
+function ProgramEditor({
+  steps,
+  errors,
+  start,
+  disabled,
+  onChange,
+}: {
+  steps: DraftStep[];
+  errors: ReturnType<typeof validateProgram>;
+  start: string;
+  disabled: boolean;
+  onChange: (steps: DraftStep[], changed?: string) => void;
+}) {
+  const box = useRef<HTMLFieldSetElement>(null);
+  const hint = useId();
+  const full = steps.length >= PROGRAM_MAX_STEPS;
+  // Odak, satır eklenip silindikten sonraki ilk çizimde taşınır.
+  const pendingFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pendingFocus.current) return;
+    box.current?.querySelector<HTMLElement>(`[name="${pendingFocus.current}"]`)?.focus();
+    pendingFocus.current = null;
+  });
+  const focus = (name: string) => {
+    pendingFocus.current = name;
+  };
+
+  const add = () => {
+    const key = newId();
+    // İlk adım çoğunlukla etkinliğin başlangıcıdır; saati hazır gelir, metinden başlanır.
+    const time = steps.length ? "" : start;
+    onChange([...steps, { key, time, text: "" }]);
+    focus(stepName(key, time ? "text" : "time"));
+  };
+  const edit = (key: string, patch: Partial<DraftStep>) =>
+    onChange(
+      steps.map((s) => (s.key === key ? { ...s, ...patch } : s)),
+      key,
+    );
+  const remove = (i: number) => {
+    const next = steps.filter((_, j) => j !== i);
+    onChange(next, steps[i].key);
+    const after = next[i] ?? next[i - 1];
+    focus(after ? stepName(after.key, "time") : "program-add");
+  };
+
+  return (
+    <fieldset ref={box} disabled={disabled} aria-describedby={hint}>
+      <legend className="text-sm font-medium">
+        Program <span className="font-normal text-muted">(isteğe bağlı)</span>
+      </legend>
+      <p id={hint} className="mt-1.5 text-sm text-muted">
+        Etkinlik sayfasında saatleriyle sıralanır. Saatler sırayla, en fazla {PROGRAM_MAX_STEPS} adım.
+      </p>
+
+      {steps.length > 0 && (
+        <>
+          {/* Dar ekranda metin kutusu alt satıra iner; sütun başlığı yerine her kutunun etiketi görünür */}
+          <div aria-hidden className="mt-4 grid grid-cols-[7rem_minmax(0,1fr)_3rem] gap-x-3 text-sm text-ink-2 max-sm:hidden">
+            <span>Saat</span>
+            <span>Ne olacak</span>
+          </div>
+          <ol className="mt-1.5 space-y-3">
+            {steps.map((s, i) => (
+              <li
+                key={s.key}
+                className="grid grid-cols-[7rem_minmax(0,1fr)_3rem] items-start gap-x-3 max-sm:gap-y-2 max-sm:border-b max-sm:border-line-2 max-sm:pb-3"
+              >
+                <TextField
+                  type="time"
+                  name={stepName(s.key, "time")}
+                  label={`${i + 1}. adımın saati`}
+                  hiddenLabel
+                  value={s.time}
+                  error={errors[s.key]?.time}
+                  onChange={(e) => edit(s.key, { time: e.target.value })}
+                />
+                <TextField
+                  name={stepName(s.key, "text")}
+                  label={`${i + 1}. adımda ne olacak`}
+                  hiddenLabel
+                  wrap="max-sm:order-last max-sm:col-span-3"
+                  maxLength={STEP_MAX_LENGTH}
+                  value={s.text}
+                  error={errors[s.key]?.text}
+                  onChange={(e) => edit(s.key, { text: e.target.value })}
+                />
+                {!disabled && (
+                  <button type="button" onClick={() => remove(i)} className={cx(btn("quiet"), "px-0 max-sm:col-start-3 max-sm:self-end")}>
+                    Sil<span className="sr-only">: {i + 1}. adım</span>
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      {!disabled && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" name="program-add" onClick={add} disabled={full} className={btn()}>
+            <Icon name="plus" className="mr-1.5 size-4" />
+            Adım ekle
+          </button>
+          {full && <p className="text-sm text-muted">{PROGRAM_MAX_STEPS} adımın hepsi kullanıldı.</p>}
+        </div>
+      )}
+      {disabled && !steps.length && <p className="mt-2 text-ink-2">Program eklenmemiş.</p>}
+    </fieldset>
+  );
+}
+
 /* Formun yanı: yazılanın özeti ve kayıt durumu */
 function EventSide({ event, v }: { event?: AdminEvent; v: EventDraft }) {
   const registered = event?.registrations.length ?? 0;
@@ -381,6 +534,7 @@ function EventSide({ event, v }: { event?: AdminEvent; v: EventDraft }) {
               ["Durum", event ? statusText(event) : "Yeni"],
               ["Tarih", v.date ? formatDate(v.date).long : "Seçilmedi"],
               ["Saat", v.start && v.end ? `${v.start}-${v.end}` : "Yazılmadı"],
+              ["Program", cleanProgram(v.program, v.start).length ? `${cleanProgram(v.program, v.start).length} adım` : "Yok"],
               ["Katılım", v.registrationRule === "OPEN" ? "Herkese açık" : "Üyelere özel"],
               ["Kontenjan", v.capacity ?? "Sınırsız"],
             ]}

@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PreviewSwitch } from "./preview-switch";
-import { AuthPrompt, useSession } from "./session";
+import { AuthPrompt, useNeedsVerification, useSession } from "./session";
+import { VerifyFirst } from "./verify-notice";
 import { ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
 import type { Club, Event } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 import { downloadIcs } from "@/lib/ics";
 
-type State = "open" | "registered" | "full" | "cancelled" | "membersOnly";
+type State = "open" | "registered" | "full" | "cancelled" | "membersOnly" | "unverified";
 
 function initialState(e: Event): State {
   if (e.cancelled) return "cancelled";
@@ -27,7 +28,15 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
   // Üyelere özel etkinlik: konumu üye görür, üye olmayan giriş yapmış kullanıcı kayıt olamaz (backend: blockedReason MEMBERS_ONLY).
   const isMember = loggedIn && (club.membership === "member" || club.membership === "admin");
   const blocked = Boolean(event.membersOnly) && loggedIn && !isMember && raw === "open";
-  const state: State = blocked ? "membersOnly" : !loggedIn && raw === "registered" ? "open" : raw;
+  // Backend'deki sıra: e-posta doğrulaması üyelik şartından önce bakılır (blockedReason EMAIL_NOT_VERIFIED).
+  const unverified = useNeedsVerification() && raw === "open";
+  const state: State = unverified
+    ? "unverified"
+    : blocked
+      ? "membersOnly"
+      : !loggedIn && raw === "registered"
+        ? "open"
+        : raw;
   // Konum üye olmayana sunucudan hiç gelmez (place yok); ziyaretçi önizlemesinde de gizlenir.
   const placeVisible = event.place !== undefined && (!event.membersOnly || isMember);
   const change = (s: State) => (!loggedIn && s === "registered" ? setPrompt(true) : setState(s));
@@ -107,7 +116,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
               </div>
             </section>
 
-            {event.program && (
+            {!!event.program?.length && (
               <section className="mt-10 max-w-prose">
                 <h2 className="flex items-center gap-3 text-2xl font-semibold">
                   <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-berry text-on-accent">
@@ -279,6 +288,7 @@ function MainAction({
         Kontenjan doldu
       </button>
     );
+  if (state === "unverified") return <VerifyFirst action="Etkinliğe kayıt olmak" compact={compact} />;
   if (state === "membersOnly")
     return compact ? (
       <Pill>Yalnızca üyeler</Pill>
