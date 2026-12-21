@@ -14,12 +14,15 @@ import {
 } from '../entities/event.entity.js';
 import {
   EVENT_CANCEL_REASON_MAX_LENGTH,
+  EventProgramStepDto,
+  IsEventBring,
   IsEventCapacity,
   IsEventDate,
   IsEventDescription,
   IsEventLocationText,
   IsEventLocationType,
   IsEventOnlineUrl,
+  IsEventProgram,
   IsEventRegistrationRule,
   IsEventTitle,
   trim,
@@ -42,6 +45,17 @@ export class CreateEventDto {
 
   @IsEventDescription()
   description: string;
+
+  /** "Yanına alman gerekenler". */
+  @IsOptional()
+  @SkipIfEmpty()
+  @IsEventBring()
+  bring?: string | null;
+
+  @IsOptional()
+  @SkipIfEmpty()
+  @IsEventProgram()
+  program?: EventProgramStepDto[] | null;
 
   @IsEventDate('Başlangıç')
   startsAt: Date;
@@ -87,8 +101,8 @@ export class CreateEventDto {
 
 /**
  * `PATCH /manage/:communitySlug/events/:id`: yalnızca gönderilen alanlar değişir.
- * Boş olabilen alanlar (`locationText`, `onlineUrl`, `capacity`, `registrationDeadline`)
- * `null` ile boşaltılır. Durum buradan değişmez: yayımla ve iptal ayrı uçlardır.
+ * Boş olabilen alanlar (`bring`, `program`, `locationText`, `onlineUrl`, `capacity`,
+ * `registrationDeadline`) `null` ile boşaltılır. Durum buradan değişmez: yayımla ve iptal ayrı uçlardır.
  */
 export class UpdateEventDto {
   @SkipIfNotSent()
@@ -98,6 +112,15 @@ export class UpdateEventDto {
   @SkipIfNotSent()
   @IsEventDescription()
   description?: string;
+
+  @SkipIfEmpty()
+  @IsEventBring()
+  bring?: string | null;
+
+  /** Gönderilen liste programın tamamının yerine geçer. */
+  @SkipIfEmpty()
+  @IsEventProgram()
+  program?: EventProgramStepDto[] | null;
 
   @SkipIfNotSent()
   @IsEventDate('Başlangıç')

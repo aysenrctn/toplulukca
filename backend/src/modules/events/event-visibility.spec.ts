@@ -90,22 +90,25 @@ describe('etkinlik görünürlüğü', () => {
     ).toBe('EVENT_CANCELLED');
   });
 
-  it('üyeye özel etkinliğin yeri yalnızca onaylı üyeye görünür', () => {
+  it('üyeye özel etkinliğin yeri yalnızca onaylı üyeye ve kayıtlıya görünür', () => {
     const membersOnly = {
       registrationRule: EventRegistrationRule.MembersOnly,
       locationText: 'Kültür Merkezi',
     };
-    expect(visibleLocationText(membersOnly, null)).toBeNull();
+    expect(visibleLocationText(membersOnly, null, false)).toBeNull();
     expect(
-      visibleLocationText(membersOnly, { membershipStatus: 'PENDING' }),
+      visibleLocationText(membersOnly, { membershipStatus: 'PENDING' }, false),
     ).toBeNull();
     expect(
-      visibleLocationText(membersOnly, { membershipStatus: 'APPROVED' }),
+      visibleLocationText(membersOnly, { membershipStatus: 'APPROVED' }, false),
     ).toBe('Kültür Merkezi');
+    // Etkinlik sonradan MEMBERS_ONLY yapıldıysa üye olmayan kayıtlı kişi yeri görür.
+    expect(visibleLocationText(membersOnly, null, true)).toBe('Kültür Merkezi');
     expect(
       visibleLocationText(
         { ...membersOnly, registrationRule: EventRegistrationRule.Open },
         null,
+        false,
       ),
     ).toBe('Kültür Merkezi');
   });

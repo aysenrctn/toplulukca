@@ -108,6 +108,8 @@ export class ManageEventsService {
       communityId,
       title: dto.title,
       description: dto.description,
+      bring: dto.bring ?? null,
+      program: dto.program ?? null,
       startsAt: dto.startsAt,
       endsAt: dto.endsAt,
       locationType: dto.locationType,
@@ -120,7 +122,11 @@ export class ManageEventsService {
       searchText: normalizeSearch(dto.title),
     });
     normalizeLocation(event);
-    assertDates(event, new Date());
+    const now = new Date();
+    assertDates(event, now);
+    if (event.status === EventStatus.Published) {
+      assertPublishable(event, now);
+    }
 
     const saved = await this.insertWithUniqueSlug(event);
     return toManagedEventResponse(saved, 0);
@@ -129,7 +135,7 @@ export class ManageEventsService {
   /**
    * Yalnızca gönderilen alanlar değişir. Yayımlanmış etkinlikte tarih, saat ya da yer
    * değişirse kayıtlı herkese `EVENT_UPDATED` bildirimi aynı transaction'da yazılır;
-   * başlık, açıklama ya da kontenjan değişikliği bildirim üretmez. Slug değişmez.
+   * başlık, açıklama, program ya da kontenjan değişikliği bildirim üretmez. Slug değişmez.
    */
   async update(
     communityId: string,
@@ -183,7 +189,11 @@ export class ManageEventsService {
       if (event.status === EventStatus.Published) {
         return this.toResponse(tx, event);
       }
-      assertEditable(event, new Date());
+      const now = new Date();
+      assertEditable(event, now);
+      // Tarihi geçmiş taslak önce düzeltilir: yayımlanınca kimse kayıt olamazdı.
+      assertDates(event, now);
+      assertPublishable(event, now);
 
       event.status = EventStatus.Published;
       return this.toResponse(tx, await tx.save(event));
@@ -310,7 +320,11 @@ function randomSuffix(): string {
   ).join('');
 }
 
-/** Başlamış ya da iptal edilmiş etkinlik değiştirilemez (plan 7.7). */
+/**
+ * İptal edilmiş ya da başlamış yayımlanmış etkinlik değiştirilemez (plan 7.7). Taslak
+ * hariç: başlangıcı geçmiş taslak yeni tarihle düzeltilebilir; yeni tarihin gelecekte
+ * olmasını `assertDates` denetler.
+ */
 function assertEditable(event: Event, now: Date): void {
   if (event.status === EventStatus.Cancelled) {
     throw new AppException(
@@ -319,7 +333,7 @@ function assertEditable(event: Event, now: Date): void {
       HttpStatus.CONFLICT,
     );
   }
-  if (event.startsAt <= now) {
+  if (event.status === EventStatus.Published && event.startsAt <= now) {
     throw new AppException(
       ErrorCode.EventNotEditable,
       'Başlamış ya da geçmiş etkinlik değiştirilemez.',
@@ -347,6 +361,17 @@ function assertDates(event: Event, now: Date): void {
     event.registrationDeadline > event.startsAt
   ) {
     throw invalid('Son kayıt tarihi etkinliğin başlangıcından sonra olamaz.');
+  }
+}
+
+/** Son kayıt anı geçmişse etkinlik yayımlanamaz: sayfası baştan "kayıt kapalı" olurdu. */
+function assertPublishable(event: Event, now: Date): void {
+  if (event.registrationDeadline !== null && event.registrationDeadline < now) {
+    throw new AppException(
+      ErrorCode.InvalidDateRange,
+      'Son kayıt tarihi geçmiş; yayımlamadan önce düzelt.',
+      HttpStatus.BAD_REQUEST,
+    );
   }
 }
 

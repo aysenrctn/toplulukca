@@ -206,6 +206,179 @@ describe('Etkinlikler (US-02, US-07)', () => {
     });
   });
 
+  describe('yönetim: program ve yanına alınacaklar', () => {
+    const program = [
+      { time: '09:30', text: 'Karşılama' },
+      { time: '10:00', text: 'Atölye' },
+    ];
+
+    it('oluşturur; yönetimde ve üyelere özel etkinliğin herkese açık sayfasında döner', async () => {
+      const { community, cookie } = await communityWithAdmin();
+
+      const created = await http()
+        .post(`/api/v1/manage/${community.slug}/events`)
+        .set('Cookie', cookie)
+        .send({
+          ...validBody(),
+          status: EventStatus.Published,
+          registrationRule: EventRegistrationRule.MembersOnly,
+          bring: '  Bilgisayar, şarj aleti  ',
+          program: [{ time: '09:30', text: '  Karşılama ' }, program[1]],
+        })
+        .expect(201);
+      const body = created.body as ManagedEventResponse;
+      expect(body).toMatchObject({ bring: 'Bilgisayar, şarj aleti', program });
+
+      const managed = await http()
+        .get(`/api/v1/manage/${community.slug}/events/${body.id}`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(managed.body).toMatchObject({
+        bring: 'Bilgisayar, şarj aleti',
+        program,
+      });
+      const page = await http().get(`/api/v1/events/${body.slug}`).expect(200);
+      expect(page.body).toMatchObject({
+        bring: 'Bilgisayar, şarj aleti',
+        program,
+      });
+
+      const list = await http().get('/api/v1/events').expect(200);
+      const [item] = (list.body as Paginated<EventListItemResponse>).items;
+      expect(item).not.toHaveProperty('program');
+      expect(item).not.toHaveProperty('bring');
+    });
+
+    it('gönderilmezse, boş metin ya da boş liste gönderilirse null olur', async () => {
+      const { community, cookie } = await communityWithAdmin();
+
+      for (const fields of [{}, { bring: '  ', program: [] }]) {
+        const response = await http()
+          .post(`/api/v1/manage/${community.slug}/events`)
+          .set('Cookie', cookie)
+          .send({ ...validBody(), ...fields })
+          .expect(201);
+        expect(response.body).toMatchObject({ bring: null, program: null });
+      }
+    });
+
+    it('PATCH: gönderilmeyen alan korunur, null siler; bildirim üretmez', async () => {
+      const { community, cookie } = await communityWithAdmin();
+      const event = await createEvent(ds(), community.id, {
+        bring: 'Su',
+        program,
+      });
+      await register(event.id, (await verifiedUser()).id);
+      const patch = async (body: object) =>
+        (
+          await http()
+            .patch(`/api/v1/manage/${community.slug}/events/${event.id}`)
+            .set('Cookie', cookie)
+            .send(body)
+            .expect(200)
+        ).body as ManagedEventResponse;
+
+      expect(await patch({ title: 'Yeni başlık' })).toMatchObject({
+        bring: 'Su',
+        program,
+      });
+      const next = [{ time: '11:00', text: 'Tek adım' }];
+      expect(await patch({ program: next, bring: 'Defter' })).toMatchObject({
+        bring: 'Defter',
+        program: next,
+      });
+      expect(await patch({ program: null, bring: null })).toMatchObject({
+        bring: null,
+        program: null,
+      });
+      expect(await ds().getRepository(Notification).count()).toBe(0);
+    });
+
+    it('sınırlar dahil: 20 adım, 120 ve 200 karakter kabul edilir', async () => {
+      const { community, cookie } = await communityWithAdmin();
+
+      await http()
+        .post(`/api/v1/manage/${community.slug}/events`)
+        .set('Cookie', cookie)
+        .send({
+          ...validBody(),
+          bring: 'a'.repeat(200),
+          program: Array.from({ length: 20 }, (_, i) => ({
+            time: `${String(i).padStart(2, '0')}:00`,
+            text: 'a'.repeat(120),
+          })),
+        })
+        .expect(201);
+    });
+
+    it.each<[string, object]>([
+      ['bring 201 karakter', { bring: 'a'.repeat(201) }],
+      ['bring kontrol karakteri', { bring: 'a\u0000b' }],
+      ['bring metin değil', { bring: 5 }],
+      ['program liste değil', { program: { time: '09:00', text: 'a' } }],
+      ['program adımı null', { program: [null] }],
+      ['program adımı metin', { program: ['09:00'] }],
+      ['saat biçimi 9:00', { program: [{ time: '9:00', text: 'a' }] }],
+      ['saat 24:00', { program: [{ time: '24:00', text: 'a' }] }],
+      ['saat yok', { program: [{ text: 'a' }] }],
+      ['metin boş', { program: [{ time: '09:00', text: '  ' }] }],
+      [
+        'metin 121 karakter',
+        { program: [{ time: '09:00', text: 'a'.repeat(121) }] },
+      ],
+      [
+        'metinde kontrol karakteri',
+        { program: [{ time: '09:00', text: 'a\u0000b' }] },
+      ],
+      ['fazladan alan', { program: [{ time: '09:00', text: 'a', x: 1 }] }],
+      [
+        'eşit saat',
+        {
+          program: [
+            { time: '09:00', text: 'a' },
+            { time: '09:00', text: 'b' },
+          ],
+        },
+      ],
+      ['azalan saat', { program: [...program].reverse() }],
+      [
+        '21 adım',
+        {
+          program: Array.from({ length: 21 }, (_, i) => ({
+            time: `${String(i).padStart(2, '0')}:00`,
+            text: 'a',
+          })),
+        },
+      ],
+    ])('%s: 400 VALIDATION_ERROR', async (_case, fields) => {
+      const { community, cookie } = await communityWithAdmin();
+
+      const response = await http()
+        .post(`/api/v1/manage/${community.slug}/events`)
+        .set('Cookie', cookie)
+        .send({ ...validBody(), ...fields })
+        .expect(400);
+      expect(response.body).toMatchObject({ code: 'VALIDATION_ERROR' });
+    });
+
+    it.each(['[]', '{}', 'null'])(
+      'veritabanı geçersiz programı reddeder: %s',
+      async (value) => {
+        const community = await createCommunity(ds());
+        const event = await createEvent(ds(), community.id);
+
+        await expectDbError(
+          ds().query(`UPDATE events SET program = $2::jsonb WHERE id = $1`, [
+            event.id,
+            value,
+          ]),
+          PgErrorCode.CheckViolation,
+          'CHK_events_program_steps',
+        );
+      },
+    );
+  });
+
   describe('yönetim: yetki ve topluluk ayrımı', () => {
     it('EVENTS izni olmayan yönetici 403, yönetici olmayan 404 alır', async () => {
       const { community, cookie } = await communityWithAdmin([
@@ -344,6 +517,45 @@ describe('Etkinlikler (US-02, US-07)', () => {
       }
     });
 
+    it('başlangıcı geçmiş taslak yeni tarihle düzeltilip yayımlanabilir', async () => {
+      const { community, cookie } = await communityWithAdmin();
+      const draft = await createEvent(ds(), community.id, {
+        status: EventStatus.Draft,
+        startsAt: hours(-24),
+        endsAt: hours(-22),
+      });
+      const base = `/api/v1/manage/${community.slug}/events/${draft.id}`;
+
+      // Düzeltilmeden yayımlanamaz.
+      const early = await http()
+        .post(`${base}/publish`)
+        .set('Cookie', cookie)
+        .expect(400);
+      expect(early.body).toMatchObject({ code: 'INVALID_DATE_RANGE' });
+
+      // Taslağın başka alanı da değişebilir, ama tarih geçmişte kalamaz.
+      const stillPast = await http()
+        .patch(base)
+        .set('Cookie', cookie)
+        .send({ title: 'Yeni başlık' })
+        .expect(400);
+      expect(stillPast.body).toMatchObject({ code: 'INVALID_DATE_RANGE' });
+
+      await http()
+        .patch(base)
+        .set('Cookie', cookie)
+        .send({
+          startsAt: hours(24).toISOString(),
+          endsAt: hours(26).toISOString(),
+        })
+        .expect(200);
+      const published = await http()
+        .post(`${base}/publish`)
+        .set('Cookie', cookie)
+        .expect(200);
+      expect(published.body).toMatchObject({ status: EventStatus.Published });
+    });
+
     it('türü çevrim içine çevrilince eski adres silinir', async () => {
       const { community, cookie } = await communityWithAdmin();
       const event = await createEvent(ds(), community.id);
@@ -439,6 +651,38 @@ describe('Etkinlikler (US-02, US-07)', () => {
       expect((await publish()).body).toMatchObject({
         status: EventStatus.Published,
       });
+    });
+
+    it('son kayıt tarihi geçmiş etkinlik yayımlanamaz: 400 INVALID_DATE_RANGE', async () => {
+      const { community, cookie } = await communityWithAdmin();
+      const draft = await createEvent(ds(), community.id, {
+        status: EventStatus.Draft,
+        registrationDeadline: hours(-1),
+      });
+
+      const publish = await http()
+        .post(`/api/v1/manage/${community.slug}/events/${draft.id}/publish`)
+        .set('Cookie', cookie)
+        .expect(400);
+      expect(publish.body).toMatchObject({ code: 'INVALID_DATE_RANGE' });
+
+      const create = await http()
+        .post(`/api/v1/manage/${community.slug}/events`)
+        .set('Cookie', cookie)
+        .send({
+          ...validBody(),
+          status: EventStatus.Published,
+          registrationDeadline: hours(-1).toISOString(),
+        })
+        .expect(400);
+      expect(create.body).toMatchObject({ code: 'INVALID_DATE_RANGE' });
+
+      // Taslak olarak kaydedilebilir; yönetici sonra düzeltir.
+      await http()
+        .post(`/api/v1/manage/${community.slug}/events`)
+        .set('Cookie', cookie)
+        .send({ ...validBody(), registrationDeadline: hours(-1).toISOString() })
+        .expect(201);
     });
 
     it('iptal: etkinlik silinmez, cancelled_at dolar, kayıtlılara bildirim yazılır (12.2 #12)', async () => {
@@ -898,6 +1142,57 @@ describe('Etkinlikler (US-02, US-07)', () => {
       expect(ics.text).not.toContain('LOCATION');
       expect(ics.text).not.toContain('Gizli Adres');
     });
+
+    it('etkinlik sonradan MEMBERS_ONLY yapılırsa üye olmayan kayıtlı kişi yeri görmeye devam eder', async () => {
+      const { community, cookie: adminCookie } = await communityWithAdmin();
+      const event = await createEvent(ds(), community.id, {
+        locationText: 'Kültür Merkezi',
+      });
+      const attendee = await verifiedUser();
+      const stranger = await verifiedUser();
+      await register(event.id, attendee.id);
+
+      await http()
+        .patch(`/api/v1/manage/${community.slug}/events/${event.id}`)
+        .set('Cookie', adminCookie)
+        .send({ registrationRule: EventRegistrationRule.MembersOnly })
+        .expect(200);
+
+      const locations = async (user: User) => {
+        const cookie = await sessionCookie(testApp.app, user);
+        const get = async (path: string) =>
+          (await http().get(path).set('Cookie', cookie).expect(200)).body as
+            EventResponse | Paginated<EventListItemResponse>;
+        const single = (await get(
+          `/api/v1/events/${event.slug}`,
+        )) as EventResponse;
+        const discover = (await get(
+          '/api/v1/events',
+        )) as Paginated<EventListItemResponse>;
+        const communityList = (await get(
+          `/api/v1/communities/${community.slug}/events`,
+        )) as Paginated<EventListItemResponse>;
+        return [
+          single.locationText,
+          discover.items[0].locationText,
+          communityList.items[0].locationText,
+        ];
+      };
+
+      expect(await locations(attendee)).toEqual([
+        'Kültür Merkezi',
+        'Kültür Merkezi',
+        'Kültür Merkezi',
+      ]);
+      expect(await locations(stranger)).toEqual([null, null, null]);
+
+      // Dosya kişiye göre değişmez: kayıtlı kişi için de yer yazılmaz.
+      const ics = await http()
+        .get(`/api/v1/events/${event.slug}/calendar.ics`)
+        .set('Cookie', await sessionCookie(testApp.app, attendee))
+        .expect(200);
+      expect(ics.text).not.toContain('Kültür Merkezi');
+    });
   });
 
   describe('takvim dosyası (.ics)', () => {
@@ -930,6 +1225,38 @@ describe('Etkinlikler (US-02, US-07)', () => {
         `LOCATION:Çevrim içi – http://localhost:3001/e/${event.slug}`,
       );
       expect(text).not.toContain('gizli-oda');
+    });
+
+    it('tarih değişince SEQUENCE artar, UID aynı kalır', async () => {
+      const { community, cookie } = await communityWithAdmin();
+      const event = await createEvent(ds(), community.id);
+      const sequenceOf = async () => {
+        const text = (
+          await http()
+            .get(`/api/v1/events/${event.slug}/calendar.ics`)
+            .expect(200)
+        ).text;
+        expect(text).toContain(`UID:${event.id}@toplulukca\r\n`);
+        return Number(/\r\nSEQUENCE:(\d+)\r\n/.exec(text)?.[1]);
+      };
+
+      // SEQUENCE saniye çözünürlüğünde: aynı saniyedeki iki yazımı ayırmak için geri al.
+      await ds().query(
+        `UPDATE events SET updated_at = updated_at - interval '5 seconds' WHERE id = $1`,
+        [event.id],
+      );
+      const older = await sequenceOf();
+      await http()
+        .patch(`/api/v1/manage/${community.slug}/events/${event.id}`)
+        .set('Cookie', cookie)
+        .send({
+          startsAt: hours(30).toISOString(),
+          endsAt: hours(32).toISOString(),
+        })
+        .expect(200);
+      const after = await sequenceOf();
+
+      expect(after).toBeGreaterThan(older);
     });
 
     it('iptal edilen etkinlikte STATUS:CANCELLED; taslakta 404 (12.2 #18)', async () => {

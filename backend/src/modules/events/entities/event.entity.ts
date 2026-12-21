@@ -9,6 +9,10 @@ import {
 } from 'typeorm';
 import { AppBaseEntity } from '../../../common/entities/app-base.entity.js';
 import { Community } from '../../communities/entities/community.entity.js';
+import {
+  EVENT_PROGRAM_MAX_STEPS,
+  type EventProgramStep,
+} from '../event-program.js';
 
 export enum EventLocationType {
   InPerson = 'IN_PERSON',
@@ -46,6 +50,11 @@ export enum EventStatus {
   'CHK_events_cancelled_at',
   `"status" <> 'CANCELLED' OR "cancelled_at" IS NOT NULL`,
 )
+// Karar #24: boş program `null` tutulur; adım sayısı veritabanında da korunur.
+@Check(
+  'CHK_events_program_steps',
+  `CASE WHEN "program" IS NULL THEN true WHEN jsonb_typeof("program") = 'array' THEN jsonb_array_length("program") BETWEEN 1 AND ${EVENT_PROGRAM_MAX_STEPS} ELSE false END`,
+)
 export class Event extends AppBaseEntity {
   @Column({ type: 'uuid' })
   communityId: string;
@@ -63,6 +72,14 @@ export class Event extends AppBaseEntity {
 
   @Column({ type: 'text' })
   description: string;
+
+  /** "Yanına alman gerekenler"; boş olabilir. */
+  @Column({ type: 'text', nullable: true })
+  bring: string | null;
+
+  /** Saatleri kesin artan adımlar; program yoksa `null` (boş liste tutulmaz). */
+  @Column({ type: 'jsonb', nullable: true })
+  program: EventProgramStep[] | null;
 
   @Column({ type: 'timestamptz' })
   startsAt: Date;

@@ -3,6 +3,7 @@ import {
   escapeIcsText,
   foldIcsLine,
   formatIcsDate,
+  icsSequence,
   type IcsEvent,
 } from './ics.js';
 
@@ -10,6 +11,7 @@ describe('iCalendar yardımcısı', () => {
   const event: IcsEvent = {
     uid: '4b0c2a1e-0000-4000-8000-000000000001@toplulukca',
     stamp: new Date('2026-12-10T09:00:00.000Z'),
+    sequence: 1796893200,
     startsAt: new Date('2026-12-20T15:00:00.000Z'),
     endsAt: new Date('2026-12-20T17:30:00.000Z'),
     summary: 'Açık Kaynak Günü; katkı, kod',
@@ -57,6 +59,7 @@ describe('iCalendar yardımcısı', () => {
     expect(ics).toContain('DESCRIPTION:Birinci satır\\nİkinci satır\r\n');
     expect(ics).toContain('LOCATION:Çarşı Mah. Kültür Merkezi\r\n');
     expect(ics).toContain('STATUS:CONFIRMED\r\n');
+    expect(ics).toContain('SEQUENCE:1796893200\r\n');
     expect(ics.replace(/\r\n/g, '')).not.toMatch(/[\r\n]/);
   });
 
@@ -65,5 +68,15 @@ describe('iCalendar yardımcısı', () => {
 
     expect(ics).not.toContain('LOCATION');
     expect(ics).toContain('STATUS:CANCELLED\r\n');
+  });
+
+  it('SEQUENCE son güncellenme anından türer ve her değişiklikte artar', () => {
+    const first = icsSequence(new Date('2026-12-10T09:00:00.900Z'));
+    const later = icsSequence(new Date('2026-12-10T09:00:01.000Z'));
+
+    expect(Number.isInteger(first)).toBe(true);
+    expect(later).toBeGreaterThan(first);
+    // RFC 5545 INTEGER: 32 bitlik işaretli tamsayıya sığmalı.
+    expect(first).toBeLessThanOrEqual(2 ** 31 - 1);
   });
 });

@@ -318,6 +318,8 @@ Tabloyu ekleyen migration, o an yönetici olan (`APPROVED` + `ADMIN`) bütün ü
 | community_id | FK | |
 | slug | text, benzersiz | Başlıktan üretilir + kısa rastgele ek |
 | title, description | text | |
+| bring | text, boş olabilir | "Yanına alman gerekenler"; en fazla 200 karakter (karar #24) |
+| program | jsonb, boş olabilir | `[{ "time": "HH:MM", "text": "..." }]`; 1–20 adım (`CHK_events_program_steps`), program yoksa `null` (karar #24) |
 | starts_at, ends_at | timestamptz | `ends_at > starts_at` |
 | location_type | enum | `IN_PERSON`, `ONLINE` |
 | location_text | text, boş olabilir | Yüz yüze ise zorunlu |
@@ -436,7 +438,7 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `LAST_ADMIN_CANNOT_LEAVE` | 409 | Topluluğun son yöneticisi ayrılmak ya da hesabını silmek istedi |
 | `LAST_ADMIN_CANNOT_BE_REMOVED` | 409 | Platform yöneticisi son yöneticinin yetkisini almak istedi |
 | `LAST_ADMIN_MANAGER` | 409 | `ADMINS` iznine sahip son yönetici bu izni bırakmak, yöneticilikten ayrılmak ya da topluluktan çıkmak istedi (bkz. 3.4) |
-| `EVENT_NOT_EDITABLE` | 409 | Başlamış ya da iptal edilmiş etkinlik güncellenmek istendi |
+| `EVENT_NOT_EDITABLE` | 409 | Başlamış yayımlanmış ya da iptal edilmiş etkinlik güncellenmek istendi |
 | `CAPACITY_BELOW_REGISTRATIONS` | 409 | Kapasite mevcut kayıt sayısının altına düşürülmek istendi |
 | `EVENT_NOT_OPEN` | 409 | Yayımlanmamış ya da iptal edilmiş etkinliğe kayıt |
 | `REGISTRATION_CLOSED` | 409 | Etkinlik başlamış ya da son kayıt tarihi geçmiş |
@@ -702,14 +704,18 @@ Kurallar:
 - Yönetim uçlarının hepsi `EVENTS` izni ister. Etkinlik `id` **ve** topluluk kimliğiyle aranır; başka topluluğun etkinliği ya da biçimi bozuk kimlik `404` döner.
 - Slug başlıktan + 4 karakterlik rastgele ekten üretilir ve başlık değişse de **değişmez** (paylaşılmış bağlantı bozulmasın).
 - Yüz yüze etkinlikte `locationText`, çevrim içi etkinlikte `onlineUrl` (yalnızca `https://`) zorunludur; eksikse `400 VALIDATION_ERROR`. Diğer türün alanı boşaltılır.
-- Yayımlama: yalnızca taslak, başlamamış etkinlik; zaten yayımlanmışsa değişiklik yapmadan döner.
+- `bring` ("Yanına alman gerekenler") ve `program` isteğe bağlıdır; oluştururken ve güncellerken gönderilebilir, `PATCH`'te `null` ile silinir. Kurallar (aksi `400 VALIDATION_ERROR`):
+  - `bring`: tek satır, en fazla 200 karakter; boş metin `null` olur.
+  - `program`: en fazla 20 adım; `time` 24 saat biçiminde `HH:MM` ve **kesin artan** (eşit saat reddedilir), `text` 1–120 karakter. Gönderilen liste programın tamamının yerine geçer; boş liste `null` olur. Saatler etkinliğin yerel saatidir (Europe/Istanbul) ve etkinliğin başlangıç-bitişiyle karşılaştırılmaz.
+  - Açıklama gibi herkese açıktır (`MEMBERS_ONLY` etkinlikte de): `GET /events/:slug` ve yönetim yanıtlarında döner, liste öğelerinde dönmez. `search_text`'e girmez.
+- Yayımlama: yalnızca taslak; başlangıcı geçmişse ya da son kayıt anı geçmişse `400 INVALID_DATE_RANGE` (önce düzeltilir). Oluştururken `status: PUBLISHED` gönderilirse aynı kontrol yapılır. Zaten yayımlanmışsa değişiklik yapmadan döner.
 - İptal: yalnızca yayımlanmış, başlamamış etkinlik (taslak iptal edilemez, `EVENT_NOT_EDITABLE`). `cancelled_at` her zaman doldurulur; veritabanı da denetler (`CHK_events_cancelled_at`). İsteğe bağlı gerekçe (`reason`, en fazla 500 karakter) etkinlik sayfasında görünür. Zaten iptal edilmişse değişiklik yapmadan döner, bildirim ikinci kez gitmez.
 - İptal edilince kayıtlı herkese `EVENT_CANCELLED` bildirimi oluşturulur.
-- Yayımlanmış etkinlikte **tarih, saat ya da yer** (yer türü, adres, çevrim içi bağlantı) gerçekten değişirse kayıtlı herkese `EVENT_UPDATED` bildirimi oluşturulur; aynı değeri yeniden göndermek değişiklik sayılmaz. Başlık, açıklama ya da kontenjan değişikliği bildirim üretmez. Bildirim, değişiklikle aynı transaction'da yazılır.
+- Yayımlanmış etkinlikte **tarih, saat ya da yer** (yer türü, adres, çevrim içi bağlantı) gerçekten değişirse kayıtlı herkese `EVENT_UPDATED` bildirimi oluşturulur; aynı değeri yeniden göndermek değişiklik sayılmaz. Başlık, açıklama, program, "yanına al" ya da kontenjan değişikliği bildirim üretmez. Bildirim, değişiklikle aynı transaction'da yazılır.
 - Kapasite, mevcut aktif kayıt sayısının altına düşürülemez (`CAPACITY_BELOW_REGISTRATIONS`); kayıt sayısına **eşit** bir değere düşürülebilir. Kontrol, kayıtla aynı satır kilidi altında yapılır; böylece aynı anda gelen bir kayıt kuralı bozamaz.
-- Başlamış ya da iptal edilmiş etkinlik güncellenemez (`EVENT_NOT_EDITABLE`).
+- Başlamış yayımlanmış ya da iptal edilmiş etkinlik güncellenemez (`EVENT_NOT_EDITABLE`). Taslak hariç: başlangıcı geçmiş taslak yeni tarihle düzeltilebilir; yeni başlangıç her güncellemede gelecekte olmalı (`INVALID_DATE_RANGE`).
 - `onlineUrl` yalnızca kayıtlı kullanıcıya ve yöneticiye döner.
-- **`MEMBERS_ONLY` etkinliğin yeri** (`locationText`) yalnızca o topluluğun onaylı üyelerine ve yöneticilerine döner (karar #4). Üye olmayana ve ziyaretçiye alan `null` döner; tekil yanıt, bütün listeler ve `.ics` dosyası için aynıdır. Gizleme frontend'e bırakılmaz: alan yanıta hiç yazılmaz.
+- **`MEMBERS_ONLY` etkinliğin yeri** (`locationText`) yalnızca o topluluğun onaylı üyelerine, yöneticilerine ve etkinliğe kayıtlı kişiye döner (karar #4). Kayıtlı kişi kuralı, etkinlik sonradan `MEMBERS_ONLY` yapıldığında üye olmayan kayıtlının nereye gideceğini bilmesi içindir (karar, 19 Aralık 2026, PR #28). Diğer üye olmayana ve ziyaretçiye alan `null` döner; tekil yanıt ve bütün listeler için aynıdır. Kişiye göre değişmeyen `.ics` dosyasına `MEMBERS_ONLY` etkinliğin yeri hiç yazılmaz. Gizleme frontend'e bırakılmaz: alan yanıta hiç yazılmaz.
 
 Tarih aralığıyla listeleme (ajanda):
 - `from` ve `to` **birlikte** verilir; ikisi de UTC zaman damgasıdır (`2026-12-14T00:00:00Z`). Hafta ya da günün nerede başladığına API karışmaz; yalnızca verilen aralığa bakar.
@@ -733,7 +739,8 @@ Takvime ekleme (.ics) kuralları:
 - Yalnızca `PUBLISHED` ve `CANCELLED` etkinlikler için döner; `DRAFT` için `404`.
 - Yanıt `Content-Type: text/calendar; charset=utf-8` ve `Content-Disposition: attachment; filename="<slug>.ics"` başlıklarıyla döner.
 - Dosyada tek bir `VEVENT` bulunur: `UID` (etkinlik kimliğinden üretilir, hiç değişmez), `DTSTAMP`, `DTSTART` ve `DTEND` (**UTC**, `Z` ile), `SUMMARY`, `DESCRIPTION`, `LOCATION`, `URL` (etkinlik sayfası: `APP_URL` + `/e/:slug`). İptal edilmiş etkinlikte `STATUS:CANCELLED`.
-- `MEMBERS_ONLY` etkinlikte `LOCATION` satırına yer yazılmaz; dosya herkese açıktır.
+- `MEMBERS_ONLY` etkinlikte `LOCATION` satırına yer yazılmaz; dosya herkese açıktır ve kişiye göre değişmez.
+- `UID` etkinlik kimliğinden üretilir ve değişmez; `SEQUENCE` son güncellenme anıdır (Unix saniyesi), her değişiklikte artar. Takvim uygulaması yeniden içe aktarılan dosyadaki tarih değişikliğini ve `STATUS:CANCELLED`'ı böylece uygular.
 - **`onlineUrl` dosyaya yazılmaz.** Dosya herkese açık olduğu için çevrim içi etkinlikte konum olarak "Çevrim içi" ve etkinlik sayfasının adresi yer alır; bağlantıyı kayıtlı kullanıcı sayfadan görür.
 - Metin alanları iCalendar kurallarına göre kaçışlanır (virgül, noktalı virgül, satır sonu), satırlar `CRLF` ile biter ve uzun satırlar katlanır. Bunu elle yazmak yerine küçük bir yardımcı fonksiyonda toplayın ya da hazır bir kütüphane kullanın; Türkçe karakterler bozulmamalı.
 - "Google Takvim'e ekle" bağlantısı backend gerektirmez; API'de bunun için ayrı bir endpoint yoktur.
@@ -1236,6 +1243,7 @@ Karara bağlanan maddelerde son sütun **Karar** ile başlar. Madde numaraları 
 | 21 | İzni veren yönetici topluluktan ayrılırsa verdiği izinleri kim geri alır | Proje yürütücüleri + backend | **Karar (13 Aralık 2026):** `ADMINS` iznine sahip başka bir yönetici; o da yoksa platform yöneticisi. Ayrıntılar 3.4'te |
 | 22 | Kullanıcıya hitap: "sen" mi, "siz" mi (backend "siz", frontend "sen" diyordu) | Proje yürütücüleri | **Karar (13 Aralık 2026):** "Sen". Backend mesajları ve e-postalar buna göre yazılır (bölüm 6) |
 | 23 | Etkinlik sayfasında kontenjan ve katılımcı sayısı görünecek mi | Proje yürütücüleri | **Karar (13 Aralık 2026):** Hayır; yalnızca "X yer kaldı" görünür (`remainingSpots`, sınırsızsa `null`). Kontenjan ve kayıtlı sayısı yalnızca yönetim yanıtlarında döner. Ayrıntılar 14.2'de |
+| 24 | "Yanına alman gerekenler" ve "Program" ayrı alan mı, açıklamanın içinde mi | Proje yürütücüleri | **Karar (18 Aralık 2026, PR #28):** Ayrı alanlar: `bring` ve `program`. Ayrıntılar 5.6 ve 7.7'de |
 
 ### 13.1 Verilen kararların plana etkisi
 

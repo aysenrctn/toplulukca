@@ -6,6 +6,7 @@ import type {
   EventRegistrationRule,
   EventStatus,
 } from '../entities/event.entity.js';
+import type { EventProgramStep } from '../event-program.js';
 
 /**
  * Etkinlik yanıtları (plan 7.7, 14.2, 14.3).
@@ -65,6 +66,8 @@ export interface EventViewerResponse {
 /** `GET /events/:slug`. Oturum olmasa da `viewer` döner (`LOGIN_REQUIRED`). */
 export interface EventResponse extends Omit<EventListItemResponse, 'viewer'> {
   description: string;
+  bring: string | null;
+  program: EventProgramStep[] | null;
   /** Yalnızca kayıtlı kullanıcıya ve topluluğun yöneticisine dolu döner. */
   onlineUrl: string | null;
   registrationDeadline: Date | null;
@@ -79,6 +82,8 @@ export interface ManagedEventResponse {
   slug: string;
   title: string;
   description: string;
+  bring: string | null;
+  program: EventProgramStep[] | null;
   startsAt: Date;
   endsAt: Date;
   locationType: EventLocationType;
@@ -104,6 +109,8 @@ export function toManagedEventResponse(
     slug: event.slug,
     title: event.title,
     description: event.description,
+    bring: event.bring,
+    program: event.program,
     startsAt: event.startsAt,
     endsAt: event.endsAt,
     locationType: event.locationType,

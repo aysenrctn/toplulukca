@@ -46,7 +46,7 @@ import {
   visibleLocationText,
   visibleOnlineUrl,
 } from './event-visibility.js';
-import { buildIcs } from './ics.js';
+import { buildIcs, icsSequence } from './ics.js';
 
 /** Ajanda kipinde en uzun aralık (plan 7.7). */
 const AGENDA_MAX_DAYS = 31;
@@ -208,10 +208,12 @@ export class EventsService {
       slug: event.slug,
       title: event.title,
       description: event.description,
+      bring: event.bring,
+      program: event.program,
       startsAt: event.startsAt,
       endsAt: event.endsAt,
       locationType: event.locationType,
-      locationText: visibleLocationText(event, membership),
+      locationText: visibleLocationText(event, membership, isRegistered),
       onlineUrl: visibleOnlineUrl(event, membership, isRegistered),
       registrationRule: event.registrationRule,
       registrationDeadline: event.registrationDeadline,
@@ -246,7 +248,7 @@ export class EventsService {
     if (event.locationType === EventLocationType.Online) {
       location = `Çevrim içi – ${url}`;
     } else {
-      location = visibleLocationText(event, null);
+      location = visibleLocationText(event, null, false);
     }
 
     return {
@@ -254,6 +256,7 @@ export class EventsService {
       body: buildIcs({
         uid: `${event.id}@toplulukca`,
         stamp: event.updatedAt,
+        sequence: icsSequence(event.updatedAt),
         startsAt: event.startsAt,
         endsAt: event.endsAt,
         summary: event.title,
@@ -358,6 +361,7 @@ export class EventsService {
             locationText: row.location_text,
           },
           membership,
+          registered.has(row.id),
         ),
         registrationRule: row.registration_rule,
         status: row.status,

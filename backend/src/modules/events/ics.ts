@@ -9,6 +9,8 @@
 export interface IcsEvent {
   uid: string;
   stamp: Date;
+  /** Her değişiklikte artan sıra numarası; takvim uygulaması eski kopyanın üstüne yazar. */
+  sequence: number;
   startsAt: Date;
   endsAt: Date;
   summary: string;
@@ -20,6 +22,14 @@ export interface IcsEvent {
 }
 
 const MAX_LINE_BYTES = 75;
+
+/**
+ * `SEQUENCE` değeri: etkinliğin son güncellenme anı, saniye cinsinden. Ayrı bir sayaç
+ * tutmadan her değişiklikte büyür; RFC 5545 yalnızca artmasını ister.
+ */
+export function icsSequence(updatedAt: Date): number {
+  return Math.floor(updatedAt.getTime() / 1000);
+}
 
 /** `20261214T180000Z` */
 export function formatIcsDate(date: Date): string {
@@ -68,6 +78,7 @@ export function buildIcs(event: IcsEvent): string {
     'BEGIN:VEVENT',
     `UID:${event.uid}`,
     `DTSTAMP:${formatIcsDate(event.stamp)}`,
+    `SEQUENCE:${event.sequence}`,
     `DTSTART:${formatIcsDate(event.startsAt)}`,
     `DTEND:${formatIcsDate(event.endsAt)}`,
     `SUMMARY:${escapeIcsText(event.summary)}`,

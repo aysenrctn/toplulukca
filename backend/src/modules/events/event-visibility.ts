@@ -22,15 +22,22 @@ export const isApprovedMember = (
   membership: Pick<ViewerMembershipState, 'membershipStatus'> | null,
 ): boolean => membership?.membershipStatus === 'APPROVED';
 
-/** `MEMBERS_ONLY` etkinliğin yeri yalnızca topluluğun onaylı üyelerine görünür (karar #4). */
+/**
+ * `MEMBERS_ONLY` etkinliğin yeri yalnızca topluluğun onaylı üyelerine ve etkinliğe
+ * kayıtlı kişiye görünür (karar #4). Açık etkinlik sonradan `MEMBERS_ONLY` yapılırsa
+ * üye olmayan kayıtlı kişi nereye gideceğini görmeye devam eder.
+ */
 export function visibleLocationText(
   event: Pick<Event, 'registrationRule' | 'locationText'>,
   membership: Pick<ViewerMembershipState, 'membershipStatus'> | null,
+  isRegistered: boolean,
 ): string | null {
   if (event.registrationRule === EventRegistrationRule.Open) {
     return event.locationText;
   }
-  return isApprovedMember(membership) ? event.locationText : null;
+  return isRegistered || isApprovedMember(membership)
+    ? event.locationText
+    : null;
 }
 
 /** Çevrim içi bağlantı yalnızca kayıtlı kullanıcıya ve topluluğun yöneticisine görünür. */
