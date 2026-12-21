@@ -110,6 +110,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 | E-posta göndermek | Modüle `imports: [MailModule]`; `mail.send({ to, subject, template, data })` |
 | Bildirim oluşturmak (üyelik kararı, etkinlik iptali, yönetici izni) | Modüle `imports: [NotificationsModule]`; kararı yazdığın transaction'da `notifications.notifyMembershipDecision(manager, { userId, communityId, approved })` (diğerleri plan 8.1). E-postayı zamanlanmış iş sonra gönderir |
 | E-postaya site bağlantısı koymak | `src/config/app-links.ts` (`communityLink`, `eventLink`, ...) |
+| Etkinlik kaydı (7.8) yazarken | Etkinlik satırını yönetimle **aynı kilitle** al: `lock: { mode: 'for_no_key_update' }`; kontenjan ve iptal kontrolü bu kilide dayanır. Kayıt kuralları ve kimin neyi göreceği `src/modules/events/event-visibility.ts` içinde (`isRegistrationOpen`, `registrationBlockedReason`, `visibleLocationText`, `visibleOnlineUrl`) |
 | Uca özel istek sınırı (giriş, kayıt, şifre sıfırlama) | `@RateLimit('login')`; işaretsiz uçlara genel sınır kendiliğinden uygulanır |
 
 - Hata kodları `src/common/errors/error-codes.ts` dosyasındadır ve plandaki tabloyla (6.1) aynıdır. Yeni kod eklenirse ikisi birlikte güncellenir.
