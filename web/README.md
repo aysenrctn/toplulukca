@@ -4,7 +4,7 @@ Next.js (App Router) + TypeScript + Tailwind CSS 4.
 
 ```bash
 cd web
-npm install
+npm ci
 npm run dev      # http://localhost:3001 (backend 3000'de çalışır, APP_URL 3001 bekler)
 npm run build
 npm run lint

@@ -16,7 +16,7 @@ function simpleClub(c: Pick<Club, "slug" | "name" | "short" | "initials" | "tint
     requirement: "Açık başvuru.",
     frequency: "Haftada bir",
     room: "Öğrenci Merkezi",
-    questions: 1,
+    questions: [{ id: `${c.slug}-1`, text: "Bu toplulukta en çok neyle ilgilenmek istersin?" }],
     membership: "none",
   };
 }
@@ -40,7 +40,10 @@ export const clubs: Club[] = [
     requirement: "Bölüm ve sınıf fark etmez.",
     frequency: "Her perşembe 15:30",
     room: "Mühendislik Fakültesi, Z-12",
-    questions: 2,
+    questions: [
+      { id: "yazilim-bilisim-1", text: "Hangi bölümde ve kaçıncı sınıftasın?" },
+      { id: "yazilim-bilisim-2", text: "Daha önce kod yazdın mı? Yazdıysan hangi dille?" },
+    ],
     membership: "member",
   },
   {
@@ -58,7 +61,10 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru. Laboratuvar güvenliği eğitimi zorunlu.",
     frequency: "İki haftada bir",
     room: "Elektronik Laboratuvarı",
-    questions: 1,
+    questions: [
+      { id: "rb-1", text: "Robotiğin hangi alanı ilgini çekiyor?" },
+      { id: "rb-2", text: "Daha önce bir proje yaptın mı?" },
+    ],
     membership: "admin",
   },
   {
@@ -77,7 +83,11 @@ export const clubs: Club[] = [
     requirement: "Kontenjanlı. Başvurular yönetim kurulunca değerlendiriliyor.",
     frequency: "Cumartesi çekim turu",
     room: "Kültür Merkezi, 2. kat",
-    questions: 3,
+    questions: [
+      { id: "fotografcilik-1", text: "Ne ile çekiyorsun: fotoğraf makinesi mi, telefon mu?" },
+      { id: "fotografcilik-2", text: "En çok neyi çekmeyi seviyorsun?" },
+      { id: "fotografcilik-3", text: "Dönem sonu sergisinde yer almak ister misin?" },
+    ],
     membership: "pending",
     appliedAt: "2026-12-03",
   },
@@ -96,7 +106,10 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru. Kamplara katılmak için temel eğitim gerekli.",
     frequency: "Hafta sonları",
     room: "Spor Salonu yanı, topluluk odası",
-    questions: 2,
+    questions: [
+      { id: "dagcilik-1", text: "Daha önce kamp ya da doğa yürüyüşü yaptın mı?" },
+      { id: "dagcilik-2", text: "Hangi doğa etkinliklerine katılmak istersin?" },
+    ],
     membership: "none",
   },
   {
@@ -112,7 +125,7 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru.",
     frequency: "Ayda iki etkinlik",
     room: "Denizcilik Fakültesi",
-    questions: 0,
+    questions: [],
     membership: "none",
   },
   {
@@ -128,7 +141,9 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru.",
     frequency: "Kampanya dönemlerinde",
     room: "Öğrenci Merkezi",
-    questions: 1,
+    questions: [
+      { id: "toplum-gonulluleri-1", text: "Hangi gönüllülük alanı sana daha yakın?" },
+    ],
     membership: "none",
   },
   {
@@ -144,7 +159,10 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru.",
     frequency: "Ayda bir söyleşi",
     room: "İİBF, B-104",
-    questions: 2,
+    questions: [
+      { id: "girisimcilik-1", text: "Üzerinde düşündüğün bir iş fikri var mı?" },
+      { id: "girisimcilik-2", text: "Toplulukta hangi işte yer almak istersin?" },
+    ],
     membership: "none",
   },
   {
@@ -160,7 +178,11 @@ export const clubs: Club[] = [
     requirement: "Seçmeli. Kısa bir deneme konuşması isteniyor.",
     frequency: "Her salı",
     room: "Amfi 2",
-    questions: 3,
+    questions: [
+      { id: "munazara-1", text: "Daha önce münazara ya da sunum deneyimin oldu mu?" },
+      { id: "munazara-2", text: "Hangi konularda tartışmayı seversin?" },
+      { id: "munazara-3", text: "Haftalık antrenmanlara katılabilir misin?" },
+    ],
     membership: "rejected",
   },
   {
@@ -176,13 +198,15 @@ export const clubs: Club[] = [
     requirement: "Açık başvuru.",
     frequency: "Salı ve perşembe akşamları",
     room: "Kültür Merkezi sahnesi",
-    questions: 1,
+    questions: [
+      { id: "tiyatro-1", text: "Sahnede mi, sahne arkasında mı yer almak istersin?" },
+    ],
     membership: "none",
   },
   simpleClub({ slug: "siber-guvenlik", name: "Siber Güvenlik Topluluğu", short: "Siber Güvenlik", initials: "SG", tint: "lilac", category: "Teknoloji", members: 127, summary: "CTF yarışmaları ve güvenlik atölyeleri." }),
   simpleClub({ slug: "kitap", name: "Kitap Topluluğu", short: "Kitap Topluluğu", initials: "KT", tint: "peach", category: "Sanat ve kültür", members: 118, summary: "Ayda bir kitap, ayda bir buluşma." }),
   simpleClub({ slug: "yelken", name: "Yelken Topluluğu", short: "Yelken", initials: "YT", tint: "sage", category: "Spor ve doğa", members: 84, summary: "Marmara'da yelken eğitimi ve yarışlar." }),
-  { ...simpleClub({ slug: "satranc", name: "Satranç Topluluğu", short: "Satranç", initials: "ST", tint: "sage", category: "Spor ve doğa", members: 109, summary: "Haftalık turnuvalar ve başlangıç dersleri." }), membership: "admin" },
+  { ...simpleClub({ slug: "satranc", name: "Satranç Topluluğu", short: "Satranç", initials: "ST", tint: "sage", category: "Spor ve doğa", members: 109, summary: "Haftalık turnuvalar ve başlangıç dersleri." }), questions: [], membership: "admin" },
   simpleClub({ slug: "cevre", name: "Çevre Topluluğu", short: "Çevre", initials: "ÇT", tint: "coral", category: "Sosyal sorumluluk", members: 88, summary: "Sahil temizliği ve kampüste geri dönüşüm." }),
   simpleClub({ slug: "muzik", name: "Müzik Topluluğu", short: "Müzik", initials: "MT", tint: "peach", category: "Sanat ve kültür", members: 157, summary: "Kampüs konserleri ve enstrüman grupları." }),
 ];
@@ -419,7 +443,7 @@ export const notifications: MockNotification[] = [
   },
   {
     id: "n2",
-    text: "Münazara Topluluğu başvurun bu dönem kabul edilmedi.",
+    text: "Münazara Topluluğu başvurun kabul edilmedi. İstersen yeniden başvurabilirsin.",
     club: "munazara",
     href: "/k/munazara",
     date: "2026-12-08",
