@@ -447,6 +447,7 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
     const next = validateAnswers(questions, values);
     setErrors(next);
     const firstBad = questions.find((q) => next[q.id]);
@@ -510,7 +511,8 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
             <button type="button" onClick={onClose} className={buttonClass("ghost")}>
               Vazgeç
             </button>
-            <button type="submit" disabled={sending} aria-busy={sending} className={buttonClass("primary")}>
+            {/* disabled yerine aria-disabled: gönderilirken odak düğmede kalır */}
+            <button type="submit" aria-disabled={sending} aria-busy={sending} className={buttonClass("primary")}>
               {sending ? "Gönderiliyor…" : "Başvuruyu gönder"}
             </button>
           </div>
