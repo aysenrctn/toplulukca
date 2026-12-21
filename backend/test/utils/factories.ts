@@ -83,6 +83,8 @@ export function createEvent(
     locationText: 'Test salonu',
     status: EventStatus.Published,
     searchText: normalizeSearch(title),
+    // İptal edilen etkinlikte cancelled_at zorunlu (CHK_events_cancelled_at).
+    cancelledAt: overrides.status === EventStatus.Cancelled ? new Date() : null,
     ...overrides,
   });
 }
