@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventPhase, splitByDate } from "./events";
+import { cancelWarning, eventPhase, splitByDate } from "./events";
 
 const TODAY = "2026-12-10";
 
@@ -21,6 +21,14 @@ describe("eventPhase", () => {
 
   it("geçmiş etkinlikte kayıt gününe bakılmaz", () => {
     expect(eventPhase({ date: "2026-12-01", registrationDeadline: "2026-11-30" }, TODAY)).toBe("past");
+  });
+});
+
+describe("cancelWarning", () => {
+  it("son kayıt günü geçtiyse yeniden kayıt olunamayacağını, geçmediyse kontenjanı söyler", () => {
+    expect(cancelWarning({ date: "2026-12-16", registrationDeadline: "2026-12-09" }, TODAY)).toMatch(/^Kayıtlar kapandı/);
+    expect(cancelWarning({ date: "2026-12-16", registrationDeadline: TODAY }, TODAY)).toMatch(/Kontenjan dolarsa/);
+    expect(cancelWarning({ date: "2026-12-16" }, TODAY)).toMatch(/Kontenjan dolarsa/);
   });
 });
 

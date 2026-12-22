@@ -14,6 +14,13 @@ export function eventPhase(e: Pick<Event, "cancelled" | "date" | "registrationDe
   return "open";
 }
 
+/* Kayıt iptalinin sonucu: son kayıt günü geçtiyse kontenjan boş olsa da geri dönülemez. */
+export function cancelWarning(e: Parameters<typeof eventPhase>[0], today: string): string {
+  return eventPhase(e, today) === "closed"
+    ? "Kayıtlar kapandı; iptal edersen yeniden kayıt olamazsın."
+    : "Yerin başka birine açılır. Kontenjan dolarsa yeniden kayıt olamazsın.";
+}
+
 /* Hesabım: yaklaşanlar en yakından, geçmişler en yeniden başlar. İptal edilen etkinlik de tarihine göre yerinde kalır (US-08). */
 export function splitByDate<T extends Pick<Event, "date" | "start">>(events: T[], today: string) {
   const sorted = [...events].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));

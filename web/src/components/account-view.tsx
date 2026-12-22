@@ -7,11 +7,14 @@ import { useSession } from "./session";
 import { ButtonLink, ClubMark, DateLeaf, Icon, MembershipPill, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
 import type { Club, CurrentUser, Event } from "@/lib/types";
-import { splitByDate } from "@/lib/events";
+import { cancelWarning, splitByDate } from "@/lib/events";
 import { formatDate } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
 
-type Registration = Pick<Event, "slug" | "title" | "date" | "start" | "end" | "place" | "cancelled"> & {
+type Registration = Pick<
+  Event,
+  "slug" | "title" | "date" | "start" | "end" | "place" | "cancelled" | "registrationDeadline"
+> & {
   club: Pick<Club, "short" | "initials" | "tint">;
 };
 type MembershipItem = Pick<Club, "slug" | "short" | "initials" | "tint" | "membership" | "appliedAt">;
@@ -199,7 +202,7 @@ function RegistrationRow({ event: e, past, onCancel }: { event: Registration; pa
             action="Kaydımı iptal et"
             about={e.title}
             question="Kaydın iptal edilsin mi?"
-            detail="Yerin başka birine açılır. Kontenjan dolarsa yeniden kayıt olamazsın."
+            detail={cancelWarning(e, TODAY)}
             onYes={onCancel}
           />
         )}
