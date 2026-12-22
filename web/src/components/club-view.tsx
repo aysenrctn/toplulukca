@@ -159,7 +159,9 @@ export function ClubView({
                             {formatDate(e.date).day} {formatDate(e.date).month}
                           </span>
                           <span className={cx("flex-1 font-medium", e.cancelled && "text-muted line-through")}>
-                            {e.title}
+                            <Link href={`/e/${e.slug}`} className="transition-colors hover:text-berry">
+                              {e.title}
+                            </Link>
                           </span>
                           {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <span className="text-muted">{e.registered} kişi kayıtlıydı</span>}
                         </li>

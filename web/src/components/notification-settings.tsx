@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
+import { LoginFirst } from "./login-first";
 import { useSession } from "./session";
-import { ButtonLink, Icon, cx } from "./ui";
+import { Icon, cx } from "./ui";
 import { WaveHero } from "./wave";
 
 /*
@@ -35,7 +36,9 @@ export function NotificationSettings({ email }: { email: string }) {
       {/* Başlıkla aynı hizada; sağda ayarın neyi kapsadığını anlatan kısa not */}
       <div className="mx-auto grid max-w-6xl gap-6 px-5 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
         <div className="min-w-0">
-          {loggedIn ? <EmailSetting email={email} verified={emailVerified} /> : <LoginFirst />}
+          {loggedIn ? <EmailSetting email={email} verified={emailVerified} /> : (
+            <LoginFirst title="Bildirim ayarların için giriş yap" text="Ayarlar hesabına kayıtlı; giriş yapınca burada görünür." />
+          )}
         </div>
         <SettingsNote />
       </div>
@@ -58,23 +61,6 @@ function SettingsNote() {
         </li>
       </ul>
     </aside>
-  );
-}
-
-function LoginFirst() {
-  return (
-    <section className="rounded-2xl border border-line bg-surface p-6 sm:p-8">
-      <h2 className="text-xl font-semibold">Bildirim ayarların için giriş yap</h2>
-      <p className="mt-2 text-ink-2">Ayarlar hesabına kayıtlı; giriş yapınca burada görünür.</p>
-      <div className="mt-6 flex flex-wrap gap-2">
-        <ButtonLink href="/giris" variant="primary">
-          Giriş yap
-        </ButtonLink>
-        <ButtonLink href="/kayit" variant="ghost">
-          Hesap aç
-        </ButtonLink>
-      </div>
-    </section>
   );
 }
 

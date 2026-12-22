@@ -8,4 +8,4 @@ export const isAdminPath = (path: string) => /^\/(yonetim|platform)(\/|$)/.test(
 
 // Dalgalı başlıkla açılan sayfalar: en üstteyken üst menü saydamdır, pembe zemin arkasından geçer.
 export const isWavePath = (path: string) =>
-  ["/", "/topluluklar", "/topluluk-ac", "/bu-hafta", "/bildirim-ayarlari"].includes(path) || path.startsWith("/k/") || path.startsWith("/e/");
+  ["/", "/topluluklar", "/topluluk-ac", "/bu-hafta", "/bildirim-ayarlari", "/hesabim"].includes(path) || path.startsWith("/k/") || path.startsWith("/e/");

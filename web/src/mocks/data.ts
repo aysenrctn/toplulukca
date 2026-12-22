@@ -238,7 +238,7 @@ export const events: Event[] = [
     registered: 41,
     cancelled: true,
     description: ["Sahne bakımı nedeniyle iptal edildi. Yeni tarih duyurulacak."],
-    registration: "none",
+    registration: "registered",
   },
   {
     id: "evt-03",
@@ -276,7 +276,7 @@ export const events: Event[] = [
     capacity: 60,
     registered: 52,
     description: ["Dönemin ilk atölyesi."],
-    registration: "none",
+    registration: "registered",
   },
   {
     id: "evt-05",
@@ -289,6 +289,7 @@ export const events: Event[] = [
     place: "Mühendislik Fakültesi, Z-12",
     capacity: 40,
     registered: 22,
+    registrationDeadline: "2026-12-15",
     description: ["Gün boyu küçük gruplarla açık kaynak projelere katkı yapıyoruz."],
     registration: "none",
   },
@@ -366,6 +367,7 @@ export const events: Event[] = [
     place: "Kafeterya önü",
     capacity: 25,
     registered: 18,
+    registrationDeadline: "2026-12-09",
     description: ["Gelir kardeş okulumuzun kışlık ihtiyaçlarına gidecek."],
     registration: "none",
   },
