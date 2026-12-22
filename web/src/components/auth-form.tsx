@@ -201,6 +201,12 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
             {sending ? "Gönderiliyor…" : c.submit}
           </button>
         </div>
+        {/* KVKK metninin sayfası açılınca bu not bağlantıya döner. Onay kutusu konmaz: bilgilendirme rıza değildir. */}
+        {mode === "signup" && (
+          <p className="text-sm text-muted">
+            Kişisel verilerini nasıl işlediğimizi anlatan metnin bağlantısı yayından önce buraya eklenecek.
+          </p>
+        )}
         <p role="status" className="text-sm text-muted">
           {notSent
             ? mode === "newPassword"
