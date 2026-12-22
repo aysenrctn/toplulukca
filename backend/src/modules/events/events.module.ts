@@ -18,5 +18,7 @@ import { ManageEventsService } from './manage-events.service.js';
     ManageEventsController,
   ],
   providers: [EventsService, ManageEventsService],
+  // Kayıt yanıtı etkinlik sayfasının kendisidir (plan 7.8).
+  exports: [EventsService],
 })
 export class EventsModule {}
