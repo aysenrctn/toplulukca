@@ -92,6 +92,7 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
     const next = Object.fromEntries(fields.map((f) => [f, validate(f, values[f], mode, values.password)]));
     setErrors(next);
     const firstBad = fields.find((f) => next[f]);
@@ -190,9 +191,10 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
               Şifremi unuttum
             </Link>
           )}
+          {/* disabled yerine aria-disabled: gönderilirken odak düğmede kalır */}
           <button
             type="submit"
-            disabled={sending}
+            aria-disabled={sending}
             aria-busy={sending}
             className={cx(buttonClass("primary", "lg"), mode === "login" ? "min-w-36" : "w-full")}
           >

@@ -139,6 +139,9 @@ const draftOf = (e: AdminEvent): EventDraft => ({
   program: e.program.map((s) => ({ ...s, key: newId() })),
 });
 
+// Açıklama, program ve "yanına al" üyelere özel etkinlikte de herkese döner (#28); gizli yer ya da bağlantı buradan sızmasın.
+const PUBLIC_FIELD_HINT = "Etkinlik sayfasında herkes görür. Yeri ya da katılım bağlantısını buraya yazma.";
+
 const stepName = (key: string, part: "time" | "text") => `program-${key}-${part}`;
 
 function useEvent(id: string) {
@@ -263,7 +266,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
             }}
           >
             <TextField label="Etkinliğin adı" maxLength={120} {...bind("title")} />
-            <TextArea label="Açıklama" maxLength={4000} {...bind("description")} />
+            <TextArea label="Açıklama" hint={PUBLIC_FIELD_HINT} maxLength={4000} {...bind("description")} />
             <div className="grid gap-x-4 gap-y-6 sm:grid-cols-[2fr_1fr_1fr]">
               <TextField type="date" label="Tarih" {...bind("date")} />
               <TextField type="time" label="Başlangıç" {...bind("start")} />
@@ -302,7 +305,7 @@ function EventForm({ event }: { event?: AdminEvent }) {
             <TextField
               label="Yanına alman gerekenler"
               optional
-              hint="Etkinlik sayfasında “Yanına al” satırında görünür."
+              hint={PUBLIC_FIELD_HINT}
               maxLength={BRING_MAX_LENGTH}
               {...bind("bring")}
             />
@@ -461,7 +464,7 @@ function ProgramEditor({
         Program <span className="font-normal text-muted">(isteğe bağlı)</span>
       </legend>
       <p id={hint} className="mt-1.5 text-sm text-muted">
-        Etkinlik sayfasında saatleriyle sıralanır. Saatler sırayla, en fazla {PROGRAM_MAX_STEPS} adım.
+        Saatler sırayla, en fazla {PROGRAM_MAX_STEPS} adım. {PUBLIC_FIELD_HINT}
       </p>
 
       {steps.length > 0 && (
