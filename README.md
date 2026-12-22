@@ -29,4 +29,4 @@ Tüm değişiklikler pull request (PR) ile gelir; `main` dalına doğrudan push 
 
 ## Lisans
 
-Açık kaynak lisansı ekip lideri tarafından belirlenecektir.
+Bu proje [MIT lisansı](LICENSE) ile yayımlanır.
