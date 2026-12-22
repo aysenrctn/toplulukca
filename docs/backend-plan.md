@@ -155,7 +155,7 @@ Bir toplulukta birden çok yönetici olabilir ve her yöneticinin izinleri ayrı
 | `MEMBERS` | Başvuruları ve başvuru cevaplarını görme, başvuruya karar verme, üye listesi, üye çıkarma | `/manage/:communitySlug/applications/...`, `/manage/:communitySlug/members/...` (yönetici işlemleri hariç) |
 | `EVENTS` | Etkinlik oluşturma, düzenleme, yayımlama, iptal; kayıt listesi ve katılım işaretleme | `/manage/:communitySlug/events/...` |
 | `ANNOUNCEMENTS` | Duyuru yazma, düzenleme, yayından kaldırma | `/manage/:communitySlug/announcements/...` |
-| `COMMUNITY` | Topluluk sayfası bilgileri ve başvuru soruları | `PATCH /manage/:communitySlug/community` |
+| `COMMUNITY` | Topluluk sayfası bilgileri ve başvuru soruları | `GET` ve `PATCH /manage/:communitySlug/community` |
 | `ADMINS` | Üyeyi yönetici yapma ve yöneticilere izin verme | `POST /manage/:communitySlug/members/:id/admin`, `POST /manage/:communitySlug/admins/:id/permissions` |
 
 `GET /manage/:communitySlug/overview` ve `GET /manage/:communitySlug/admins` her yöneticiye açıktır; özet, yöneticinin izni olmayan bölümlerin sayılarını içermez. İki silme endpoint'i de (`DELETE .../admins/:id/permissions/:permission`, `DELETE .../admins/me`) guard'da izin istemez: herkes kendi iznini bırakabilir ve `ADMINS` iznini sonradan yitiren yönetici de kendi verdiği izni geri alabilir. Başkasının iznini kimin geri alabileceğine servis aşağıdaki kurallarla karar verir.
@@ -598,6 +598,7 @@ Yönetim (`CommunityAdminGuard`):
 | Metot | Yol | Açıklama |
 |---|---|---|
 | GET | `/manage/:communitySlug/overview` | Panel özeti: bekleyen başvuru sayısı, en eski başvurunun tarihi, üye sayısı, yaklaşan etkinlikler |
+| GET | `/manage/:communitySlug/community` | Düzenleme formunun bilgileri; pasif toplulukta da çalışır; `COMMUNITY` izni gerekir |
 | PATCH | `/manage/:communitySlug/community` | Sayfa bilgilerini ve başvuru sorularını (`applicationQuestions`) günceller; `COMMUNITY` izni gerekir |
 
 Kurallar:
@@ -611,7 +612,7 @@ Kurallar:
 - Yanıtta üye **sayısı** döner, üye listesi dönmez.
 - **Topluluk sayfası yanıtı:** `id`, `slug`, `name`, `shortDescription`, `description`, `city`, `category` (anahtar), `coverImageUrl`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency`, `memberCount`, `applicationQuestions`, `viewer`. Pasif topluluk, yöneticisi dahil herkese `404` döner (yöneticisi paneli kullanır).
 - **Panel özeti yanıtı:** `{ memberCount, applications: { pendingCount, oldestPendingAppliedAt } | null, upcomingEvents: [{ slug, title, startsAt, status }] | null }`. `applications` yalnızca `MEMBERS`, `upcomingEvents` yalnızca `EVENTS` izni olan yöneticiye dolu döner; izni yoksa `null`. Yaklaşan etkinlikler: bitmemiş ve iptal edilmemiş (taslaklar dahil) en yakın 5 etkinlik.
-- **`PATCH /manage/:communitySlug/community`** yalnızca gönderilen alanları değiştirir: `shortDescription` (1–160 karakter, tek satır), `description` (1–3000 karakter, çok satırlı olabilir), `city`, `category`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency` (her biri en fazla 120 karakter; `null` ya da boş metin siler) ve `applicationQuestions`. `coverImageUrl` yükleme yöntemi belli olana kadar (13. bölüm, 9. madde) bu endpoint'te yoktur. Yanıt, düzenlenebilen bu alanların hepsinin son hâlidir.
+- **`PATCH /manage/:communitySlug/community`** yalnızca gönderilen alanları değiştirir: `shortDescription` (1–160 karakter, tek satır), `description` (1–3000 karakter, çok satırlı olabilir), `city`, `category`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency` (her biri en fazla 120 karakter; `null` ya da boş metin siler) ve `applicationQuestions`. `coverImageUrl` yükleme yöntemi belli olana kadar (13. bölüm, 9. madde) bu endpoint'te yoktur. Yanıt, düzenlenebilen bu alanların hepsinin son hâlidir. `GET /manage/:communitySlug/community` aynı biçimi döner: herkese açık sayfa pasif toplulukta `404` verdiği için panel formu oradan doldurulmaz.
 - **Başvuru soruları** (karar #1): `applicationQuestions` 0 ile 5 arasında sorudan oluşur; 0 soru seçen topluluk başvuruda hiçbir şey sormaz. Soru metni boş olamaz, en fazla 200 karakterdir. Sorular herkese açık topluluk yanıtında döner (başvuru formu için). Soru değiştirmek, bekleyen başvuruların cevaplarına dokunmaz. Güncellemede gövde `[{ id?, text }]` biçimindedir ve listenin tamamının yerine geçer: `id` var olan bir soruyla eşleşiyorsa o soru düzenlenmiş sayılır ve kimliğini korur; `id` yoksa ya da eşleşmiyorsa soru yenidir ve kimliğini sunucu verir.
 
 ### 7.5 `memberships` · P0 · US-04, US-05, US-11
@@ -632,7 +633,7 @@ Yönetim:
 | GET | `/manage/:communitySlug/applications?status=PENDING` | Başvuru listesi; başvuru tarihi ve kullanıcı adıyla |
 | POST | `/manage/:communitySlug/applications/:id/approve` | Kabul |
 | POST | `/manage/:communitySlug/applications/:id/reject` | Ret |
-| GET | `/manage/:communitySlug/members` | Üye listesi |
+| GET | `/manage/:communitySlug/members?q=&role=&sort=&page=` | Üye listesi; adda arama, rol süzgeci ve sayılar |
 | DELETE | `/manage/:communitySlug/members/:id` | **P1.** Üyeyi çıkarma |
 | GET | `/manage/:communitySlug/admins` | Yöneticiler, izinleri ve her izni kimin verdiği (her yöneticiye açık) |
 | POST | `/manage/:communitySlug/members/:id/admin` | Üyeyi yönetici yapar; gövde `{ permissions: [...] }` (`ADMINS` izni) |
@@ -658,6 +659,8 @@ Kurallar:
 - **Başvuruda kontrol sırası:** e-posta doğrulaması → topluluk → "zaten başvurusu ya da üyeliği var mı" (`409`) → cevapların sorularla eşleşmesi (`400`).
 - **`GET /me/memberships`** sayfalanır, en yeni başvuru önce gelir. Topluluk başına kullanıcının **en son** satırı döner; ayrıldığı topluluklar listede yer almaz. Pasif topluluktaki üyelik de listelenir; sayfası `404` döndüğü için öğedeki `community.isActive` ile ayırt edilir.
 - **Üye listesi öğesi:** `{ id, fullName, role, joinedAt }`; ada göre sıralı, sayfalı. `id` üyelik kimliğidir (üyeyle ilgili yönetim işlemlerinde yolda kullanılır). E-posta ve telefon dönmez.
+- **Üye listesi süzgeçleri:** `q` üyenin adında arar (7.4'teki Türkçe arama kuralı; en fazla 100 karakter), `role` `MEMBER` ya da `ADMIN` olabilir, `sort` `name` (varsayılan) ya da `newest` (en son katılan önce) olabilir. Kişi adının normalize edilmiş hâli saklanmaz; aynı kural sorguda uygulanır (`normalizeSearchSql()`).
+- **Üye sayıları:** liste yanıtında `counts: { members, admins, joinedThisMonth }` döner. Sayılar topluluğun bütün üyelerine aittir; arama, süzgeç ve sayfadan etkilenmez. Ay, Türkiye saatiyle başlar.
 - **Başvuru listesi öğesi:** `{ id, status, appliedAt, decidedAt, applicant: { fullName }, answers: [{ questionId, question, answer }] }`. `status` süzgeci `PENDING` (varsayılan), `APPROVED` ya da `REJECTED` olabilir; bekleyenlerde en eski, diğerlerinde en yeni başvuru önce gelir.
 
 Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLICATION_ALREADY_DECIDED`, `LAST_ADMIN_CANNOT_LEAVE`, `EMAIL_NOT_VERIFIED`, `COMMUNITY_PERMISSION_REQUIRED`, `PERMISSION_NOT_GRANTABLE`, `LAST_ADMIN_MANAGER`.

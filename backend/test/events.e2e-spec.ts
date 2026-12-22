@@ -827,6 +827,33 @@ describe('Etkinlikler (US-02, US-07)', () => {
       expect(body.items.map((item) => item.slug)).toEqual([hit.slug]);
     });
 
+    it('arama ISPARTA/ısparta/isparta ve İstanbul/ISTANBUL/istanbul için aynı sonucu verir (12.2 #30)', async () => {
+      const community = await createCommunity(ds(), { city: 'Van' });
+      const isparta = await createEvent(ds(), community.id, {
+        title: 'Isparta Gül Hasadı',
+      });
+      const istanbul = await createEvent(ds(), community.id, {
+        title: 'İstanbul Boğaz Turu',
+      });
+      await createEvent(ds(), community.id, { title: 'Kod Gecesi' });
+
+      const search = async (q: string) => {
+        const response = await http()
+          .get('/api/v1/events')
+          .query({ q })
+          .expect(200);
+        const body = response.body as Paginated<EventListItemResponse>;
+        return body.items.map((item) => item.slug);
+      };
+
+      for (const q of ['ISPARTA', 'ısparta', 'isparta']) {
+        expect(await search(q)).toEqual([isparta.slug]);
+      }
+      for (const q of ['İstanbul', 'ISTANBUL', 'istanbul']) {
+        expect(await search(q)).toEqual([istanbul.slug]);
+      }
+    });
+
     it('ajanda: taslak dışındakiler döner; tam to anında başlayan dönmez (12.2 #28)', async () => {
       const community = await createCommunity(ds());
       const from = new Date(Date.now() - 10 * 24 * HOUR);

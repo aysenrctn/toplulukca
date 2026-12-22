@@ -32,6 +32,16 @@ export class ManageCommunityController {
     return this.communities.getOverview(community.id, permissions);
   }
 
+  /**
+   * Düzenleme formunun doldurulacağı bilgiler. Herkese açık sayfa pasif toplulukta 404
+   * verdiği için form oradan doldurulamaz; bu uç pasif toplulukta da çalışır.
+   */
+  @Get('community')
+  @RequireCommunityPermission(CommunityPermission.Community)
+  find(@CurrentCommunity() community: Community): EditableCommunityResponse {
+    return toEditableCommunityResponse(community);
+  }
+
   /** Sayfa bilgileri ve başvuru soruları; yalnızca gönderilen alanlar değişir. */
   @Patch('community')
   @RequireCommunityPermission(CommunityPermission.Community)
