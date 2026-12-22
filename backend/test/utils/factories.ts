@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import { normalizeSearch } from '../../src/common/utils/normalize-search.js';
+import {
+  Announcement,
+  AnnouncementVisibility,
+} from '../../src/modules/announcements/entities/announcement.entity.js';
 import { Community } from '../../src/modules/communities/entities/community.entity.js';
 import { buildCommunitySearchText } from '../../src/modules/communities/search-text.js';
 import {
@@ -87,6 +91,26 @@ export function createEvent(
     cancelledAt: overrides.status === EventStatus.Cancelled ? new Date() : null,
     ...overrides,
   });
+}
+
+/** Varsayılan: herkese açık, şimdi yayımlanmış duyuru. */
+export async function createAnnouncement(
+  dataSource: DataSource,
+  communityId: string,
+  authorId: string,
+  overrides: Partial<Announcement> = {},
+): Promise<Announcement> {
+  const repository = dataSource.getRepository(Announcement);
+  const { id } = await repository.save({
+    communityId,
+    authorId,
+    title: `Test Duyurusu ${uniqueSuffix()}`,
+    content: 'Testler için oluşturulmuş duyuru.',
+    visibility: AnnouncementVisibility.Public,
+    publishedAt: new Date(),
+    ...overrides,
+  });
+  return repository.findOneByOrFail({ id });
 }
 
 /**
