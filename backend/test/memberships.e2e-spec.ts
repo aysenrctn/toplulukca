@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { Community } from '../src/modules/communities/entities/community.entity.js';
+import { normalizeSearch } from '../src/common/utils/normalize-search.js';
+import { normalizeSearchSql } from '../src/common/utils/normalize-search-sql.js';
 import { CommunityPermission } from '../src/modules/memberships/community-permission.js';
+import type { MemberListResponse } from '../src/modules/memberships/dto/membership-responses.dto.js';
 import { AdminPermission } from '../src/modules/memberships/entities/admin-permission.entity.js';
 import {
   Membership,
@@ -1089,6 +1092,8 @@ describe('Başvuru ve üyelik', () => {
             },
           ],
           meta: { page: 1, limit: 20, total: 3 },
+          // Ali geçmiş bir ayda, diğer ikisi testin çalıştığı ayda katıldı.
+          counts: { members: 3, admins: 1, joinedThisMonth: 2 },
         });
         expect(JSON.stringify(response.body)).not.toContain('@example.com');
         expect(JSON.stringify(response.body)).not.toContain('0555');
@@ -1161,6 +1166,187 @@ describe('Başvuru ve üyelik', () => {
         expect(
           pages.flatMap((page) => page.items.map((item) => item.fullName)),
         ).toEqual(['A Yönetici', 'B Üye', 'C Üye', 'D Üye', 'E Üye']);
+      });
+
+      describe('arama, süzgeç, sıralama ve sayılar', () => {
+        /** Adları verilen üyeleri olan yeni bir topluluk; yöneticisinin adı "Yönetici". */
+        async function communityOf(
+          members: { fullName: string; decidedAt?: Date }[],
+        ) {
+          const target = await createCommunity(ds());
+          const targetAdmin = await signedIn({ fullName: 'Yönetici' });
+          await createAdmin(ds(), target.id, targetAdmin.user.id);
+          for (const { fullName, decidedAt } of members) {
+            const user = await createUser(ds(), { fullName });
+            await createMembership(ds(), target.id, user.id, { decidedAt });
+          }
+          const list = async (query = '') =>
+            (
+              await manage(
+                targetAdmin.cookie,
+                `members${query}`,
+                target.slug,
+              ).expect(200)
+            ).body as MemberListResponse;
+          const names = async (query: Record<string, string>) =>
+            (await list(`?${new URLSearchParams(query)}`)).items.map(
+              (item) => item.fullName,
+            );
+          return { target, targetAdmin, list, names };
+        }
+
+        it('ada göre arar; büyük/küçük harf, Türkçe karakter ve boşluk fark etmez', async () => {
+          const { names } = await communityOf([
+            { fullName: 'Işıl Çağlar' },
+            { fullName: 'İpek  Gün' },
+            { fullName: 'Kâmil Öztürk' },
+            { fullName: 'Şule Işık'.normalize('NFD') },
+          ]);
+
+          for (const q of ['IŞIL', 'ışıl', 'isil', ' Işıl ']) {
+            expect(await names({ q })).toEqual(['Işıl Çağlar']);
+          }
+          for (const q of ['İPEK', 'ipek gün', 'IPEK  GUN']) {
+            expect(await names({ q })).toEqual(['İpek  Gün']);
+          }
+          expect(await names({ q: 'kamil' })).toEqual(['Kâmil Öztürk']);
+          expect(await names({ q: 'ÖZTÜRK' })).toEqual(['Kâmil Öztürk']);
+          expect(await names({ q: 'şule' })).toHaveLength(1);
+          // Boş arama süzmez.
+          expect(await names({ q: '  ' })).toHaveLength(5);
+        });
+
+        it('veritabanındaki normalizasyon normalizeSearch() ile aynı sonucu verir', async () => {
+          for (const text of [
+            'ISPARTA ısparta İSTANBUL istanbul',
+            'ŞĞÜÖÇIİ şğüöçıi ÂÎÛ âîû',
+            '  Kordon   Doğa \t Yürüyüşleri  ',
+            'Çiğdem Şen'.normalize('NFD'),
+            "O'Neil-Ağa 2. Ñandú",
+          ]) {
+            const [row] = await ds().query<{ value: string }[]>(
+              `SELECT ${normalizeSearchSql('$1::text')} AS value`,
+              [text],
+            );
+            expect(row.value).toBe(normalizeSearch(text));
+          }
+        });
+
+        it('% _ ve \\ düz karakter olarak, SQL parçası metin olarak aranır', async () => {
+          const { names } = await communityOf([
+            { fullName: 'Yüzde 100% Emin' },
+            { fullName: 'Alt_Çizgi' },
+          ]);
+
+          expect(await names({ q: '%' })).toEqual(['Yüzde 100% Emin']);
+          expect(await names({ q: '_' })).toEqual(['Alt_Çizgi']);
+          expect(await names({ q: '\\' })).toEqual([]);
+          expect(await names({ q: "' OR 1=1 --" })).toEqual([]);
+        });
+
+        it('arama toplamı daraltır, sayıları değiştirmez; sayfalanır', async () => {
+          const { list } = await communityOf([
+            { fullName: 'Ali Bir' },
+            { fullName: 'Ali İki' },
+            { fullName: 'Ali Üç' },
+            { fullName: 'Veli' },
+          ]);
+
+          const second = await list('?q=ali&limit=2&page=2');
+
+          expect(second.items.map((item) => item.fullName)).toEqual(['Ali Üç']);
+          expect(second.meta).toEqual({ page: 2, limit: 2, total: 3 });
+          expect(second.counts).toEqual({
+            members: 5,
+            admins: 1,
+            joinedThisMonth: 5,
+          });
+        });
+
+        it('arama başka topluluğun ve onaylanmamış başvurunun kişisini bulmaz', async () => {
+          const { target, names } = await communityOf([
+            { fullName: 'Ortak Ad Üye' },
+          ]);
+          await communityOf([{ fullName: 'Ortak Ad Başka' }]);
+          const pending = await createUser(ds(), {
+            fullName: 'Ortak Ad Bekleyen',
+          });
+          await createMembership(ds(), target.id, pending.id, {
+            status: MembershipStatus.Pending,
+          });
+
+          expect(await names({ q: 'ortak ad' })).toEqual(['Ortak Ad Üye']);
+        });
+
+        it('rol süzgeci yöneticileri ya da yalnızca sıradan üyeleri döner', async () => {
+          const { names } = await communityOf([
+            { fullName: 'Ayşe' },
+            { fullName: 'Burak' },
+          ]);
+
+          expect(await names({ role: 'ADMIN' })).toEqual(['Yönetici']);
+          expect(await names({ role: 'MEMBER' })).toEqual(['Ayşe', 'Burak']);
+          expect(await names({ role: 'MEMBER', q: 'bur' })).toEqual(['Burak']);
+        });
+
+        it('sort=newest en son katılanı önce verir', async () => {
+          const { names } = await communityOf([
+            { fullName: 'Eski', decidedAt: new Date('2026-01-10T10:00:00Z') },
+            { fullName: 'Yeni', decidedAt: new Date('2026-03-10T10:00:00Z') },
+            { fullName: 'Orta', decidedAt: new Date('2026-02-10T10:00:00Z') },
+          ]);
+
+          // Karar tarihi olmayan yönetici, üyeliğin açıldığı (şimdiki) anla sıralanır.
+          expect(await names({ sort: 'newest' })).toEqual([
+            'Yönetici',
+            'Yeni',
+            'Orta',
+            'Eski',
+          ]);
+          expect(await names({ sort: 'newest', limit: '2' })).toEqual([
+            'Yönetici',
+            'Yeni',
+          ]);
+        });
+
+        it('bu ay katılan sayısında ay Türkiye saatiyle başlar', async () => {
+          // Türkiye yıl boyu UTC+3'tedir.
+          const offset = 3 * 60 * 60 * 1000;
+          const local = new Date(Date.now() + offset);
+          const monthStart =
+            Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - offset;
+          const { list } = await communityOf([
+            { fullName: 'Ay başında', decidedAt: new Date(monthStart) },
+            { fullName: 'Bir an önce', decidedAt: new Date(monthStart - 1) },
+          ]);
+
+          // Yönetici şimdi eklendi, o da bu aydan.
+          expect((await list()).counts).toEqual({
+            members: 3,
+            admins: 1,
+            joinedThisMonth: 2,
+          });
+        });
+
+        it.each([
+          ['bilinmeyen rol', 'role=OWNER', 'role'],
+          ['bilinmeyen sıralama', 'sort=email', 'sort'],
+          ['çok uzun arama', `q=${'a'.repeat(101)}`, 'q'],
+          ['tanınmayan parametre', 'email=a', 'email'],
+        ])('%s: 400 VALIDATION_ERROR', async (_case, query, field) => {
+          const { target, targetAdmin } = await communityOf([]);
+
+          const response = await manage(
+            targetAdmin.cookie,
+            `members?${query}`,
+            target.slug,
+          ).expect(400);
+
+          expect(response.body).toMatchObject({
+            code: 'VALIDATION_ERROR',
+            details: [{ field }],
+          });
+        });
       });
 
       it('MEMBERS izni olmayan yöneticiye 403 döner', async () => {
