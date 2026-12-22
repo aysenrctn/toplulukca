@@ -243,6 +243,7 @@ export const platformCommunities: PlatformCommunity[] = clubs.map((c, i) => {
     id: `top-${i + 1}`,
     name: c.name,
     slug: c.slug,
+    city: institution.city,
     category: c.category,
     shortDescription: c.summary,
     isActive: c.slug !== "cevre",
