@@ -145,9 +145,13 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         <div className="p-1">
           <p className="px-3 pt-2 pb-3 font-semibold">{user.name}</p>
           <div className="border-t border-line-2 pt-1">
-            <span className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-muted" aria-disabled>
-              Hesabım <span className="rounded-full bg-line-2 px-2 py-0.5 text-xs font-medium">yakında</span>
-            </span>
+            <Link
+              href="/hesabim"
+              onClick={close}
+              className="flex rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-soft"
+            >
+              Hesabım
+            </Link>
             <Link
               href="/bildirim-ayarlari"
               onClick={close}
