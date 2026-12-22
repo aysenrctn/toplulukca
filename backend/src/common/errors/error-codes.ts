@@ -41,6 +41,7 @@ export const ErrorCode = {
   AlreadyRegistered: 'ALREADY_REGISTERED',
   EventFull: 'EVENT_FULL',
   RegistrationNotActive: 'REGISTRATION_NOT_ACTIVE',
+  AttendanceNotOpen: 'ATTENDANCE_NOT_OPEN',
   // 429
   TooManyRequests: 'TOO_MANY_REQUESTS',
   // 5xx
