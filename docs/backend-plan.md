@@ -154,7 +154,7 @@ Bir toplulukta birden çok yönetici olabilir ve her yöneticinin izinleri ayrı
 |---|---|---|
 | `MEMBERS` | Başvuruları ve başvuru cevaplarını görme, başvuruya karar verme, üye listesi, üye çıkarma | `/manage/:communitySlug/applications/...`, `/manage/:communitySlug/members/...` (yönetici işlemleri hariç) |
 | `EVENTS` | Etkinlik oluşturma, düzenleme, yayımlama, iptal; kayıt listesi ve katılım işaretleme | `/manage/:communitySlug/events/...` |
-| `ANNOUNCEMENTS` | Duyuru yazma, düzenleme, silme | `/manage/:communitySlug/announcements/...` |
+| `ANNOUNCEMENTS` | Duyuru yazma, düzenleme, yayından kaldırma | `/manage/:communitySlug/announcements/...` |
 | `COMMUNITY` | Topluluk sayfası bilgileri ve başvuru soruları | `PATCH /manage/:communitySlug/community` |
 | `ADMINS` | Üyeyi yönetici yapma ve yöneticilere izin verme | `POST /manage/:communitySlug/members/:id/admin`, `POST /manage/:communitySlug/admins/:id/permissions` |
 
@@ -306,10 +306,10 @@ Tabloyu ekleyen migration, o an yönetici olan (`APPROVED` + `ADMIN`) bütün ü
 |---|---|---|
 | community_id | FK | |
 | author_id | FK → users | |
-| title, content | text | |
+| title, content | text | Başlık en fazla 160, metin en fazla 4000 karakter |
 | visibility | enum | `PUBLIC`, `MEMBERS_ONLY` |
 | status | enum | `PUBLISHED`, `UNPUBLISHED` |
-| published_at | timestamptz | |
+| published_at | timestamptz | İlk yayın anı; yeniden yayımlamada değişmez |
 
 ### 5.6 `events`
 
@@ -666,8 +666,9 @@ Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLI
 
 | Metot | Yol | Kim | Açıklama |
 |---|---|---|---|
-| GET | `/communities/:slug/announcements` | Herkes | Ziyaretçi: yalnızca `PUBLIC`. Üye: hepsi. |
+| GET | `/communities/:slug/announcements` | Herkes | Ziyaretçi: yalnızca `PUBLIC`. Onaylı üye: hepsi. Sayfalı, en yeni önce |
 | GET | `/manage/:communitySlug/announcements` | Yönetici | Yayından kaldırılanlar dahil |
+| GET | `/manage/:communitySlug/announcements/:id` | Yönetici | Tek duyuru (düzenleme formu için) |
 | POST | `/manage/:communitySlug/announcements` | Yönetici | Yayımlar |
 | PATCH | `/manage/:communitySlug/announcements/:id` | Yönetici | Günceller |
 | POST | `/manage/:communitySlug/announcements/:id/unpublish` | Yönetici | Yayından kaldırır |
@@ -675,7 +676,14 @@ Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLI
 
 Kurallar:
 - `UNPUBLISHED` duyuru ziyaretçi ve üye görünümünde **hiç dönmez**.
-- `MEMBERS_ONLY` duyurunun başlığı ve içeriği ziyaretçiye **dönmez**. Yanıtta yalnızca üyelere özel duyuru sayısı (`membersOnlyCount`) yer alabilir.
+- `MEMBERS_ONLY` duyurunun başlığı ve içeriği ziyaretçiye **dönmez**. Onaylı üye olmayan herkes (bekleyen, reddedilmiş, ayrılmış dahil) ziyaretçi gibidir.
+- `membersOnlyCount`: o kişiden **gizlenen** üyelere özel duyuru sayısı; `items` ve `meta` ile yan yana döner. Onaylı üyede 0'dır. `meta.total` gizlenenleri saymaz. Frontend bu sayıyla "üyelere özel N duyuru" kartını gösterir.
+- Herkese açık öğe: `{ id, title, content, visibility, publishedAt }`. Yazanın adı dönmez (karar #15). Yönetim öğesinde ek olarak `status`, `createdAt`, `updatedAt` bulunur.
+- Yönetim uçlarının hepsi `ANNOUNCEMENTS` izni ister. Duyuru `id` **ve** topluluk kimliğiyle aranır; başka topluluğun duyurusu ya da biçimi bozuk kimlik `404` döner.
+- `title` (en fazla 160), `content` (en fazla 4000, çok satırlı) ve `visibility` zorunludur. `visibility` için varsayılan yoktur: alan unutulursa üyelere özel duyuru herkese açılmasın diye `400 VALIDATION_ERROR`.
+- Taslak yoktur; oluşturulan duyuru hemen yayımlanır. Silme ucu da yoktur, yayından kaldırılır.
+- Yayımlama ve yayından kaldırma ikinci kez çağrılınca değişiklik yapmadan döner. Yeniden yayımlanan duyuru `published_at` değerini **korur**, listenin başına çıkmaz. Yayından kaldırılmış duyuru düzenlenebilir.
+- Duyurular bildirim ya da e-posta üretmez (bildirim türleri 7.9'da).
 
 ### 7.7 `events` · P0 · US-02, US-07
 
