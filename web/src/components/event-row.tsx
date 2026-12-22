@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSession } from "./session";
 import { ClubMark, EventPill, Icon, Pill, buttonClass, cx } from "./ui";
 import type { Club, Event } from "@/lib/types";
+import { eventPhase } from "@/lib/events";
 import { spotsLeft } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
 
@@ -22,9 +23,17 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
   const placeVisible =
     event.place !== undefined && (!event.membersOnly || (loggedIn && (club.membership === "member" || club.membership === "admin")));
   const left = spotsLeft(event);
+  const phase = eventPhase(event, TODAY);
   const past = event.date < TODAY;
-  const canRegister = !past && !event.cancelled && event.registration === "none" && left !== 0;
-  const pill = past && !event.cancelled ? <Pill>Sona erdi</Pill> : <EventPill event={event} />;
+  const canRegister = phase === "open" && event.registration === "none" && left !== 0;
+  const pill =
+    phase === "past" ? (
+      <Pill>Sona erdi</Pill>
+    ) : phase === "closed" && event.registration === "none" ? (
+      <Pill>Kayıt kapandı</Pill>
+    ) : (
+      <EventPill event={event} />
+    );
 
   const action = canRegister && (
     // Kayıt etkinlik sayfasındaki kartta yapılır; bu düğme yalnızca oraya götürür, adı da öyle.

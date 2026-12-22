@@ -5,17 +5,21 @@ import { useState } from "react";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useNeedsVerification, useSession } from "./session";
 import { VerifyFirst } from "./verify-notice";
-import { ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
+import { ButtonLink, ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
 import type { Club, Event } from "@/lib/types";
+import { eventPhase } from "@/lib/events";
 import { formatDate } from "@/lib/format";
 import { downloadIcs } from "@/lib/ics";
+import { TODAY } from "@/mocks/today";
 
-type State = "open" | "registered" | "full" | "cancelled" | "membersOnly" | "unverified";
+type State = "open" | "registered" | "full" | "cancelled" | "past" | "closed" | "membersOnly" | "unverified";
 
 function initialState(e: Event): State {
-  if (e.cancelled) return "cancelled";
+  const phase = eventPhase(e, TODAY);
+  if (phase === "cancelled" || phase === "past") return phase;
   if (e.registration === "registered") return "registered";
+  if (phase === "closed") return "closed";
   if (e.capacity && e.registered >= e.capacity) return "full";
   return "open";
 }
@@ -24,6 +28,8 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
   const { loggedIn } = useSession();
   const [raw, setState] = useState<State>(initialState(event));
   const [prompt, setPrompt] = useState(false);
+  // Son kayıt günü geçtiyse iptal edilen kaydın yerine yenisi açılamaz.
+  const closed = eventPhase(event, TODAY) === "closed";
   // Ziyaretçinin kaydı olamaz; kayıt olmak isterse önce hesap.
   // Üyelere özel etkinlik: konumu üye görür, üye olmayan giriş yapmış kullanıcı kayıt olamaz (backend: blockedReason MEMBERS_ONLY).
   const isMember = loggedIn && (club.membership === "member" || club.membership === "admin");
@@ -35,11 +41,14 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
     : blocked
       ? "membersOnly"
       : !loggedIn && raw === "registered"
-        ? "open"
+        ? closed
+          ? "closed"
+          : "open"
         : raw;
   // Konum üye olmayana sunucudan hiç gelmez (place yok); ziyaretçi önizlemesinde de gizlenir.
   const placeVisible = event.place !== undefined && (!event.membersOnly || isMember);
-  const change = (s: State) => (!loggedIn && s === "registered" ? setPrompt(true) : setState(s));
+  const change = (s: State) =>
+    !loggedIn && s === "registered" ? setPrompt(true) : setState(s === "open" && closed ? "closed" : s);
   const f = formatDate(event.date);
 
   const cap = event.capacity;
@@ -108,7 +117,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
             </div>
 
             <section className="mt-10 max-w-prose">
-              <h2 className="text-2xl font-semibold">Neler yapacağız?</h2>
+              <h2 className="text-2xl font-semibold">{state === "past" ? "Etkinlik hakkında" : "Neler yapacağız?"}</h2>
               <div className="mt-3 space-y-3 text-base leading-relaxed text-ink-2">
                 {event.description.map((p) => (
                   <p key={p}>{p}</p>
@@ -143,7 +152,7 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
               </section>
             )}
 
-            {event.bring && (
+            {event.bring && state !== "past" && (
               <p className="mt-9 max-w-prose">
                 <span className="font-semibold">Yanına al: </span>
                 {event.bring}
@@ -159,6 +168,10 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
                 cap={cap}
                 count={count}
                 left={left}
+                closed={closed}
+                deadline={event.registrationDeadline}
+                clubSlug={club.slug}
+                wasRegistered={loggedIn && wasRegistered}
                 onChange={change}
                 onCalendar={() => downloadIcs(event, club.name)}
               />
@@ -190,6 +203,8 @@ export function EventView({ event, club }: { event: Event; club: Club }) {
           { value: "open", label: "Kayıt açık" },
           ...(loggedIn ? [{ value: "registered" as const, label: "Kayıtlı" }] : []),
           { value: "full", label: "Doldu" },
+          { value: "closed", label: "Kayıt kapandı" },
+          { value: "past", label: "Sona erdi" },
           { value: "cancelled", label: "İptal" },
         ]}
       />
@@ -202,6 +217,10 @@ function RegisterBox({
   cap,
   count,
   left,
+  closed,
+  deadline,
+  clubSlug,
+  wasRegistered,
   onChange,
   onCalendar,
 }: {
@@ -209,12 +228,28 @@ function RegisterBox({
   cap?: number;
   count: number;
   left?: number;
+  /** Son kayıt günü geçti */
+  closed: boolean;
+  deadline?: string;
+  clubSlug: string;
+  wasRegistered: boolean;
   onChange: (s: State) => void;
   onCalendar: () => void;
 }) {
+  if (state === "past" || state === "cancelled")
+    return (
+      <>
+        <p className="font-semibold">{state === "past" ? "Bu etkinlik sona erdi" : "Bu etkinliğe kayıt alınmıyor"}</p>
+        {state === "past" && wasRegistered && <p className="mt-1 text-sm text-ink-2">Bu etkinliğe kayıtlıydın.</p>}
+        <ButtonLink href={`/k/${clubSlug}`} variant="outline" className="mt-4 w-full">
+          Topluluğun sayfasına git
+        </ButtonLink>
+      </>
+    );
+  const until = deadline && formatDate(deadline);
   return (
     <>
-      {cap && state !== "cancelled" && (
+      {cap && !closed && state !== "closed" && (
         <div className="mb-5">
           <div className="flex items-baseline justify-between">
             <p className="font-display text-3xl font-medium tabular-nums">
@@ -233,15 +268,23 @@ function RegisterBox({
       )}
 
       <MainAction state={state} onChange={onChange} />
-
-      {state !== "cancelled" && (
-        <button type="button" onClick={onCalendar} className={cx(buttonClass("ghost", "sm"), "mt-3 w-full")}>
-          <Icon name="calendar" /> Takvimime ekle
-        </button>
+      {state === "open" && until && (
+        <p className="mt-2 text-center text-sm text-ink-2">
+          Son kayıt günü {until.day} {until.month}
+        </p>
+      )}
+      {state === "registered" && closed && (
+        <p className="mt-2 text-sm text-ink-2">Kayıtlar kapandı; iptal edersen yeniden kayıt olamazsın.</p>
       )}
 
+      <button type="button" onClick={onCalendar} className={cx(buttonClass("ghost", "sm"), "mt-3 w-full")}>
+        <Icon name="calendar" /> Takvimime ekle
+      </button>
+
       <p className="mt-5 border-t border-line-2 pt-4 text-sm leading-relaxed text-muted">
-        Kayıt ücretsiz. Gelemeyeceksen kaydını iptal et, yerin başka birine açılsın.
+        {state === "closed"
+          ? "Son kayıt günü geçti. Topluluğun sayfasından sonraki etkinliklere bakabilirsin."
+          : "Kayıt ücretsiz. Gelemeyeceksen kaydını iptal et, yerin başka birine açılsın."}
       </p>
     </>
   );
@@ -288,6 +331,15 @@ function MainAction({
         Kontenjan doldu
       </button>
     );
+  if (state === "closed")
+    return compact ? (
+      <Pill>Kayıt kapandı</Pill>
+    ) : (
+      <button type="button" disabled className={cx(buttonClass("outline", size), wide)}>
+        Kayıt kapandı
+      </button>
+    );
+  if (state === "past") return <Pill>Sona erdi</Pill>;
   if (state === "unverified") return <VerifyFirst action="Etkinliğe kayıt olmak" compact={compact} />;
   if (state === "membersOnly")
     return compact ? (
