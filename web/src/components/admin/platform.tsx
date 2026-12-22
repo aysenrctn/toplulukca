@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
+import { institution } from "@/config/institution";
 import { EMAIL, SHORT_DESCRIPTION_MAX_LENGTH, shortDate, toSlug } from "@/lib/admin";
 import type { OpeningRequest, PlatformCommunity } from "@/lib/admin-types";
+import { CITIES, type City } from "@/lib/cities";
 import type { Category } from "@/lib/types";
 import { categoryTint, cx } from "../ui";
 import { newId, usePlatform } from "./store";
@@ -159,6 +161,7 @@ function NewCommunityForm({ request }: { request?: OpeningRequest }) {
   const [v, setV] = useState({
     name: request?.community ?? "",
     slug: request ? toSlug(request.community) : "",
+    city: institution.city,
     category: (request?.category ?? "") as Category | "",
     shortDescription: request?.about ?? "",
     email: request?.email ?? "",
@@ -190,6 +193,7 @@ function NewCommunityForm({ request }: { request?: OpeningRequest }) {
         id,
         name: v.name.trim(),
         slug: v.slug,
+        city: v.city,
         category: v.category as Category,
         shortDescription: v.shortDescription.trim(),
         isActive: true,
@@ -239,6 +243,17 @@ function NewCommunityForm({ request }: { request?: OpeningRequest }) {
                 set({ slug: e.target.value });
               }}
             />
+            <SelectField
+              name="city"
+              label="Şehir"
+              value={v.city}
+              onChange={(e) => set({ city: e.target.value as City })}
+              wrap="sm:max-w-xs"
+            >
+              {CITIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </SelectField>
             <SelectField
               name="category"
               label="Kategori"
@@ -348,6 +363,7 @@ function Detail({ community }: { community: PlatformCommunity }) {
             <Panel title="Bilgiler">
               <Facts
                 items={[
+                  ["Şehir", community.city],
                   ["Kategori", community.category],
                   ["Yönetici", community.admins.length],
                 ]}
