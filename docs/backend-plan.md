@@ -1260,6 +1260,7 @@ Karara bağlanan maddelerde son sütun **Karar** ile başlar. Madde numaraları 
 | 22 | Kullanıcıya hitap: "sen" mi, "siz" mi (backend "siz", frontend "sen" diyordu) | Proje yürütücüleri | **Karar (13 Aralık 2026):** "Sen". Backend mesajları ve e-postalar buna göre yazılır (bölüm 6) |
 | 23 | Etkinlik sayfasında kontenjan ve katılımcı sayısı görünecek mi | Proje yürütücüleri | **Karar (13 Aralık 2026):** Hayır; yalnızca "X yer kaldı" görünür (`remainingSpots`, sınırsızsa `null`). Kontenjan ve kayıtlı sayısı yalnızca yönetim yanıtlarında döner. Ayrıntılar 14.2'de |
 | 24 | "Yanına alman gerekenler" ve "Program" ayrı alan mı, açıklamanın içinde mi | Proje yürütücüleri | **Karar (18 Aralık 2026, PR #28):** Ayrı alanlar: `bring` ve `program`. Ayrıntılar 5.6 ve 7.7'de |
+| 25 | Topluluk açma talebi pilotta nasıl alınacak (KAN-39) | Proje yürütücüleri | **Karar (24 Aralık 2026):** Form yerine iletişim adresi gösterilir; topluluğu platform yöneticisi `POST /platform/communities` ile açar. Talebi kaydeden bir uç yazılmaz |
 
 ### 13.1 Verilen kararların plana etkisi
 
