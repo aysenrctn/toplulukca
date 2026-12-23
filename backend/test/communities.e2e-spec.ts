@@ -378,6 +378,80 @@ describe('Topluluklar', () => {
     });
   });
 
+  describe('GET /manage/:communitySlug/community', () => {
+    const read = (cookie: string, slug: string) =>
+      http().get(`/api/v1/manage/${slug}/community`).set('Cookie', cookie);
+
+    it('düzenlenebilen alanları döner; PATCH yanıtıyla aynıdır', async () => {
+      const community = await createCommunity(ds(), {
+        city: 'Isparta',
+        category: 'kariyer',
+        joinCondition: 'Açık başvuru',
+      });
+      const admin = await adminOf(community, [CommunityPermission.Community]);
+      const saved = await patch(admin.cookie, community.slug, {
+        audience: 'Herkes',
+        applicationQuestions: [{ text: 'Neden katılmak istiyorsun?' }],
+      }).expect(200);
+
+      const response = await read(admin.cookie, community.slug).expect(200);
+
+      expect(response.body).toEqual(saved.body);
+      expect(response.body).toEqual({
+        shortDescription: community.shortDescription,
+        description: community.description,
+        city: 'Isparta',
+        category: 'kariyer',
+        brandColor: community.brandColor,
+        audience: 'Herkes',
+        joinCondition: 'Açık başvuru',
+        meetingFrequency: null,
+        applicationQuestions: [
+          {
+            id: expect.any(String) as string,
+            text: 'Neden katılmak istiyorsun?',
+          },
+        ],
+      });
+    });
+
+    it('pasif toplulukta da çalışır: yöneticisi bilgileri görüp düzenleyebilir', async () => {
+      const community = await createCommunity(ds(), { isActive: false });
+      const admin = await adminOf(community);
+
+      await page(community.slug, admin.cookie).expect(404);
+      const before = await read(admin.cookie, community.slug).expect(200);
+      expect(before.body).toMatchObject({ city: 'Balıkesir' });
+
+      await patch(admin.cookie, community.slug, { city: 'Van' }).expect(200);
+      const after = await read(admin.cookie, community.slug).expect(200);
+      expect(after.body).toMatchObject({ city: 'Van' });
+    });
+
+    it('oturumsuz 401, COMMUNITY izni olmayan yönetici 403, üye ve başka topluluğun yöneticisi 404', async () => {
+      const community = await createCommunity(ds());
+      const member = await signedIn();
+      await createMembership(ds(), community.id, member.user.id);
+      const otherAdmin = await adminOf(await createCommunity(ds()));
+      const withoutPermission = await adminOf(community, [
+        CommunityPermission.Members,
+      ]);
+
+      await http()
+        .get(`/api/v1/manage/${community.slug}/community`)
+        .expect(401);
+      const denied = await read(
+        withoutPermission.cookie,
+        community.slug,
+      ).expect(403);
+      expect(denied.body).toMatchObject({
+        code: 'COMMUNITY_PERMISSION_REQUIRED',
+      });
+      await read(member.cookie, community.slug).expect(404);
+      await read(otherAdmin.cookie, community.slug).expect(404);
+    });
+  });
+
   describe('PATCH /manage/:communitySlug/community (başvuru soruları)', () => {
     type QuestionsBody = { applicationQuestions: ApplicationQuestion[] };
 

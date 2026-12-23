@@ -1,3 +1,5 @@
+import type { City } from "@/lib/cities";
+
 /*
   Kuruma özel metinler (plan 13. bölüm, karar #17).
   Pilot BANÜ öğrenci toplulukları için; başka bir kurumda yalnızca bu dosya değişir.
@@ -7,6 +9,8 @@
 export const institution = {
   name: "Bandırma Onyedi Eylül Üniversitesi",
   shortName: "BANÜ",
+  /** Kampüsün ili; topluluk açarken seçili gelir */
+  city: "Balıkesir" satisfies City as City,
 };
 
 export const siteTitle = `Toplulukça · ${institution.shortName} toplulukları`;

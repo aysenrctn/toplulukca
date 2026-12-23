@@ -154,8 +154,8 @@ Bir toplulukta birden çok yönetici olabilir ve her yöneticinin izinleri ayrı
 |---|---|---|
 | `MEMBERS` | Başvuruları ve başvuru cevaplarını görme, başvuruya karar verme, üye listesi, üye çıkarma | `/manage/:communitySlug/applications/...`, `/manage/:communitySlug/members/...` (yönetici işlemleri hariç) |
 | `EVENTS` | Etkinlik oluşturma, düzenleme, yayımlama, iptal; kayıt listesi ve katılım işaretleme | `/manage/:communitySlug/events/...` |
-| `ANNOUNCEMENTS` | Duyuru yazma, düzenleme, silme | `/manage/:communitySlug/announcements/...` |
-| `COMMUNITY` | Topluluk sayfası bilgileri ve başvuru soruları | `PATCH /manage/:communitySlug/community` |
+| `ANNOUNCEMENTS` | Duyuru yazma, düzenleme, yayından kaldırma | `/manage/:communitySlug/announcements/...` |
+| `COMMUNITY` | Topluluk sayfası bilgileri ve başvuru soruları | `GET` ve `PATCH /manage/:communitySlug/community` |
 | `ADMINS` | Üyeyi yönetici yapma ve yöneticilere izin verme | `POST /manage/:communitySlug/members/:id/admin`, `POST /manage/:communitySlug/admins/:id/permissions` |
 
 `GET /manage/:communitySlug/overview` ve `GET /manage/:communitySlug/admins` her yöneticiye açıktır; özet, yöneticinin izni olmayan bölümlerin sayılarını içermez. İki silme endpoint'i de (`DELETE .../admins/:id/permissions/:permission`, `DELETE .../admins/me`) guard'da izin istemez: herkes kendi iznini bırakabilir ve `ADMINS` iznini sonradan yitiren yönetici de kendi verdiği izni geri alabilir. Başkasının iznini kimin geri alabileceğine servis aşağıdaki kurallarla karar verir.
@@ -306,10 +306,10 @@ Tabloyu ekleyen migration, o an yönetici olan (`APPROVED` + `ADMIN`) bütün ü
 |---|---|---|
 | community_id | FK | |
 | author_id | FK → users | |
-| title, content | text | |
+| title, content | text | Başlık en fazla 160, metin en fazla 4000 karakter |
 | visibility | enum | `PUBLIC`, `MEMBERS_ONLY` |
 | status | enum | `PUBLISHED`, `UNPUBLISHED` |
-| published_at | timestamptz | |
+| published_at | timestamptz | İlk yayın anı; yeniden yayımlamada değişmez |
 
 ### 5.6 `events`
 
@@ -440,11 +440,12 @@ API'yi kullanan taraf ekranda gösterilecek metni `code` değerine göre kendisi
 | `LAST_ADMIN_MANAGER` | 409 | `ADMINS` iznine sahip son yönetici bu izni bırakmak, yöneticilikten ayrılmak ya da topluluktan çıkmak istedi (bkz. 3.4) |
 | `EVENT_NOT_EDITABLE` | 409 | Başlamış yayımlanmış ya da iptal edilmiş etkinlik güncellenmek istendi |
 | `CAPACITY_BELOW_REGISTRATIONS` | 409 | Kapasite mevcut kayıt sayısının altına düşürülmek istendi |
-| `EVENT_NOT_OPEN` | 409 | Yayımlanmamış ya da iptal edilmiş etkinliğe kayıt |
-| `REGISTRATION_CLOSED` | 409 | Etkinlik başlamış ya da son kayıt tarihi geçmiş |
+| `EVENT_NOT_OPEN` | 409 | İptal edilmiş etkinliğe kayıt ya da bu etkinlikteki kaydın iptali |
+| `REGISTRATION_CLOSED` | 409 | Etkinlik başlamış ya da son kayıt tarihi geçmiş; başlamış etkinlikte kayıt iptali de bunu döner |
 | `ALREADY_REGISTERED` | 409 | Aktif kaydı varken yeniden kayıt |
 | `EVENT_FULL` | 409 | Kapasite dolu |
 | `REGISTRATION_NOT_ACTIVE` | 409 | İptal edilmiş kayıtta katılım işaretlenmek istendi |
+| `ATTENDANCE_NOT_OPEN` | 409 | Etkinlik gününden önce ya da iptal edilmiş etkinlikte katılım işaretlenmek istendi (bkz. 7.8) |
 | `TOO_MANY_REQUESTS` | 429 | İstek sınırı aşıldı |
 | `INTERNAL_ERROR` | 500 | Beklenmeyen hata; ayrıntı yanıta yazılmaz, yalnızca loglanır |
 | `SERVICE_UNAVAILABLE` | 503 | Uygulama ayakta ama veritabanına ulaşamıyor (`/health`) |
@@ -597,6 +598,7 @@ Yönetim (`CommunityAdminGuard`):
 | Metot | Yol | Açıklama |
 |---|---|---|
 | GET | `/manage/:communitySlug/overview` | Panel özeti: bekleyen başvuru sayısı, en eski başvurunun tarihi, üye sayısı, yaklaşan etkinlikler |
+| GET | `/manage/:communitySlug/community` | Düzenleme formunun bilgileri; pasif toplulukta da çalışır; `COMMUNITY` izni gerekir |
 | PATCH | `/manage/:communitySlug/community` | Sayfa bilgilerini ve başvuru sorularını (`applicationQuestions`) günceller; `COMMUNITY` izni gerekir |
 
 Kurallar:
@@ -610,7 +612,7 @@ Kurallar:
 - Yanıtta üye **sayısı** döner, üye listesi dönmez.
 - **Topluluk sayfası yanıtı:** `id`, `slug`, `name`, `shortDescription`, `description`, `city`, `category` (anahtar), `coverImageUrl`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency`, `memberCount`, `applicationQuestions`, `viewer`. Pasif topluluk, yöneticisi dahil herkese `404` döner (yöneticisi paneli kullanır).
 - **Panel özeti yanıtı:** `{ memberCount, applications: { pendingCount, oldestPendingAppliedAt } | null, upcomingEvents: [{ slug, title, startsAt, status }] | null }`. `applications` yalnızca `MEMBERS`, `upcomingEvents` yalnızca `EVENTS` izni olan yöneticiye dolu döner; izni yoksa `null`. Yaklaşan etkinlikler: bitmemiş ve iptal edilmemiş (taslaklar dahil) en yakın 5 etkinlik.
-- **`PATCH /manage/:communitySlug/community`** yalnızca gönderilen alanları değiştirir: `shortDescription` (1–160 karakter, tek satır), `description` (1–3000 karakter, çok satırlı olabilir), `city`, `category`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency` (her biri en fazla 120 karakter; `null` ya da boş metin siler) ve `applicationQuestions`. `coverImageUrl` yükleme yöntemi belli olana kadar (13. bölüm, 9. madde) bu endpoint'te yoktur. Yanıt, düzenlenebilen bu alanların hepsinin son hâlidir.
+- **`PATCH /manage/:communitySlug/community`** yalnızca gönderilen alanları değiştirir: `shortDescription` (1–160 karakter, tek satır), `description` (1–3000 karakter, çok satırlı olabilir), `city`, `category`, `brandColor`, `audience`, `joinCondition`, `meetingFrequency` (her biri en fazla 120 karakter; `null` ya da boş metin siler) ve `applicationQuestions`. `coverImageUrl` yükleme yöntemi belli olana kadar (13. bölüm, 9. madde) bu endpoint'te yoktur. Yanıt, düzenlenebilen bu alanların hepsinin son hâlidir. `GET /manage/:communitySlug/community` aynı biçimi döner: herkese açık sayfa pasif toplulukta `404` verdiği için panel formu oradan doldurulmaz.
 - **Başvuru soruları** (karar #1): `applicationQuestions` 0 ile 5 arasında sorudan oluşur; 0 soru seçen topluluk başvuruda hiçbir şey sormaz. Soru metni boş olamaz, en fazla 200 karakterdir. Sorular herkese açık topluluk yanıtında döner (başvuru formu için). Soru değiştirmek, bekleyen başvuruların cevaplarına dokunmaz. Güncellemede gövde `[{ id?, text }]` biçimindedir ve listenin tamamının yerine geçer: `id` var olan bir soruyla eşleşiyorsa o soru düzenlenmiş sayılır ve kimliğini korur; `id` yoksa ya da eşleşmiyorsa soru yenidir ve kimliğini sunucu verir.
 
 ### 7.5 `memberships` · P0 · US-04, US-05, US-11
@@ -631,7 +633,7 @@ Yönetim:
 | GET | `/manage/:communitySlug/applications?status=PENDING` | Başvuru listesi; başvuru tarihi ve kullanıcı adıyla |
 | POST | `/manage/:communitySlug/applications/:id/approve` | Kabul |
 | POST | `/manage/:communitySlug/applications/:id/reject` | Ret |
-| GET | `/manage/:communitySlug/members` | Üye listesi |
+| GET | `/manage/:communitySlug/members?q=&role=&sort=&page=` | Üye listesi; adda arama, rol süzgeci ve sayılar |
 | DELETE | `/manage/:communitySlug/members/:id` | **P1.** Üyeyi çıkarma |
 | GET | `/manage/:communitySlug/admins` | Yöneticiler, izinleri ve her izni kimin verdiği (her yöneticiye açık) |
 | POST | `/manage/:communitySlug/members/:id/admin` | Üyeyi yönetici yapar; gövde `{ permissions: [...] }` (`ADMINS` izni) |
@@ -657,6 +659,8 @@ Kurallar:
 - **Başvuruda kontrol sırası:** e-posta doğrulaması → topluluk → "zaten başvurusu ya da üyeliği var mı" (`409`) → cevapların sorularla eşleşmesi (`400`).
 - **`GET /me/memberships`** sayfalanır, en yeni başvuru önce gelir. Topluluk başına kullanıcının **en son** satırı döner; ayrıldığı topluluklar listede yer almaz. Pasif topluluktaki üyelik de listelenir; sayfası `404` döndüğü için öğedeki `community.isActive` ile ayırt edilir.
 - **Üye listesi öğesi:** `{ id, fullName, role, joinedAt }`; ada göre sıralı, sayfalı. `id` üyelik kimliğidir (üyeyle ilgili yönetim işlemlerinde yolda kullanılır). E-posta ve telefon dönmez.
+- **Üye listesi süzgeçleri:** `q` üyenin adında arar (7.4'teki Türkçe arama kuralı; en fazla 100 karakter), `role` `MEMBER` ya da `ADMIN` olabilir, `sort` `name` (varsayılan) ya da `newest` (en son katılan önce) olabilir. Kişi adının normalize edilmiş hâli saklanmaz; aynı kural sorguda uygulanır (`normalizeSearchSql()`).
+- **Üye sayıları:** liste yanıtında `counts: { members, admins, joinedThisMonth }` döner. Sayılar topluluğun bütün üyelerine aittir; arama, süzgeç ve sayfadan etkilenmez. Ay, Türkiye saatiyle başlar.
 - **Başvuru listesi öğesi:** `{ id, status, appliedAt, decidedAt, applicant: { fullName }, answers: [{ questionId, question, answer }] }`. `status` süzgeci `PENDING` (varsayılan), `APPROVED` ya da `REJECTED` olabilir; bekleyenlerde en eski, diğerlerinde en yeni başvuru önce gelir.
 
 Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLICATION_ALREADY_DECIDED`, `LAST_ADMIN_CANNOT_LEAVE`, `EMAIL_NOT_VERIFIED`, `COMMUNITY_PERMISSION_REQUIRED`, `PERMISSION_NOT_GRANTABLE`, `LAST_ADMIN_MANAGER`.
@@ -665,8 +669,9 @@ Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLI
 
 | Metot | Yol | Kim | Açıklama |
 |---|---|---|---|
-| GET | `/communities/:slug/announcements` | Herkes | Ziyaretçi: yalnızca `PUBLIC`. Üye: hepsi. |
+| GET | `/communities/:slug/announcements` | Herkes | Ziyaretçi: yalnızca `PUBLIC`. Onaylı üye: hepsi. Sayfalı, en yeni önce |
 | GET | `/manage/:communitySlug/announcements` | Yönetici | Yayından kaldırılanlar dahil |
+| GET | `/manage/:communitySlug/announcements/:id` | Yönetici | Tek duyuru (düzenleme formu için) |
 | POST | `/manage/:communitySlug/announcements` | Yönetici | Yayımlar |
 | PATCH | `/manage/:communitySlug/announcements/:id` | Yönetici | Günceller |
 | POST | `/manage/:communitySlug/announcements/:id/unpublish` | Yönetici | Yayından kaldırır |
@@ -674,7 +679,14 @@ Hata kodları: `MEMBERSHIP_ALREADY_PENDING`, `MEMBERSHIP_ALREADY_MEMBER`, `APPLI
 
 Kurallar:
 - `UNPUBLISHED` duyuru ziyaretçi ve üye görünümünde **hiç dönmez**.
-- `MEMBERS_ONLY` duyurunun başlığı ve içeriği ziyaretçiye **dönmez**. Yanıtta yalnızca üyelere özel duyuru sayısı (`membersOnlyCount`) yer alabilir.
+- `MEMBERS_ONLY` duyurunun başlığı ve içeriği ziyaretçiye **dönmez**. Onaylı üye olmayan herkes (bekleyen, reddedilmiş, ayrılmış dahil) ziyaretçi gibidir.
+- `membersOnlyCount`: o kişiden **gizlenen** üyelere özel duyuru sayısı; `items` ve `meta` ile yan yana döner. Onaylı üyede 0'dır. `meta.total` gizlenenleri saymaz. Frontend bu sayıyla "üyelere özel N duyuru" kartını gösterir.
+- Herkese açık öğe: `{ id, title, content, visibility, publishedAt }`. Yazanın adı dönmez (karar #15). Yönetim öğesinde ek olarak `status`, `createdAt`, `updatedAt` bulunur.
+- Yönetim uçlarının hepsi `ANNOUNCEMENTS` izni ister. Duyuru `id` **ve** topluluk kimliğiyle aranır; başka topluluğun duyurusu ya da biçimi bozuk kimlik `404` döner.
+- `title` (en fazla 160), `content` (en fazla 4000, çok satırlı) ve `visibility` zorunludur. `visibility` için varsayılan yoktur: alan unutulursa üyelere özel duyuru herkese açılmasın diye `400 VALIDATION_ERROR`.
+- Taslak yoktur; oluşturulan duyuru hemen yayımlanır. Silme ucu da yoktur, yayından kaldırılır.
+- Yayımlama ve yayından kaldırma ikinci kez çağrılınca değişiklik yapmadan döner. Yeniden yayımlanan duyuru `published_at` değerini **korur**, listenin başına çıkmaz. Yayından kaldırılmış duyuru düzenlenebilir.
+- Duyurular bildirim ya da e-posta üretmez (bildirim türleri 7.9'da).
 
 ### 7.7 `events` · P0 · US-02, US-07
 
@@ -753,26 +765,28 @@ Kullanıcı:
 
 | Metot | Yol | Açıklama |
 |---|---|---|
-| POST | `/events/:slug/registrations` | Kayıt olur |
-| DELETE | `/events/:slug/registrations/mine` | Kaydını iptal eder |
+| POST | `/events/:slug/registrations` | Kayıt olur; yanıt `GET /events/:slug` ile aynıdır (güncel kalan yer, `viewer`, artık görünen yer ve bağlantı) |
+| DELETE | `/events/:slug/registrations/mine` | Kaydını iptal eder (`204`); aktif kaydı yoksa `404` |
 | GET | `/me/registrations?when=upcoming\|past` | Kayıtları (Hesabım); etkinliğin güncel durumu ve topluluğun adı, slug'ı, rengi dahil |
 
 Yönetim:
 
 | Metot | Yol | Açıklama |
 |---|---|---|
-| GET | `/manage/:communitySlug/events/:id/registrations` | Kayıt listesi + sayılar (kayıtlı, katıldı, işaretlenmedi) |
+| GET | `/manage/:communitySlug/events/:id/registrations` | Aktif kayıtlar, ada göre: `id`, `fullName`, `registeredAt`, `attended`. Yanında `counts: { registered, attended, notAttended, unmarked }`; sayılar sayfaya değil bütün etkinliğe aittir |
 | PATCH | `/manage/:communitySlug/events/:id/registrations/:regId/attendance` | `{ "attended": true \| false \| null }` |
 | GET | `/manage/:communitySlug/events/:id/registrations.csv` | **P1.** CSV indirme |
 
 Kayıt olurken sırayla kontrol edilenler (hepsi tek transaction içinde):
 
 1. Kullanıcının e-postası doğrulanmış mı? → değilse `EMAIL_NOT_VERIFIED` (karar #11)
-2. Etkinlik `PUBLISHED` mi? → değilse `EVENT_NOT_OPEN`
+2. Etkinlik var mı? → taslak ya da pasif topluluğun etkinliği, sayfasındaki gibi `404`; iptal edilmişse `EVENT_NOT_OPEN`
 3. Etkinlik başlamış mı, son kayıt tarihi geçmiş mi? → `REGISTRATION_CLOSED`
-4. `MEMBERS_ONLY` ise kullanıcı o topluluğun onaylı üyesi mi? → `MEMBERS_ONLY_EVENT`
-5. Zaten aktif kaydı var mı? → `ALREADY_REGISTERED`
+4. Zaten aktif kaydı var mı? → `ALREADY_REGISTERED`
+5. `MEMBERS_ONLY` ise kullanıcı o topluluğun onaylı üyesi mi? → `MEMBERS_ONLY_EVENT`
 6. Kapasite dolu mu? (etkinlik satırı kilitlenerek sayılır) → `EVENT_FULL`
+
+3-6 etkinlik sayfasındaki `blockedReason` ile aynı fonksiyondan gelir (`registrationBlockedReason`), sıra da aynıdır (14.2). Üyelik, kilitten önce sorulur: kilit beklerken ikinci bir veritabanı bağlantısı istemek, kalabalık kayıtta istekleri birbirine kilitlerdi.
 
 İç içe kimlik kontrolü (yönetim endpoint'leri):
 - Adreste üç kimlik vardır: `:communitySlug`, etkinlik `:id` ve kayıt `:regId`. Guard yalnızca ilkini doğrular; diğer ikisinin **zincirin devamı** olduğu serviste kontrol edilir.
@@ -782,11 +796,13 @@ Kayıt olurken sırayla kontrol edilenler (hepsi tek transaction içinde):
 
 Diğer kurallar:
 - İptal edip tekrar kayıt olan kullanıcı için yeni satır açılır.
+- Kişi kaydını etkinlik başlayana kadar iptal edebilir; son kayıt tarihinin geçmesi ya da topluluğun pasifleşmesi engel değildir. Başladıktan sonra `REGISTRATION_CLOSED`: yoksa gelmeyen kişi kaydını silip katılım listesini bozabilirdi. İptal edilmiş etkinlikte kayıt yerinde kalır (`EVENT_NOT_OPEN`).
+- `/me/registrations` yalnızca aktif kayıtları döner. Bitmemiş etkinlik `upcoming`, bitmiş olan `past` sayılır (`ends_at`): süren etkinlik "sona erdi" görünmez. Topluluk etkinlik listesi (7.7) ise başlangıca göre ayrılır.
 - Kayıt listesi **yalnızca o topluluğun yöneticilerine** açıktır (US-09). Herkese açık yanıtta yalnızca kalan yer (`remainingSpots`) döner; kayıt sayısı dönmez (13. bölüm #23).
-- Katılım, etkinlik sırasında ya da sonrasında işaretlenir ve düzeltilebilir. İptal edilmiş kayıtta katılım işaretlenemez (`REGISTRATION_NOT_ACTIVE`).
+- Katılım, etkinlik gününün başından (Europe/Istanbul) itibaren işaretlenir ve sonradan düzeltilebilir; yoklama çoğu zaman kapıda, etkinlik başlamadan alınır. Daha önce ve iptal edilmiş etkinlikte `ATTENDANCE_NOT_OPEN`, iptal edilmiş kayıtta `REGISTRATION_NOT_ACTIVE`.
 - Etkinlik iptal edilince kayıt satırlarına dokunulmaz; `/me/registrations` yanıtı etkinliğin `CANCELLED` durumunu da taşır, böylece durum belirsiz kalmaz (US-08).
 
-Hata kodları: `EMAIL_NOT_VERIFIED`, `EVENT_NOT_OPEN`, `REGISTRATION_CLOSED`, `MEMBERS_ONLY_EVENT`, `ALREADY_REGISTERED`, `EVENT_FULL`, `REGISTRATION_NOT_ACTIVE`.
+Hata kodları: `EMAIL_NOT_VERIFIED`, `EVENT_NOT_OPEN`, `REGISTRATION_CLOSED`, `MEMBERS_ONLY_EVENT`, `ALREADY_REGISTERED`, `EVENT_FULL`, `REGISTRATION_NOT_ACTIVE`, `ATTENDANCE_NOT_OPEN`.
 
 ### 7.9 `notifications` (platform içi + e-posta) · P0 · US-10
 
@@ -1344,7 +1360,7 @@ Liste öğeleri kısa bir `viewer` taşır; ayrıntı için tekil yanıt kullan�
 |---|---|
 | `GET /communities` | `viewer: { membershipStatus }` |
 | `GET /events`, `GET /communities/:slug/events` | `community: { name, slug, brandColor }`, `viewer: { membershipStatus, registrationStatus }` |
-| `GET /me/registrations` | `community: { name, slug, brandColor }` |
+| `GET /me/registrations` | `community: { name, slug, brandColor, isActive }`, `status` (etkinliğin durumu), `registeredAt` |
 | `GET /me/memberships` | `community: { name, slug, brandColor, isActive }`, `status`, `role`, `appliedAt` |
 
 Oturum yoksa `viewer: null`. Bir sayfanın `viewer` ve topluluk bilgisi, öğe sayısından bağımsız olarak **sabit sayıda sorguyla** getirilir (üyelikler için bir, kayıtlar için bir toplu sorgu).

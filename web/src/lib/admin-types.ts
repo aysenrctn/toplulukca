@@ -1,3 +1,4 @@
+import type { City } from "./cities";
 import type { Category, Tint } from "./types";
 
 /* Yönetim panelinin türleri. Adlar ve değerler backend planıyla aynıdır (docs/backend-plan.md 3.4, 7.4-7.10). */
@@ -89,6 +90,7 @@ export type PlatformCommunity = {
   id: string;
   name: string;
   slug: string;
+  city: City;
   category: Category;
   shortDescription: string;
   isActive: boolean;

@@ -11,16 +11,16 @@ import {
 import { CurrentCommunity } from '../../common/decorators/current-community.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { RequireCommunityPermission } from '../../common/decorators/require-community-permission.decorator.js';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto.js';
 import { CommunityAdminGuard } from '../../common/guards/community-admin.guard.js';
 import type { Paginated } from '../../common/utils/paginate.js';
 import type { Community } from '../communities/entities/community.entity.js';
 import type { User } from '../users/entities/user.entity.js';
 import { CommunityPermission } from './community-permission.js';
 import { ApplicationListQueryDto } from './dto/application-list-query.dto.js';
+import { MemberListQueryDto } from './dto/member-list-query.dto.js';
 import {
   type ApplicationResponse,
-  type MemberResponse,
+  type MemberListResponse,
   toApplicationResponse,
   toMemberResponse,
 } from './dto/membership-responses.dto.js';
@@ -77,9 +77,12 @@ export class ManageMembersController {
   @Get('members')
   async members(
     @CurrentCommunity() community: Community,
-    @Query() query: PaginationQueryDto,
-  ): Promise<Paginated<MemberResponse>> {
-    const page = await this.memberships.findMembers(community.id, query);
-    return { ...page, items: page.items.map(toMemberResponse) };
+    @Query() query: MemberListQueryDto,
+  ): Promise<MemberListResponse> {
+    const [page, counts] = await Promise.all([
+      this.memberships.findMembers(community.id, query),
+      this.memberships.countMembersByKind(community.id),
+    ]);
+    return { ...page, items: page.items.map(toMemberResponse), counts };
   }
 }

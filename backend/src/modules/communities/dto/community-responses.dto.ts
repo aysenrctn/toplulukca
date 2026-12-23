@@ -73,7 +73,7 @@ export interface CommunityListResponse {
   meta: Paginated<never>['meta'] & { categoryCounts: CategoryCounts };
 }
 
-/** Yöneticinin düzenleyebildiği alanlar; `PATCH /manage/:communitySlug/community` yanıtı. */
+/** Yöneticinin düzenleyebildiği alanlar; `/manage/:communitySlug/community` (`GET`, `PATCH`) yanıtı. */
 export type EditableCommunityResponse = Pick<
   CommunityResponse,
   | 'shortDescription'

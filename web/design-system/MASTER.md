@@ -23,7 +23,7 @@ Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-ski
 
 Aşağıdaki parçalar bu belgenin genel kurallarından bilinçli istisnalardır; yalnızca yazılan yerlerde kullanılır.
 
-- **Dalgalı başlık** (`WaveHero`): üst menüsü olan bütün sayfaların başlığı (404 hariç). Ana sayfa (ziyaretçi) ve `/topluluk-ac` uzun hâlini; `/topluluklar`, ajanda, topluluk ve etkinlik sayfası alçak hâlini (`compact`: yıldız ve yan dalga yok, yalnızca alt kenar dalgalı) kullanır. Topluluk ve etkinlik sayfasında renk topluluğundur (`tint`), diğerlerinde pembe. Zemin alt kenarda beyaza karışır, keskin çizgi yok. Üst menü bu sayfalarda en üstteyken saydam, kaydırınca düz beyaz (`isWavePath`, `src/lib/chrome.ts`). Yandaki dalgalar `md` altında, yıldızlar `lg` altında gizlenir. Yıldızlar sırayla parlar ve aralarına çizgi çekilip takımyıldız olur (`wave.module.css`, 12 sn’lik yavaş döngü): tek tek duranların topluluk olması. Hareket azaltma açıksa takımyıldız hazır ve sabittir. Buradaki h1 600 kalınlıktadır.
+- **Dalgalı başlık** (`WaveHero`): üst menüsü olan bütün sayfaların başlığı (404 hariç). Ana sayfa (ziyaretçi) ve `/topluluk-ac` uzun hâlini; `/topluluklar`, ajanda, hesabım, bildirim ayarları, topluluk ve etkinlik sayfası alçak hâlini (`compact`: yıldız ve yan dalga yok, yalnızca alt kenar dalgalı) kullanır. Topluluk ve etkinlik sayfasında renk topluluğundur (`tint`), diğerlerinde pembe. Zemin alt kenarda beyaza karışır, keskin çizgi yok. Üst menü bu sayfalarda en üstteyken saydam, kaydırınca düz beyaz (`isWavePath`, `src/lib/chrome.ts`). Yandaki dalgalar `md` altında, yıldızlar `lg` altında gizlenir. Yıldızlar sırayla parlar ve aralarına çizgi çekilip takımyıldız olur (`wave.module.css`, 12 sn’lik yavaş döngü): tek tek duranların topluluk olması. Hareket azaltma açıksa takımyıldız hazır ve sabittir. Buradaki h1 600 kalınlıktadır.
 - **Dalgalı bölüm** (`WaveBand`): üstü ve altı dalgalı `blush` zemin; sayfada en fazla bir kez.
 - **Kayan şerit** (`Ribbon`): yalnızca ziyaretçinin ana sayfasında. Sürekli animasyon yasağının istisnalarından biri; süstür (`aria-hidden`), üzerine gelince durur, `prefers-reduced-motion` açıksa kaymaz. Her yerde ahududu ve `soft`. Üst şeritte topluluklar, alt şeritte onların etkinlikleri yazar; “Keşfet, Başvur” gibi işlem adları yazılmaz.
 - **Giriş sayfaları** (`AuthShell`): sol yarı form, sağ yarı iç içe üç pembe daire ve izometrik topluluk standı çizimi (`StandArt`); alt bilgi yok, üstte yalnızca logo ve iki bağlantı. Giriş ile kayıt arasında başlık satırından geçilir: açık olan h1, diğeri bağlantı. Alanlar burada tam yuvarlak ve soldan ikonludur, kenarı yine `field`. `lg` altında çizim yok, daireler sağ üst köşede küçük durur.
@@ -115,6 +115,8 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - **Boş:** Açıklama + bir çıkış yolu ("Filtreleri temizle").
 - **Hata (form):** Alan terk edilince kontrol; hata alanın altında, neden ve nasıl düzeltileceğiyle ("Şifre en az 8 karakter olmalı."). `aria-invalid` + `aria-describedby`.
 - **Gönderiliyor:** Düğme pasif, metni "Gönderiliyor…".
+- **Etkinlik kapanınca:** iptal, “Sona erdi”, “Kayıt kapandı” bu sırayla bakılır (`eventPhase`, `src/lib/events.ts`). Geçmiş ve iptal edilen etkinlikte kayıt düğmesi, kalan yer ve “Takvimime ekle” gösterilmez; yerine topluluğun sayfasına bağlantı konur.
+- **Giriş gerekli:** Yalnızca hesabı olanın görebileceği sayfada ziyaretçi `LoginFirst` kutusunu görür.
 - **404:** Markalı sayfa (`app/not-found.tsx`), topluluklara ve haftaya dönüş.
 
 ## Metin

@@ -55,6 +55,8 @@ export type Event = {
   place?: string;
   capacity?: number;
   registered: number;
+  /** Son kayıt günü (o gün dahil); yoksa etkinlik başlayana kadar açık */
+  registrationDeadline?: string; // YYYY-MM-DD
   membersOnly?: boolean;
   cancelled?: boolean;
   description: string[];
