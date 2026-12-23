@@ -5,6 +5,9 @@ import { DataSource, type EntityManager, In, Repository } from 'typeorm';
 import { AppException, notFound } from '../../common/errors/app.exception.js';
 import { ErrorCode } from '../../common/errors/error-codes.js';
 import { isUniqueViolation } from '../../common/utils/db-errors.js';
+import { containsPattern } from '../../common/utils/like-pattern.js';
+import { normalizeSearch } from '../../common/utils/normalize-search.js';
+import { normalizeSearchSql } from '../../common/utils/normalize-search-sql.js';
 import { isSlug } from '../../common/utils/slugify.js';
 import {
   type PageQuery,
@@ -26,7 +29,11 @@ import {
 import type { ApplicationAnswer } from './application-answer.js';
 import type { ApplicationStatus } from './dto/application-list-query.dto.js';
 import type { ApplicationAnswerDto } from './dto/apply.dto.js';
-import type { MyMembershipResponse } from './dto/membership-responses.dto.js';
+import type { MemberListQueryDto } from './dto/member-list-query.dto.js';
+import type {
+  MemberCounts,
+  MyMembershipResponse,
+} from './dto/membership-responses.dto.js';
 import {
   Membership,
   MembershipRole,
@@ -56,6 +63,15 @@ const ACTIVE_STATUSES = [MembershipStatus.Pending, MembershipStatus.Approved];
  * veritabanından hiç çekilmez (karar #6); yanıta yanlışlıkla da giremez.
  */
 const LISTED_USER_FIELDS = ['id', 'fullName'] as const;
+
+/**
+ * Katılma tarihi: başvurunun kabul edildiği an. Platformun atadığı yöneticide karar
+ * tarihi yoktur; üyeliğin açıldığı an sayılır (`toMemberResponse` ile aynı kural).
+ */
+const JOINED_AT = 'COALESCE(membership.decidedAt, membership.createdAt)';
+
+/** "Bu ay katılan" sayısındaki ayın başı bu saate göre belirlenir. */
+const LOCAL_TIME_ZONE = 'Europe/Istanbul';
 
 /** Başvuru yanıtı için okunan alanlar; kullanıcıdan yalnızca adı (karar #6). */
 const APPLICATION_FIELDS = {
@@ -366,16 +382,17 @@ export class MembershipsService {
   // ---------------------------------------------------------------------------
 
   /**
-   * Onaylı üyeler (yöneticiler dahil), ada göre. Sıralama Türkçe alfabeye göredir
+   * Onaylı üyeler (yöneticiler dahil); adda arama ve rol süzgeciyle. Varsayılan sıralama
+   * ada ve Türkçe alfabeye göredir
    * (ç, ğ, ı, i, ö, ş, ü doğru yerde); veritabanının varsayılan sıralaması bunu sağlamaz.
    * Her üyeliğin tek kullanıcısı olduğu için birleştirme satır çoğaltmaz; limit/offset güvenlidir.
    */
   async findMembers(
     communityId: string,
-    query: PageQuery,
+    query: MemberListQueryDto,
   ): Promise<Paginated<Membership>> {
     const { skip, take } = skipTake(query);
-    const [items, total] = await this.memberships
+    const list = this.memberships
       .createQueryBuilder('membership')
       .innerJoin('membership.user', 'member')
       .select([
@@ -388,13 +405,45 @@ export class MembershipsService {
       .where('membership.communityId = :communityId', { communityId })
       .andWhere('membership.status = :status', {
         status: MembershipStatus.Approved,
-      })
-      .orderBy(`member.fullName COLLATE "${TURKISH_COLLATION}"`, 'ASC')
+      });
+
+    const needle = normalizeSearch(query.q ?? '');
+    if (needle) {
+      list.andWhere(`${normalizeSearchSql('member.fullName')} LIKE :pattern`, {
+        pattern: containsPattern(needle),
+      });
+    }
+    if (query.role) {
+      list.andWhere('membership.role = :role', { role: query.role });
+    }
+    if (query.sort === 'newest') {
+      list.orderBy(JOINED_AT, 'DESC');
+    } else {
+      list.orderBy(`member.fullName COLLATE "${TURKISH_COLLATION}"`, 'ASC');
+    }
+
+    const [items, total] = await list
       .addOrderBy('membership.id', 'ASC')
       .offset(skip)
       .limit(take)
       .getManyAndCount();
     return paginate(items, total, query);
+  }
+
+  /** Üye listesinin yanındaki sayılar; arama ve süzgeçten etkilenmez. */
+  async countMembersByKind(communityId: string): Promise<MemberCounts> {
+    const [counts] = await this.dataSource.query<MemberCounts[]>(
+      `SELECT count(*)::int AS "members",
+              count(*) FILTER (WHERE role = 'ADMIN')::int AS "admins",
+              count(*) FILTER (
+                WHERE COALESCE(decided_at, created_at) >=
+                      date_trunc('month', now() AT TIME ZONE $2) AT TIME ZONE $2
+              )::int AS "joinedThisMonth"
+       FROM memberships
+       WHERE community_id = $1 AND status = 'APPROVED'`,
+      [communityId, LOCAL_TIME_ZONE],
+    );
+    return counts;
   }
 
   /** Başvurular. Bekleyenlerde en eski önce (sırası gelen), diğerlerinde en yeni önce. */

@@ -1,67 +1,118 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ClubMark, buttonClass, cx } from "./ui";
-import type { Club } from "@/lib/types";
+import { PREVIEW } from "@/config/preview";
+import { api } from "@/lib/api";
+import { isApiError } from "@/lib/api-errors";
+import type { Club, CurrentUser } from "@/lib/types";
+import { toCurrentUser, type UserResponse } from "@/lib/user";
 
 /*
-  Tasarım örneği için sahte oturum. Gerçek kimlik doğrulama gelince
-  bu dosya sunucu tarafındaki oturumla değiştirilecek (`/auth/me`, `emailVerified`).
+  Oturum tarayıcıda GET /auth/me ile okunur; sayfalar statik üretildiği için kişinin bilgisi HTML'e girmez.
+  Buradaki `loggedIn` yalnızca görünüm içindir, yetkiyi her istekte backend denetler.
+  Tasarım incelemesinde (config/preview.ts) istek atılmaz, sahte oturum kullanılır.
 */
-type Session = {
+type SessionState =
+  /** İlk yanıt bekleniyor */
+  | { status: "loading"; user: null }
+  | { status: "visitor"; user: null }
+  /** Sunucuya ulaşılamadı: giriş yapılmış mı bilinmiyor */
+  | { status: "error"; user: null }
+  | { status: "member"; user: CurrentUser };
+
+type Session = SessionState & {
   loggedIn: boolean;
-  /** E-posta adresi doğrulandı mı (karar #11). Doğrulanmamış kullanıcı başvuru ve kayıt yapamaz. */
-  emailVerified: boolean;
-  setLoggedIn: (v: boolean) => void;
-  setEmailVerified: (v: boolean) => void;
+  /** Oturumu sunucudan yeniden okur */
+  refresh: () => Promise<void>;
+  /** Bütün cihazlardaki oturumları kapatır; başarısızsa ApiError fırlatır */
+  logout: () => Promise<void>;
+  /** Yalnızca tasarım incelemesinde: sahte oturum. Diğer durumda bir şey yapmaz. */
+  setPreview: (view: PreviewView) => void;
 };
 
-const SessionContext = createContext<Session>({
-  loggedIn: false,
-  emailVerified: true,
-  setLoggedIn: () => {},
-  setEmailVerified: () => {},
-});
+type PreviewView = "visitor" | "unverified" | "member";
 
-export function SessionProvider({ children }: { children: ReactNode }) {
-  const [loggedIn, setLoggedIn] = useState(false);
-  const [emailVerified, setEmailVerified] = useState(true);
-  return (
-    <SessionContext value={{ loggedIn, emailVerified, setLoggedIn, setEmailVerified }}>{children}</SessionContext>
+const VISITOR: SessionState = { status: "visitor", user: null };
+
+const LOADING: SessionState = { status: "loading", user: null };
+
+async function readSession(): Promise<SessionState> {
+  try {
+    return { status: "member", user: toCurrentUser(await api<UserResponse>("/auth/me")) };
+  } catch (error) {
+    return isApiError(error, "UNAUTHENTICATED") ? VISITOR : { status: "error", user: null };
+  }
+}
+
+const SessionContext = createContext<Session | null>(null);
+
+export function SessionProvider({ previewUser, children }: { previewUser?: CurrentUser; children: ReactNode }) {
+  const [state, setState] = useState<SessionState>(PREVIEW ? VISITOR : LOADING);
+
+  const refresh = useCallback(async () => {
+    if (PREVIEW) return;
+    setState(LOADING);
+    setState(await readSession());
+  }, []);
+
+  const logout = useCallback(async () => {
+    if (!PREVIEW) await api("/auth/logout", { method: "POST" });
+    setState(VISITOR);
+  }, []);
+
+  const setPreview = useCallback(
+    (view: PreviewView) => {
+      if (!PREVIEW || !previewUser) return;
+      setState(
+        view === "visitor" ? VISITOR : { status: "member", user: { ...previewUser, emailVerified: view === "member" } },
+      );
+    },
+    [previewUser],
   );
+
+  useEffect(() => {
+    if (!PREVIEW) void readSession().then(setState);
+  }, []);
+
+  const session = useMemo(
+    () => ({ ...state, loggedIn: state.status === "member", refresh, logout, setPreview }),
+    [state, refresh, logout, setPreview],
+  );
+  return <SessionContext value={session}>{children}</SessionContext>;
 }
 
-export function useSession() {
-  return useContext(SessionContext);
+export function useSession(): Session {
+  const session = useContext(SessionContext);
+  if (!session) throw new Error("useSession, SessionProvider içinde kullanılmalı.");
+  return session;
 }
 
-/** Giriş yapmış ama e-posta adresini doğrulamamış kullanıcı */
+/** Giriş yapmış ama e-posta adresini doğrulamamış kullanıcı (karar #11): başvuru ve kayıt yapamaz */
 export function useNeedsVerification() {
-  const { loggedIn, emailVerified } = useSession();
-  return loggedIn && !emailVerified;
+  const { user } = useSession();
+  return user !== null && !user.emailVerified;
 }
 
 const SESSION_VIEWS = [
-  { id: "visitor", label: "Ziyaretçi", loggedIn: false, verified: true },
-  { id: "unverified", label: "Doğrulanmamış", loggedIn: true, verified: false },
-  { id: "member", label: "Giriş yapmış", loggedIn: true, verified: true },
+  { id: "visitor", label: "Ziyaretçi" },
+  { id: "unverified", label: "Doğrulanmamış" },
+  { id: "member", label: "Giriş yapmış" },
 ] as const;
 
 /* Sağ altta: ziyaretçi, e-postası doğrulanmamış ve giriş yapmış görünümler arasında geçiş (yalnızca tasarım incelemesi) */
 export function SessionSwitch() {
-  const { loggedIn, emailVerified, setLoggedIn, setEmailVerified } = useSession();
-  const current = !loggedIn ? "visitor" : emailVerified ? "member" : "unverified";
+  const { user, setPreview } = useSession();
+  if (!PREVIEW) return null;
+  const current: PreviewView = !user ? "visitor" : user.emailVerified ? "member" : "unverified";
   return (
     <div className="fixed right-4 bottom-4 z-40 flex items-center gap-1 rounded-full border border-dashed border-ink-2/40 bg-surface/95 p-1 text-xs shadow-sm max-sm:hidden">
       {SESSION_VIEWS.map((o) => (
         <button
           key={o.id}
           type="button"
-          onClick={() => {
-            setLoggedIn(o.loggedIn);
-            setEmailVerified(o.verified);
-          }}
+          onClick={() => setPreview(o.id)}
           className={cx(
             "rounded-full px-2.5 py-1 font-medium whitespace-nowrap",
             current === o.id ? "bg-ink text-on-accent" : "text-ink-2 hover:bg-line-2",

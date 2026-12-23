@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LoginFirst } from "./login-first";
+import { MembersArea } from "./login-first";
 import { useSession } from "./session";
 import { ButtonLink, ClubMark, DateLeaf, Icon, MembershipPill, Pill, buttonClass, cx } from "./ui";
 import { WaveHero } from "./wave";
-import type { Club, CurrentUser, Event } from "@/lib/types";
+import type { Club, Event } from "@/lib/types";
 import { cancelWarning, splitByDate } from "@/lib/events";
 import { formatDate } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
@@ -24,21 +24,19 @@ type MembershipItem = Pick<Club, "slug" | "short" | "initials" | "tint" | "membe
   Tasarım örneği: iptal ve geri çekme yalnızca bu sayfada görünür, sunucuya gitmez.
 */
 export function AccountView({
-  user,
   registrations,
   memberships,
 }: {
-  user: CurrentUser;
   registrations: Registration[];
   memberships: MembershipItem[];
 }) {
-  const { loggedIn, emailVerified } = useSession();
+  const { user } = useSession();
   return (
     <main>
       <WaveHero compact>
         <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">Hesabım</h1>
         <p className="mt-3 max-w-xl text-lg text-ink-2">
-          {loggedIn ? (
+          {user ? (
             <>
               {user.name}, <span className="break-all">{user.email}</span>
             </>
@@ -49,19 +47,19 @@ export function AccountView({
       </WaveHero>
 
       <div className="mx-auto max-w-6xl px-5 pb-24">
-        {loggedIn ? (
-          // Doğrulanmamış hesap başvuru ve kayıt yapamaz (karar #11), listeleri boştur.
-          <Account
-            key={String(emailVerified)}
-            registrations={emailVerified ? registrations : []}
-            memberships={emailVerified ? memberships : []}
-          />
-        ) : (
-          <LoginFirst
-            title="Hesabını görmek için giriş yap"
-            text="Kayıtlı olduğun etkinlikler, başvuruların ve toplulukların burada listelenir."
-          />
-        )}
+        <MembersArea
+          title="Hesabını görmek için giriş yap"
+          text="Kayıtlı olduğun etkinlikler, başvuruların ve toplulukların burada listelenir."
+        >
+          {/* Doğrulanmamış hesap başvuru ve kayıt yapamaz (karar #11), listeleri boştur. */}
+          {({ emailVerified }) => (
+            <Account
+              key={String(emailVerified)}
+              registrations={emailVerified ? registrations : []}
+              memberships={emailVerified ? memberships : []}
+            />
+          )}
+        </MembersArea>
       </div>
     </main>
   );

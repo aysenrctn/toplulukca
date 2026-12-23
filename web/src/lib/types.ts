@@ -83,4 +83,10 @@ export type Notification = {
   read: boolean;
 };
 
-export type CurrentUser = { name: string; initials: string; email: string };
+export type CurrentUser = {
+  name: string;
+  initials: string;
+  email: string;
+  /** Doğrulanmamış kullanıcı başvuru ve kayıt yapamaz (karar #11) */
+  emailVerified: boolean;
+};

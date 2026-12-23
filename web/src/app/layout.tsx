@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { SessionProvider, SessionSwitch } from "@/components/session";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { PREVIEW } from "@/config/preview";
 import { siteDescription, siteTitle } from "@/config/institution";
 import { currentUser, getClub, notifications } from "@/mocks/data";
 import "./globals.css";
@@ -48,8 +49,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           İçeriğe atla
         </a>
-        <SessionProvider>
-          <SiteHeader user={currentUser} notifications={headerNotifications} />
+        {/* Örnek kişi yalnızca tasarım incelemesinde tarayıcıya gider */}
+        <SessionProvider previewUser={PREVIEW ? currentUser : undefined}>
+          <SiteHeader notifications={headerNotifications} />
           <div id="icerik" tabIndex={-1} className="flex-1 outline-none">
             {children}
           </div>

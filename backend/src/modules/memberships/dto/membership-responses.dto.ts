@@ -1,3 +1,4 @@
+import type { Paginated } from '../../../common/utils/paginate.js';
 import type { BrandColor } from '../../communities/brand-colors.js';
 import type { ApplicationAnswer } from '../application-answer.js';
 import type {
@@ -48,6 +49,19 @@ export interface MemberResponse {
   fullName: string;
   role: MembershipRole;
   joinedAt: string;
+}
+
+/** Sayılar sayfaya ya da süzgece değil, topluluğun bütün üyelerine aittir. */
+export interface MemberCounts {
+  /** Yöneticiler dahil. */
+  members: number;
+  admins: number;
+  /** Takvim ayı, Türkiye saatiyle. */
+  joinedThisMonth: number;
+}
+
+export interface MemberListResponse extends Paginated<MemberResponse> {
+  counts: MemberCounts;
 }
 
 export function toMemberResponse(membership: Membership): MemberResponse {

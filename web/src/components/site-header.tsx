@@ -8,10 +8,10 @@ import { AccountMenu, NotificationsMenu } from "./header-menus";
 import { Logo } from "./logo";
 import { useSession } from "./session";
 import { VerifyNotice } from "./verify-notice";
-import { Icon, buttonClass, cx } from "./ui";
+import { Icon, Skeleton, buttonClass, cx } from "./ui";
 import { institution } from "@/config/institution";
 import { isAdminPath, isAuthPath, isWavePath } from "@/lib/chrome";
-import type { CurrentUser, Notification } from "@/lib/types";
+import type { Notification } from "@/lib/types";
 
 // Ana sayfa giriş yapmış öğrencide haftalık ajandadır; ziyaretçi ana sayfaya logodan döner.
 const visitorNav = [
@@ -25,9 +25,9 @@ const memberNav = [
   { href: "/topluluk-ac", label: "Topluluk aç" },
 ];
 
-export function SiteHeader({ user, notifications }: { user: CurrentUser; notifications: Notification[] }) {
+export function SiteHeader({ notifications }: { notifications: Notification[] }) {
   const path = usePathname();
-  const { loggedIn } = useSession();
+  const { status, user, loggedIn } = useSession();
   // Dalgalı sayfalarda menü en üstteyken saydam, kaydırınca düz beyaz.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -96,7 +96,10 @@ export function SiteHeader({ user, notifications }: { user: CurrentUser; notific
             />
           </Form>
         )}
-        {loggedIn ? (
+        {status === "loading" ? (
+          // Hangi düğmelerin çıkacağı belli olana kadar yer tutar; ziyaretçi düğmeleri görünüp kaybolmaz
+          <Skeleton className="h-9 w-24 rounded-full" />
+        ) : user ? (
           <div className="flex items-center gap-1">
             <NotificationsMenu initial={notifications} />
             <AccountMenu user={user} />
