@@ -54,7 +54,8 @@ Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince
 | `/k/[slug]` | Topluluk sayfası, başvuru, geri çekme ve ayrılma, ör. `/k/yazilim-bilisim` (etkinlik ve duyuru sekmeleri henüz bağlı değil) |
 | `/e/[slug]` | Etkinlik sayfası, ör. `/e/git-github-atolyesi` |
 | `/giris`, `/kayit` | Giriş yap, hesap aç |
-| `/sifre-sifirla` | Şifre sıfırlama isteği (henüz sunucuya bağlı değil) |
 | `/hesap-bilgileri` | Ad ve şifre değiştirme (`PATCH /me`, `PATCH /me/password`) |
+| `/sifre-sifirla` | Şifre sıfırlama isteği; e-postadaki bağlantıyla (`?token=`) yeni şifre formu |
+| `/eposta-dogrula` | Kayıttan sonra “gelen kutuna bak”; e-postadaki bağlantıyla (`?token=`) doğrulama |
 
 Renkler `src/app/globals.css` içindeki `@theme` bloğunda; ortak parçalar `src/components/ui.tsx`.

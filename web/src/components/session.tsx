@@ -57,7 +57,8 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
 
   const refresh = useCallback(async () => {
     if (PREVIEW) return;
-    setState(LOADING);
+    // Giriş yapmış kişinin ekranı yenilenirken iskelete dönmesin.
+    setState((s) => (s.status === "member" ? s : LOADING));
     setState(await readSession());
   }, []);
 
@@ -91,6 +92,17 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
     // Oturum başka sekmede ya da cihazda kapanmışsa ilk istek bunu söyler; ekran da güncellensin.
     return onSessionLost(read);
   }, []);
+
+  // Doğrulama bağlantısı çoğunlukla başka sekmede açılır: bu sekmeye dönülünce uyarı kendiliğinden kalksın.
+  const waitingVerification = state.user !== null && !state.user.emailVerified;
+  useEffect(() => {
+    if (!waitingVerification) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [waitingVerification, refresh]);
 
   const session = useMemo(
     () => ({ ...state, loggedIn: state.status === "member", refresh, signIn, setUser, logout, setPreview }),

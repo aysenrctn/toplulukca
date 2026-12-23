@@ -22,7 +22,7 @@ export default function ResetPasswordPage({ searchParams }: PageProps<"/sifre-si
 
 async function ResetForm({ searchParams }: Pick<PageProps<"/sifre-sifirla">, "searchParams">) {
   const { token } = await searchParams;
-  return typeof token === "string" && token ? <AuthForm mode="newPassword" token={token} /> : <AuthForm mode="reset" />;
+  return typeof token === "string" && token ? <AuthForm key={token} mode="newPassword" token={token} /> : <AuthForm key="reset" mode="reset" />;
 }
 
 function FormSkeleton() {

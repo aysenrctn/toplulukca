@@ -25,7 +25,7 @@ export default function VerifyEmailPage({ searchParams }: PageProps<"/eposta-dog
 
 async function Content({ searchParams }: Pick<PageProps<"/eposta-dogrula">, "searchParams">) {
   const { token } = await searchParams;
-  return typeof token === "string" && token ? <VerifyEmail token={token} /> : <CheckInbox />;
+  return typeof token === "string" && token ? <VerifyEmail key={token} token={token} /> : <CheckInbox />;
 }
 
 function VerifySkeleton() {
