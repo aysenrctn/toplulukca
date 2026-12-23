@@ -160,11 +160,11 @@ function Account({ registrations, memberships }: { registrations: Registration[]
 
           <Section title="Ayarlar" small>
             <ul className="divide-y divide-line-2 rounded-2xl border border-line">
+              <SettingLink href="/hesap-bilgileri" icon="user">
+                Ad ve şifre
+              </SettingLink>
               <SettingLink href="/bildirim-ayarlari" icon="bell">
                 Bildirim ayarları
-              </SettingLink>
-              <SettingLink href="/sifre-sifirla" icon="lock">
-                Şifreni sıfırla
               </SettingLink>
             </ul>
           </Section>
@@ -326,7 +326,7 @@ function Empty({ href, link, children }: { href: string; link: string; children:
   );
 }
 
-function SettingLink({ href, icon, children }: { href: string; icon: "bell" | "lock"; children: ReactNode }) {
+function SettingLink({ href, icon, children }: { href: string; icon: "bell" | "user"; children: ReactNode }) {
   return (
     <li>
       <Link href={href} className="flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors hover:bg-soft">
