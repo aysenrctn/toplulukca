@@ -1,7 +1,7 @@
 # KVKK aydınlatma metni (taslak)
 
 > **Durum: taslak, yayımlanmaz.** Hukuki görüş değildir; yayından önce KVKK bilen birine kontrol ettirilir (KAN-40).
-> `[köşeli parantez]` içindeki yerler henüz karara bağlanmadı. Metin 22 Aralık 2026'daki `main` koduna göre yazıldı.
+> `[köşeli parantez]` içindeki yerler henüz karara bağlanmadı. Metin 24 Aralık 2026'daki `main` koduna göre yazıldı.
 
 Bu dosya iki bölümdür: önce sitede yayımlanacak metin, sonra ekip için açık kararlar ve veri envanteri.
 
@@ -25,13 +25,15 @@ Toplulukça bağımsız bir öğrenci projesidir, üniversitenin resmî hizmeti 
 
 | Veri | Neden | Hukuki sebep (KVKK) |
 |---|---|---|
-| Ad soyad, e-posta adresi, şifre (yalnızca geri çevrilemeyen özeti saklanır) | Hesabını açmak, giriş yapmanı sağlamak, e-posta adresini doğrulamak, şifreni yenilemek | Madde 5/2-c: üyelik sözleşmesinin kurulması ve yerine getirilmesi |
+| Ad soyad, e-posta adresi, şifre (şifreni okunabilir hâlde saklamıyoruz) | Hesabını açmak, giriş yapmanı sağlamak, e-posta adresini doğrulamak, şifreni yenilemek | Madde 5/2-c: üyelik sözleşmesinin kurulması ve yerine getirilmesi |
 | Topluluk başvurun, topluluğun sorularına verdiğin cevaplar, başvurunun sonucu, üyeliğin ve varsa yöneticilik izinlerin | Başvurunu topluluğa iletmek, değerlendirilmesini ve üyeliğini yürütmek | Madde 5/2-c |
 | Etkinlik kayıtların ve iptallerin | Yerini ayırmak, kontenjanı yönetmek, etkinlik değişirse sana haber vermek | Madde 5/2-c |
 | Etkinliğe katılıp katılmadığın | Topluluğun katılımı takip edebilmesi | Madde 5/2-f: meşru menfaat |
 | Bildirimlerin, okuma durumları ve e-posta bildirimi tercihin | Başvuru sonucu, etkinlik değişikliği veya iptali ve yönetici izinlerindeki değişiklikleri sana bildirmek | Madde 5/2-c |
 | Yönetici olarak yaptığın işlemler (başvuru kararı, duyuru, katılım işaretleme, izin verme) | İşlemi kimin yaptığını izleyebilmek | Madde 5/2-f |
-| IP adresin | Şifre denemelerini ve kötüye kullanımı sınırlamak; uygulama bunu yalnızca kısa süre bellekte tutar, veritabanına yazmaz | Madde 5/2-f |
+| IP adresin; giriş ve şifre sıfırlama gibi formlara yazdığın e-posta adresi | Şifre denemelerini ve kötüye kullanımı sınırlamak; bu amaçla yalnızca kısa süre bellekte tutulur, veritabanına yazılmaz | Madde 5/2-f |
+
+Meşru menfaat, sana zarar vermeyen ve hizmetin düzgün, güvenli işlemesi için gerçekten gereken durumlar demektir.
 
 Reklam yapmıyoruz, verilerini satmıyoruz ve seni takip eden bir analiz aracı kullanmıyoruz.
 
@@ -44,11 +46,13 @@ Verilerini siteyi kullanırken doldurduğun formlardan ve sitedeki işlemlerinde
 #### Verini kimler görüyor?
 
 - **Topluluğun üyelikten sorumlu yöneticileri:** adını, başvuru cevaplarını, başvuru ve üyelik tarihlerini görür.
-- **Topluluğun etkinlikten sorumlu yöneticileri:** etkinliğe kayıt olanların adını ve katılım durumunu görür.
-- **Topluluğun yönetici ekleyen yöneticileri ve platform yöneticileri:** yöneticilerin adını ve izinlerini görür.
+- **Topluluğun etkinlikten sorumlu yöneticileri:** etkinliğe kayıt olanların adını, kayıt zamanını ve katılım durumunu görür.
+- **Topluluğun bütün yöneticileri ve platform yöneticileri:** topluluğun yöneticilerinin adını ve izinlerini görür.
 - **Diğer üyeler ve ziyaretçiler:** üye ve katılımcı listelerini göremez.
 
 Topluluk yöneticilerine e-posta adresini göstermiyoruz.
+
+Sorumlu yöneticiler üye, başvuru ve katılım listelerini dosya olarak indirebilir. Bu dosyalarda ad, tarih ve durum bilgisi bulunur, başvuru cevapların bulunmaz. Yöneticilerden bu dosyaları yalnızca topluluk işleri için kullanmalarını ve işleri bitince silmelerini istiyoruz.
 
 #### Verini kimlere aktarıyoruz?
 
@@ -61,10 +65,11 @@ Topluluk yöneticilerine e-posta adresini göstermiyoruz.
 #### Verini ne kadar saklıyoruz?
 
 - **Hesap bilgilerin:** hesabın açık olduğu sürece.
-- **Reddedilen başvurular ve cevapları:** [6 ay].
-- **Geri çektiğin başvuru:** hemen silinir.
-- **Ayrıldığın topluluğa verdiğin cevaplar:** [6 ay].
-- **Etkinlik kaydı ve katılım bilgin:** [etkinlikten sonra 1 yıl].
+- **Başvuru cevapların:** başvurun sonuçlandıktan [6 ay] sonra silinir. Üye olman ya da topluluktan ayrılman bunu değiştirmez.
+- **Reddedilen başvurunun kaydı:** [6 ay].
+- **Geri çektiğin başvuru:** cevaplarıyla birlikte hemen silinir.
+- **Üyelik kaydın:** üyeliğin sürdükçe, ayrıldıktan sonra [1 yıl].
+- **Etkinlik kaydı ve katılım bilgin:** etkinlikten sonra [1 yıl]. Sonra seninle bağı koparılır, yalnızca sayılar kalır.
 - **Bildirimlerin:** [1 yıl].
 - **Yedekler:** [30 gün].
 
@@ -74,7 +79,7 @@ Yalnızca giriş yapmış kalmanı sağlayan bir çerez kullanıyoruz (`topluluk
 
 #### Hesabını nasıl sildirirsin?
 
-Hesabına kayıtlı e-posta adresinden [iletişim e-postası] adresine "Hesabımı silin" yazman yeterli. Adını, e-posta adresini ve diğer hesap bilgilerini sileriz; bekleyen başvuruların geri çekilir, üyeliklerin ve gelecek etkinlik kayıtların sona erer. Geçmiş etkinliklerdeki kaydın sayılar bozulmasın diye "Silinmiş kullanıcı" adıyla kalır.
+Hesabına kayıtlı e-posta adresinden [iletişim e-postası] adresine "Hesabımı silin" yazman yeterli. Adını, e-posta adresini, diğer hesap bilgilerini ve bütün başvuru cevaplarını sileriz; bekleyen başvuruların geri çekilir, üyeliklerin ve gelecek etkinlik kayıtların sona erer. Geçmiş etkinliklerdeki kaydın "Silinmiş kullanıcı" adıyla görünür ve yukarıdaki süre dolunca tamamen kişisel olmaktan çıkar.
 
 Bir topluluğun tek yöneticisiysen önce yerine birinin atanması gerekir; bunu seninle birlikte çözeriz.
 
@@ -113,11 +118,11 @@ Başvurunu [iletişim e-postası] adresine yazabilirsin. En kısa sürede, en ge
 
 Bunlar yapılmadan metin söz verdiği şeyi karşılamaz.
 
-- **Hesap silme yok.** `DELETE /me` planda P1 ve yazılmadı. Yayına kadar ya yazılmalı ya da backend planının 7.3 bölümündeki adımları uygulayan, denenmiş bir komut hazırlanmalı.
-- **Süresi dolan veri silinmiyor.** Reddedilen başvurular, ayrılan üyelerin cevapları, bildirimler ve kullanılmış doğrulama/sıfırlama kayıtları süresiz kalıyor. 4. karardan sonra düzenli çalışan bir temizlik işi gerekir.
-- **Kayıt formunda bağlantı yok.** Bilgilendirme veri alınırken yapılmalı ve yapıldığını biz ispatlamalıyız. Formun altına "Kişisel verilerini nasıl işlediğimizi oku" bağlantısı konur. Onay kutusu konmaz: bilgilendirme ile açık rıza ayrı şeylerdir.
-- **Soru ekranında uyarı yok.** Yönetici başvuru sorusu yazarken "Sağlık, din, siyasi görüş gibi bilgiler sorma" uyarısı görmeli.
-- **Kişi kendi verisinin tamamını göremiyor.** Başvuru cevapları ve katılım işareti kişinin kendisine hiçbir API yanıtında dönmüyor. Metin sorun değil, ama bilgi isteyen olursa veri elle çıkarılıp gönderilmeli.
+- **Hesap silme yok.** `DELETE /me` planda P1 ve yazılmadı. Yayına kadar ya yazılmalı ya da backend planının 7.3 bölümündeki adımları (cevapların silinmesi dahil) uygulayan, denenmiş bir komut hazırlanmalı.
+- **Süresi dolan veri silinmiyor.** Başvuru cevapları, reddedilen başvurular, biten üyelikler, etkinlik kayıtları, bildirimler ve kullanılmış doğrulama/sıfırlama kayıtları süresiz kalıyor. 4. karardan sonra düzenli çalışan bir temizlik işi gerekir.
+- **Başvuru listesi cevaplarla birlikte iniyor.** Karar (24 Aralık 2026): indirilen dosyada cevaplar yer almaz. Paneldeki "Başvurular" indirmesinden cevap sütunları çıkarılmalı.
+- **Kayıt formunda bağlantı yok.** Şimdilik bağlantının ekleneceğini söyleyen bir not var (#42). Bilgilendirme veri alınırken yapılmalı ve yapıldığını biz ispatlamalıyız; metnin sayfası açılınca not "Kişisel verilerini nasıl işlediğimizi oku" bağlantısına döner. Onay kutusu konmaz: bilgilendirme ile açık rıza ayrı şeylerdir.
+- **Kişi kendi verisinin tamamını göremiyor.** Başvuru cevapları ve katılım işareti kişinin kendisine hiçbir API yanıtında dönmüyor. Bilgi isteyen olursa veri elle çıkarılıp gönderilmeli.
 - **Sunucu kayıtları (log).** Uygulama IP yazmıyor ama sunucu sağlayıcısı ya da ters vekil yazabilir. KAN-42'de bakılıp metne eklenmeli.
 
 ### Metne bilerek yazılmayanlar
@@ -129,11 +134,11 @@ Bunlar yapılmadan metin söz verdiği şeyi karşılamaz.
 
 | Tablo | Kişisel veri | Kim görür |
 |---|---|---|
-| `users` | Ad, e-posta, şifre özeti, telefon, şehir, doğrulama zamanı, e-posta tercihi, platform yöneticiliği | Kişinin kendisi (şifre özeti hiç dönmez) |
-| `memberships` | Topluluk, durum, rol, cevaplar, kararı veren ve zamanı | `MEMBERS` izinli yöneticiler (kararı veren hariç). Kişi yalnızca durumunu ve rolünü görür |
-| `admin_permissions` | İzin, veren kişi, zamanı | `ADMINS` izinli yöneticiler, platform yöneticisi |
-| `event_registrations` | Etkinlik, durum, katılım, işaretleyen ve zamanı | `EVENTS` izinli yöneticiler (işaretleyen hariç). Kişi yalnızca kaydını görür |
-| `notifications` | Tür, ilgili topluluk/etkinlik, okunma, e-posta durumu | Kişinin kendisi |
+| `users` | Ad, e-posta, şifre özeti, telefon, şehir, doğrulama zamanı, e-posta tercihi, platform yöneticiliği | E-posta, telefon ve şehir: yalnızca kişinin kendisi. Ad: ayrıca başvuran ve üyeler için `MEMBERS`, kayıtlılar için `EVENTS` izinli yöneticiler; yöneticiler için topluluğun bütün yöneticileri ve platform yöneticisi. Şifre özeti hiç dönmez |
+| `memberships` | Topluluk, durum, rol, cevaplar, kararı veren ve zamanı | `MEMBERS` izinli yöneticiler (kararı veren hariç). Kişi yalnızca durumunu, rolünü ve başvuru tarihini görür |
+| `admin_permissions` | İzin, veren kişi, zamanı | Topluluğun bütün yöneticileri, platform yöneticisi (verilme zamanı kimseye dönmez) |
+| `event_registrations` | Etkinlik, durum, kayıt zamanı, katılım, işaretleyen ve zamanı | `EVENTS` izinli yöneticiler (işaretleyen hariç). Kişi yalnızca kaydını görür |
+| `notifications` | Tür, ilgili topluluk/etkinlik, okunma, e-posta durumu | Kişinin kendisi (e-posta durumu kimseye dönmez) |
 | `announcements` | Yazan yöneticinin kimliği | Hiçbir yanıtta dönmez |
 | `email_verification_tokens`, `password_reset_tokens` | Bağlantı özeti, geçerlilik (24 saat / 1 saat), kullanım zamanı | Kimse |
 

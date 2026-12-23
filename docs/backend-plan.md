@@ -581,7 +581,7 @@ Ayrıntılar:
 Hesap silme (P1) nasıl çalışır:
 - Kullanıcı satırı **silinmez, anonimleştirilir**: `email` rastgele ve kullanılamaz bir değere, `full_name` "Silinmiş kullanıcı"ya çevrilir; `phone`, `city` ve `password_hash` boşaltılır; `deleted_at` yazılır; `token_version` artar.
 - Satır yerinde kaldığı için ona bağlı alanlar bozulmaz: `memberships.decided_by`, `announcements.author_id` ve `event_registrations.attendance_marked_by` aynı kimliği göstermeye devam eder. Bu alanların kullanıldığı yanıtlarda ad olarak "Silinmiş kullanıcı" döner; e-posta ya da başka kişisel bilgi zaten dönmüyordu.
-- Kullanıcının kendi kayıtları: bekleyen başvuruları geri çekilir, üyelikleri `LEFT` olur, gelecekteki etkinlik kayıtları `CANCELLED` olur, bildirimleri silinir. Geçmiş etkinliklerdeki kayıt ve katılım satırları sayıları bozmamak için kalır; ad olarak "Silinmiş kullanıcı" görünür.
+- Kullanıcının kendi kayıtları: bekleyen başvuruları geri çekilir, üyelikleri `LEFT` olur, gelecekteki etkinlik kayıtları `CANCELLED` olur, bildirimleri silinir. **Karar (24 Aralık 2026, KAN-40):** bütün üyelik satırlarındaki `application_answers` boşaltılır (`[]`); cevapta kişiyi tanıtan bilgi olabilir. Geçmiş etkinliklerdeki kayıt ve katılım satırları sayıları bozmamak için kalır; ad olarak "Silinmiş kullanıcı" görünür.
 - Bir topluluğun **son yöneticisi** olan kullanıcı hesabını silemez (`LAST_ADMIN_CANNOT_LEAVE`); önce platform yöneticisi başka bir yönetici atar.
 
 ### 7.4 `communities` · P0 · US-02, US-03
@@ -775,7 +775,7 @@ Yönetim:
 |---|---|---|
 | GET | `/manage/:communitySlug/events/:id/registrations` | Aktif kayıtlar, ada göre: `id`, `fullName`, `registeredAt`, `attended`. Yanında `counts: { registered, attended, notAttended, unmarked }`; sayılar sayfaya değil bütün etkinliğe aittir |
 | PATCH | `/manage/:communitySlug/events/:id/registrations/:regId/attendance` | `{ "attended": true \| false \| null }` |
-| GET | `/manage/:communitySlug/events/:id/registrations.csv` | **P1.** CSV indirme |
+| GET | `/manage/:communitySlug/events/:id/registrations.csv` | **P1.** CSV indirme. Ad, kayıt zamanı ve katılım yer alır. Başvuru listesi için CSV eklenirse başvuru cevapları **yer almaz** (karar, 24 Aralık 2026, KAN-40) |
 
 Kayıt olurken sırayla kontrol edilenler (hepsi tek transaction içinde):
 
