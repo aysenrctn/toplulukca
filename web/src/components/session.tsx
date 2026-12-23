@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ClubMark, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
 import { SESSION_PATH, api, onSessionLost } from "@/lib/api";
 import { isApiError } from "@/lib/api-errors";
+import { withReturn } from "@/lib/return-path";
 import type { Club, CurrentUser } from "@/lib/types";
 import { toCurrentUser, type UserResponse } from "@/lib/user";
 
@@ -213,6 +215,7 @@ export function AuthPrompt({
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
+  const path = usePathname();
   const { status, loggedIn, refresh } = useSession();
   // Oturum yeni okunduysa (ilk yükleme ya da "Tekrar dene") pencereye gerek kalmaz.
   useEffect(() => {
@@ -268,10 +271,10 @@ export function AuthPrompt({
             </>
           ) : (
             <>
-              <Link href="/kayit" className={buttonClass("primary", "lg")}>
+              <Link href={withReturn("/kayit", path)} className={buttonClass("primary", "lg")}>
                 Hesap aç
               </Link>
-              <Link href="/giris" className={buttonClass("ghost")}>
+              <Link href={withReturn("/giris", path)} className={buttonClass("ghost")}>
                 Zaten hesabım var, giriş yap
               </Link>
             </>

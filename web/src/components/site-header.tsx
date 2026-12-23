@@ -11,6 +11,7 @@ import { VerifyNotice } from "./verify-notice";
 import { Icon, Skeleton, buttonClass, cx } from "./ui";
 import { institution } from "@/config/institution";
 import { isAdminPath, isAuthPath, isWavePath } from "@/lib/chrome";
+import { withReturn } from "@/lib/return-path";
 import type { Notification } from "@/lib/types";
 
 // Ana sayfa giriş yapmış öğrencide haftalık ajandadır; ziyaretçi ana sayfaya logodan döner.
@@ -115,10 +116,10 @@ export function SiteHeader({ notifications }: { notifications: Notification[] })
         ) : (
           <div className="flex items-center gap-1">
             {/* 320 px telefonda ikisi sığmaz; girişe "Hesap aç" sayfasının başlığından geçilir */}
-            <Link id={LOGIN_LINK} href="/giris" className={cx(buttonClass("ghost", "sm"), "max-[21rem]:hidden")}>
+            <Link id={LOGIN_LINK} href={withReturn("/giris", path)} className={cx(buttonClass("ghost", "sm"), "max-[21rem]:hidden")}>
               Giriş yap
             </Link>
-            <Link id={SIGNUP_LINK} href="/kayit" className={buttonClass("dark", "sm")}>
+            <Link id={SIGNUP_LINK} href={withReturn("/kayit", path)} className={buttonClass("dark", "sm")}>
               Hesap aç
             </Link>
           </div>

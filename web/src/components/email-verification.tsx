@@ -11,6 +11,7 @@ import { PREVIEW } from "@/config/preview";
 import { api } from "@/lib/api";
 import { errorText, isApiError } from "@/lib/api-errors";
 import { isDeadLink } from "@/lib/auth-errors";
+import { withReturn } from "@/lib/return-path";
 
 /*
   E-posta doğrulama (karar #11, plan 7.2). Tasarım incelemesinde (config/preview.ts) istek atılmaz.
@@ -23,7 +24,7 @@ import { isDeadLink } from "@/lib/auth-errors";
 const VALID_HOURS = 24;
 
 /* Kayıttan sonra ya da uyarıdaki bağlantıdan gelinen ekran: gelen kutuna bak, gerekirse yeniden iste */
-export function CheckInbox() {
+export function CheckInbox({ returnTo }: { returnTo: string | null }) {
   const { status, user } = useSession();
 
   if (status === "loading") return <SessionSkeleton />;
@@ -36,7 +37,7 @@ export function CheckInbox() {
         <p className="mt-2 text-ink-2">
           Doğrulama bağlantısını e-postandan açabilirsin. Yeni bir bağlantı istemek için önce giriş yap.
         </p>
-        <ButtonLink href="/giris" variant="primary" size="lg" className="mt-8 w-full">
+        <ButtonLink href={withReturn("/giris", "/eposta-dogrula")} variant="primary" size="lg" className="mt-8 w-full">
           Giriş yap
         </ButtonLink>
       </>
@@ -48,8 +49,8 @@ export function CheckInbox() {
         <StateMark icon="check" tone="ok" />
         <h1 className="mt-6 text-3xl leading-tight font-semibold">E-posta adresin doğrulanmış</h1>
         <p className="mt-2 text-ink-2">Topluluklara başvurabilir ve etkinliklere kayıt olabilirsin.</p>
-        <ButtonLink href="/topluluklar" variant="primary" size="lg" className="mt-8 w-full">
-          Topluluklara göz at
+        <ButtonLink href={returnTo ?? "/topluluklar"} variant="primary" size="lg" className="mt-8 w-full">
+          {returnTo ? "Kaldığın sayfaya dön" : "Topluluklara göz at"}
         </ButtonLink>
       </>
     );
@@ -67,8 +68,8 @@ export function CheckInbox() {
         doğrulaman gerekiyor.
       </p>
 
-      <ButtonLink href="/topluluklar" variant="primary" size="lg" className="mt-8 w-full">
-        Topluluklara göz at
+      <ButtonLink href={returnTo ?? "/topluluklar"} variant="primary" size="lg" className="mt-8 w-full">
+        {returnTo ? "Kaldığın sayfaya dön" : "Topluluklara göz at"}
       </ButtonLink>
 
       <ResendLink />

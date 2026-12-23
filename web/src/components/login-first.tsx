@@ -1,8 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useSession } from "./session";
 import { ButtonLink, Skeleton, buttonClass } from "./ui";
+import { withReturn } from "@/lib/return-path";
 import type { CurrentUser } from "@/lib/types";
 
 /* Yalnızca hesabı olanın görebileceği bölüm: oturum okunurken iskelet, okunamazsa tekrar deneme, ziyaretçiye giriş kutusu */
@@ -48,15 +50,16 @@ export function SessionError() {
 
 /* Yalnızca hesabı olanın görebileceği sayfada ziyaretçiye gösterilen kutu */
 function LoginFirst({ title, text }: { title: string; text: string }) {
+  const path = usePathname();
   return (
     <section className="rounded-2xl border border-line bg-surface p-6 sm:p-8">
       <h2 className="text-xl font-semibold">{title}</h2>
       <p className="mt-2 text-ink-2">{text}</p>
       <div className="mt-6 flex flex-wrap gap-2">
-        <ButtonLink href="/giris" variant="primary">
+        <ButtonLink href={withReturn("/giris", path)} variant="primary">
           Giriş yap
         </ButtonLink>
-        <ButtonLink href="/kayit" variant="ghost">
+        <ButtonLink href={withReturn("/kayit", path)} variant="ghost">
           Hesap aç
         </ButtonLink>
       </div>

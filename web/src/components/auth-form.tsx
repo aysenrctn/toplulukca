@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { AuthResult } from "./auth-result";
 import { AuthShell } from "./auth-shell";
 import { useSession } from "./session";
@@ -11,6 +11,7 @@ import { PREVIEW } from "@/config/preview";
 import { PASSWORD_MAX, PASSWORD_MIN, nameError } from "@/lib/account";
 import { api } from "@/lib/api";
 import { authErrors, isDeadLink } from "@/lib/auth-errors";
+import { RETURN_PARAM, safeReturnPath, withReturn } from "@/lib/return-path";
 import type { UserResponse } from "@/lib/user";
 
 /*
@@ -99,10 +100,12 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const focusField = (f: FieldName) => form.current?.querySelector<HTMLInputElement>(`#${f}`)?.focus();
 
   // Next önceki sayfayı gizli tutar: geri dönünce şifre formda kalmasın.
-  const leave = (href: string) => {
+  const leave = () => {
     setValues(EMPTY);
     setSending(false);
-    router.push(href);
+    const from = new URLSearchParams(window.location.search).get(RETURN_PARAM);
+    // Yeni hesabın adresi doğrulanmamıştır (karar #11): önce "gelen kutuna bak" ekranı, oradan kaldığı sayfa.
+    router.push(mode === "signup" ? withReturn("/eposta-dogrula", from) : (safeReturnPath(from) ?? "/"));
   };
 
   const send = async () => {
@@ -112,11 +115,10 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
     try {
       if (mode === "signup") {
         signIn(await post<UserResponse>("/auth/register", { fullName: values.name.trim(), email, password }));
-        // Yeni hesabın adresi doğrulanmamıştır (karar #11): kayıttan sonra "gelen kutuna bak" ekranı açılır.
-        leave("/eposta-dogrula");
+        leave();
       } else if (mode === "login") {
         signIn(await post<UserResponse>("/auth/login", { email, password }));
-        leave("/");
+        leave();
       } else if (mode === "reset") {
         await post("/auth/forgot-password", { email });
         setSending(false);
@@ -168,7 +170,7 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
       return;
     }
     setPreview(mode === "signup" ? "unverified" : "member");
-    leave(mode === "signup" ? "/eposta-dogrula" : "/");
+    leave();
   };
 
   const c = copy[mode];
@@ -335,24 +337,34 @@ const TABS = [
   { mode: "signup", href: "/kayit" },
 ] as const;
 
+const TAB = "block border-b-2 pb-2 text-center font-display text-2xl font-semibold tracking-[-0.01em]";
+
+function TabLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className={cx(TAB, "border-line text-muted transition-colors hover:border-field hover:text-ink")}>
+      {label}
+    </Link>
+  );
+}
+
+function ReturnTabLink({ href, label }: { href: string; label: string }) {
+  return <TabLink href={withReturn(href, useSearchParams().get(RETURN_PARAM))} label={label} />;
+}
+
 /* Giriş ve kayıt arasında geçiş: açık olan sayfanın başlığıdır, diğeri bağlantı */
 function AuthTabs({ mode }: { mode: "login" | "signup" }) {
-  const tab = "block border-b-2 pb-2 text-center font-display text-2xl font-semibold tracking-[-0.01em]";
   return (
     <div className="grid grid-cols-2 gap-6">
       {TABS.map((t) =>
         t.mode === mode ? (
-          <h1 key={t.mode} className={cx(tab, "border-berry text-ink")}>
+          <h1 key={t.mode} className={cx(TAB, "border-berry text-ink")}>
             {copy[t.mode].title}
           </h1>
         ) : (
-          <Link
-            key={t.mode}
-            href={t.href}
-            className={cx(tab, "border-line text-muted transition-colors hover:border-field hover:text-ink")}
-          >
-            {copy[t.mode].title}
-          </Link>
+          // Adresteki ?donus= yalnızca tarayıcıda bilinir; o ana kadar bağlantı onsuz çalışır.
+          <Suspense key={t.mode} fallback={<TabLink href={t.href} label={copy[t.mode].title} />}>
+            <ReturnTabLink href={t.href} label={copy[t.mode].title} />
+          </Suspense>
         ),
       )}
     </div>
