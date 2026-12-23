@@ -27,6 +27,12 @@ export function formatDate(iso: string) {
   };
 }
 
+/** Backend'in verdiği anın (ISO, UTC) Türkiye'deki günü: YYYY-MM-DD */
+export const dayOf = (at: string | Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(at),
+  );
+
 export function weekOf(iso: string) {
   const p = parts(iso);
   const monday = new Date(Date.UTC(p.y, p.m - 1, p.d - ((p.wd + 6) % 7)));

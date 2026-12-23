@@ -11,40 +11,58 @@ import { WaveHero } from "./wave";
 import type { Announcement, ApplicationQuestion, Club, Event, Membership } from "@/lib/types";
 import { ANSWER_MAX_LENGTH, validateAnswer, validateAnswers } from "@/lib/applications";
 import { LAST_ADMIN_TEXT, type LastAdminBlock } from "@/lib/admin";
+import { errorText, isApiError } from "@/lib/api-errors";
 import { formatDate } from "@/lib/format";
-import { TODAY } from "@/mocks/today";
+import { PREVIEW } from "@/config/preview";
 
 type Tab = "events" | "news" | "about";
 
+/** Başarısız olan işlem ApiError fırlatır */
+export type ClubActions = {
+  apply: (answers: Record<string, string>) => Promise<void>;
+  withdraw: () => Promise<void>;
+  leave: () => Promise<void>;
+  /** Topluluğu (soruları ve kişinin durumunu) sunucudan yeniden okur */
+  reload: () => Promise<Club>;
+};
+
 export function ClubView({
   club,
-  lastAdmin,
+  actions,
+  panel,
+  today,
+  lastAdmin = null,
   events,
   news,
+  onPreview,
 }: {
   club: Club;
-  /** Yöneticiyse ayrılmasını engelleyen son yönetici kuralı */
-  lastAdmin: LastAdminBlock | null;
-  events: Event[];
-  news: Announcement[];
+  actions: ClubActions;
+  /** Yönetim panelinin adresi */
+  panel: string;
+  today: string;
+  /** Ayrılmayı engellediği baştan bilinen son yönetici kuralı; bilinmiyorsa backend'in yanıtından anlaşılır */
+  lastAdmin?: LastAdminBlock | null;
+  /** Yoksa bölüm henüz sunucuya bağlı değildir */
+  events?: Event[];
+  news?: Announcement[];
+  onPreview?: (status: Membership) => void;
 }) {
   const { loggedIn } = useSession();
-  const [rawStatus, setStatus] = useState<Membership>(club.membership);
   const [prompt, setPrompt] = useState(false);
   // Ziyaretçi için kişisel durum yok.
-  const status: Membership = loggedIn ? rawStatus : "none";
-  const shown = loggedIn ? events : events.map((e) => ({ ...e, registration: "none" as const }));
+  const status: Membership = loggedIn ? club.membership : "none";
+  const shown = (events ?? []).map((e) => (loggedIn ? e : { ...e, registration: "none" as const }));
   const [tab, setTab] = useState<Tab>("events");
   const [applying, setApplying] = useState(false);
-  const [appliedAt, setAppliedAt] = useState(club.appliedAt);
 
   const isMember = status === "member" || status === "admin";
-  const upcoming = shown.filter((e) => e.date >= TODAY);
-  const past = shown.filter((e) => e.date < TODAY);
+  const upcoming = shown.filter((e) => e.date >= today);
+  const past = shown.filter((e) => e.date < today);
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: "events", label: "Etkinlikler", count: upcoming.length },
-    { id: "news", label: "Duyurular", count: news.length },
+    { id: "events", label: "Etkinlikler", count: events && upcoming.length },
+    { id: "news", label: "Duyurular", count: news?.length },
     { id: "about", label: "Hakkında" },
   ];
 
@@ -75,14 +93,16 @@ export function ClubView({
                   status={status}
                   club={club}
                   lastAdmin={lastAdmin}
-                  appliedAt={appliedAt}
+                  actions={actions}
+                  panel={panel}
+                  today={today}
                   onJoin={() => (loggedIn ? setApplying(true) : setPrompt(true))}
-                  onWithdraw={() => setStatus("none")}
                 />
               </div>
 
-              <dl className="mt-6 space-y-3 border-t border-line-2 pt-5 text-sm">
+              <dl className="mt-6 space-y-3 border-t border-line-2 pt-5 text-sm empty:hidden">
                 <Fact label="Kimler katılabilir">{club.requirement}</Fact>
+                <Fact label="Katılım koşulu">{club.joinCondition}</Fact>
                 <Fact label="Ne sıklıkla">{club.frequency}</Fact>
                 <Fact label="Topluluk odası">{club.room}</Fact>
               </dl>
@@ -145,7 +165,9 @@ export function ClubView({
                   ))}
                   {!upcoming.length && (
                     <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-muted">
-                      Yaklaşan etkinlik yok. Yeni etkinlikler eklendiğinde burada görünecek.
+                      {events
+                        ? "Yaklaşan etkinlik yok. Yeni etkinlikler eklendiğinde burada görünecek."
+                        : "Önizleme: etkinlikler henüz bu sayfaya bağlanmadı."}
                     </p>
                   )}
                 </div>
@@ -174,7 +196,7 @@ export function ClubView({
 
             {tab === "news" && (
               <div className="mt-6 flex flex-col gap-3">
-                {news.map((a) =>
+                {news?.map((a) =>
                   a.membersOnly && (!isMember || a.body === undefined) ? (
                     <div
                       key={a.title}
@@ -199,7 +221,9 @@ export function ClubView({
                     </article>
                   ),
                 )}
-                {!news.length && <p className="text-muted">Henüz duyuru yok</p>}
+                {!news?.length && (
+                  <p className="text-muted">{news ? "Henüz duyuru yok" : "Önizleme: duyurular henüz bu sayfaya bağlanmadı."}</p>
+                )}
               </div>
             )}
 
@@ -220,19 +244,15 @@ export function ClubView({
       {applying && (
         <ApplyDialog
           club={club}
+          actions={actions}
           onClose={() => setApplying(false)}
-          onSend={() => {
-            setApplying(false);
-            setStatus("pending");
-            setAppliedAt(TODAY);
-          }}
         />
       )}
 
-      {loggedIn && (
+      {loggedIn && onPreview && (
       <PreviewSwitch
         value={status}
-        onChange={setStatus}
+        onChange={onPreview}
         options={[
           { value: "none", label: "Ziyaretçi" },
           { value: "pending", label: "Bekliyor" },
@@ -246,7 +266,9 @@ export function ClubView({
   );
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+/* Topluluğun doldurmadığı bilgi gösterilmez */
+function Fact({ label, children }: { label: string; children?: string }) {
+  if (!children) return null;
   return (
     <div>
       <dt className="text-sm text-muted">{label}</dt>
@@ -255,20 +277,51 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
+/* Tek düğmelik işlem: sürerken ikinci kez gönderilmez, hata düğmenin altında yazar */
+function useAction(run: () => Promise<void>) {
+  const { refresh } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const start = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await run();
+    } catch (e) {
+      if (isApiError(e, "UNAUTHENTICATED")) return void refresh();
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, start };
+}
+
+function ActionError({ error }: { error: unknown }) {
+  return (
+    <p role="alert" className="mt-2 text-sm font-medium text-no empty:hidden">
+      {error ? errorText(error) : null}
+    </p>
+  );
+}
+
 function JoinArea({
   status,
   club,
   lastAdmin,
-  appliedAt,
+  actions,
+  panel,
+  today,
   onJoin,
-  onWithdraw,
 }: {
   status: Membership;
   club: Club;
   lastAdmin: LastAdminBlock | null;
-  appliedAt?: string;
+  actions: ClubActions;
+  panel: string;
+  today: string;
   onJoin: () => void;
-  onWithdraw: () => void;
 }) {
   const needsVerification = useNeedsVerification();
   if ((status === "none" || status === "rejected") && needsVerification)
@@ -284,19 +337,8 @@ function JoinArea({
         </p>
       </>
     );
-  if (status === "pending")
-    return (
-      <div>
-        <p className="font-semibold text-wait">Başvurun bekliyor</p>
-        <p className="mt-1 text-sm text-ink-2">
-          {appliedAt ? `${sentOn(appliedAt)} gönderdin. ` : ""}Sonuç çıkınca bildirim alacaksın.
-        </p>
-        <button type="button" onClick={onWithdraw} className="mt-3 text-sm font-medium text-ink-2 underline underline-offset-2">
-          Başvuruyu geri çek
-        </button>
-      </div>
-    );
-  if (status === "member") return <MemberBox onLeave={onWithdraw} />;
+  if (status === "pending") return <PendingBox appliedAt={club.appliedAt} today={today} actions={actions} />;
+  if (status === "member") return <MemberBox onLeave={actions.leave} />;
   if (status === "rejected")
     return (
       <div>
@@ -309,14 +351,47 @@ function JoinArea({
         </button>
       </div>
     );
-  return <AdminBox club={club} block={lastAdmin} onLeave={onWithdraw} />;
+  return <AdminBox panel={panel} known={lastAdmin} onLeave={actions.leave} />;
+}
+
+function PendingBox({ appliedAt, today, actions }: { appliedAt?: string; today: string; actions: ClubActions }) {
+  const { busy, error, start } = useAction(async () => {
+    try {
+      await actions.withdraw();
+    } catch (e) {
+      // Sayfa açıkken başvuru karara bağlanmış: güncel durum gösterilir.
+      if (!isApiError(e, "NOT_FOUND")) throw e;
+      await actions.reload();
+    }
+  });
+  return (
+    <div>
+      <p className="font-semibold text-wait">Başvurun bekliyor</p>
+      <p className="mt-1 text-sm text-ink-2">
+        {appliedAt ? `${sentOn(appliedAt, today)} gönderdin. ` : ""}Sonuç çıkınca bildirim alacaksın.
+      </p>
+      <button
+        type="button"
+        onClick={start}
+        aria-disabled={busy}
+        aria-busy={busy}
+        className="mt-3 text-sm font-medium text-ink-2 underline underline-offset-2"
+      >
+        {busy ? "Geri çekiliyor…" : "Başvuruyu geri çek"}
+      </button>
+      <ActionError error={error} />
+    </div>
+  );
 }
 
 /*
   Yönetici de topluluktan ayrılabilir; yöneticiliği de biter. Son yönetici kuralına takılıyorsa (plan 3.4)
-  istek gönderilmeden nedeni ve ne yapacağı yazılır (backend LAST_ADMIN_CANNOT_LEAVE / LAST_ADMIN_MANAGER).
+  nedeni ve ne yapacağı yazılır. Ayrılırken gelen iki kod nedeni tek başına söyler (plan 7.5, hata önceliği).
 */
-function AdminBox({ club, block, onLeave }: { club: Club; block: LastAdminBlock | null; onLeave: () => void }) {
+function AdminBox({ panel, known, onLeave }: { panel: string; known: LastAdminBlock | null; onLeave: () => Promise<void> }) {
+  const { busy, error, start } = useAction(onLeave);
+  const block =
+    known ?? (isApiError(error, "LAST_ADMIN_CANNOT_LEAVE") || isApiError(error, "LAST_ADMIN_MANAGER") ? (error.code as LastAdminBlock) : null);
   const [asking, setAsking] = useState(false);
   // Vazgeçince odak "Ayrıl" düğmesine döner
   const leaveButton = useRef<HTMLButtonElement>(null);
@@ -329,8 +404,6 @@ function AdminBox({ club, block, onLeave }: { club: Club; block: LastAdminBlock 
     refocus.current = true;
     setAsking(false);
   };
-  // "Yönetici" önizlemesi her toplulukta seçilebilir; örnek panel yalnızca yönetilen topluluklarda var
-  const panel = club.membership === "admin" ? `/yonetim/${club.slug}` : "/yonetim";
   const text = block && LAST_ADMIN_TEXT[block];
   return (
     <div>
@@ -357,7 +430,7 @@ function AdminBox({ club, block, onLeave }: { club: Club; block: LastAdminBlock 
             <p className="font-semibold">Şu an ayrılamazsın</p>
             <p className="mt-1 text-sm text-ink-2">{text.leave}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link href={club.membership === "admin" ? `${panel}/yoneticiler` : panel} className={buttonClass("outline", "sm")}>
+              <Link href={panel === "/yonetim" ? panel : `${panel}/yoneticiler`} className={buttonClass("outline", "sm")}>
                 Yöneticilere git
               </Link>
               <button type="button" autoFocus onClick={close} className={buttonClass("ghost", "sm")}>
@@ -379,13 +452,14 @@ function AdminBox({ club, block, onLeave }: { club: Club; block: LastAdminBlock 
               Yöneticiliğin de biter. Tekrar katılmak istersen yeniden başvurman gerekir.
             </p>
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={onLeave} className={buttonClass("dark", "sm")}>
-                Evet, ayrıl
+              <button type="button" onClick={start} aria-disabled={busy} aria-busy={busy} className={buttonClass("dark", "sm")}>
+                {busy ? "Ayrılıyorsun…" : "Evet, ayrıl"}
               </button>
               <button type="button" autoFocus onClick={close} className={buttonClass("ghost", "sm")}>
                 Vazgeç
               </button>
             </div>
+            <ActionError error={error} />
           </div>
         ))}
     </div>
@@ -393,14 +467,15 @@ function AdminBox({ club, block, onLeave }: { club: Club; block: LastAdminBlock 
 }
 
 /* "Bugün" ya da "3 Aralık tarihinde"; ek uyumuyla uğraşmamak için "tarihinde" denir. */
-function sentOn(iso: string) {
-  if (iso === TODAY) return "Bugün";
+function sentOn(iso: string, today: string) {
+  if (iso === today) return "Bugün";
   const d = formatDate(iso);
   return `${d.day} ${d.month} tarihinde`;
 }
 
 /* Topluluktan ayrılmak geri alınamaz bir işlem: önce onay */
-function MemberBox({ onLeave }: { onLeave: () => void }) {
+function MemberBox({ onLeave }: { onLeave: () => Promise<void> }) {
+  const { busy, error, start } = useAction(onLeave);
   const [confirming, setConfirming] = useState(false);
   if (confirming)
     return (
@@ -410,13 +485,14 @@ function MemberBox({ onLeave }: { onLeave: () => void }) {
         </p>
         <p className="mt-1 text-sm text-ink-2">Tekrar katılmak istersen yeniden başvurman gerekir.</p>
         <div className="mt-3 flex gap-2">
-          <button type="button" onClick={onLeave} className={buttonClass("dark", "sm")}>
-            Evet, ayrıl
+          <button type="button" onClick={start} aria-disabled={busy} aria-busy={busy} className={buttonClass("dark", "sm")}>
+            {busy ? "Ayrılıyorsun…" : "Evet, ayrıl"}
           </button>
           <button type="button" autoFocus onClick={() => setConfirming(false)} className={buttonClass("ghost", "sm")}>
             Vazgeç
           </button>
         </div>
+        <ActionError error={error} />
       </div>
     );
   return (
@@ -435,7 +511,8 @@ function MemberBox({ onLeave }: { onLeave: () => void }) {
   );
 }
 
-function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => void; onSend: () => void }) {
+function ApplyDialog({ club, actions, onClose }: { club: Club; actions: ClubActions; onClose: () => void }) {
+  const { refresh } = useSession();
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
@@ -444,10 +521,9 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const [problem, setProblem] = useState("");
 
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
     const next = validateAnswers(questions, values);
@@ -457,10 +533,33 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
       document.getElementById(`cevap-${firstBad.id}`)?.focus();
       return;
     }
-    // API gelince applicationBody(questions, values) POST /communities/:slug/applications'a gider.
     setSending(true);
-    // Örnek gecikme: gerçek istek gelince kalkar. Pencere kapanırsa iptal edilir.
-    timer.current = setTimeout(onSend, 600);
+    setProblem("");
+    try {
+      await actions.apply(values);
+      onClose();
+    } catch (err) {
+      await onFail(err);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const onFail = async (err: unknown) => {
+    if (isApiError(err, "UNAUTHENTICATED")) {
+      onClose();
+      return refresh();
+    }
+    setProblem(errorText(err));
+    const answered = isApiError(err, "MEMBERSHIP_ALREADY_PENDING") || isApiError(err, "MEMBERSHIP_ALREADY_MEMBER");
+    if (!answered && !isApiError(err, "VALIDATION_ERROR")) return;
+    const fresh = await actions.reload().catch(() => null);
+    if (!fresh) return;
+    // Başka sekmede başvurulmuş: pencerenin arkasındaki kart güncel durumu gösterir.
+    if (answered) return onClose();
+    // Pencere açıkken sorular değiştiyse yenileri gelir; aynı kalan sorunun cevabı durur.
+    const same = JSON.stringify(fresh.questions) === JSON.stringify(questions);
+    if (!same) setProblem("Topluluk başvuru sorularını değiştirdi. Yeni soruları getirdik, cevaplarını kontrol edip tekrar gönder.");
   };
 
   return (
@@ -488,7 +587,7 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
             ? "Topluluğun yöneticileri cevaplarına bakıp başvurunu karara bağlar. Kısa cevaplar yeterli."
             : "Bu topluluk başvuruda soru sormuyor. Başvurun, adınla birlikte topluluğun yöneticilerine iletilir."}
         </p>
-        <form noValidate data-endpoint="" className="mt-5 space-y-5" onSubmit={onSubmit}>
+        <form noValidate className="mt-5 space-y-5" onSubmit={onSubmit}>
           {questions.map((q, i) => (
             <AnswerField
               key={q.id}
@@ -507,7 +606,10 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
           <p className="text-sm text-muted">
             {questions.length > 0 &&
               "Cevaplarını yalnızca bu topluluğun yöneticileri görür. Sağlık, din ya da siyasi görüş gibi hassas bilgileri yazma. "}
-            Önizleme: başvuru henüz bir sunucuya gönderilmez, durum yalnızca bu sayfada değişir.
+            {PREVIEW && "Önizleme: başvuru sunucuya gönderilmez, durum yalnızca bu sayfada değişir."}
+          </p>
+          <p role="alert" className="text-sm font-medium text-no empty:hidden">
+            {problem}
           </p>
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className={buttonClass("ghost")}>
