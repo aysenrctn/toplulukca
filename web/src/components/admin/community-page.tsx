@@ -135,8 +135,8 @@ function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "
 
           <Panel title="Başvuru soruları">
             <p className="text-ink-2">
-              Başvuran hepsini cevaplar. Değişiklik yalnızca yeni başvurulara uygulanır. Sağlık bilgisi ya da kimlik
-              numarası gibi hassas bilgi sorma.
+              Başvuran hepsini cevaplar. Değişiklik yalnızca yeni başvurulara uygulanır. Sağlık, din, siyasi görüş ya
+              da kimlik numarası gibi hassas bilgileri sorma.
             </p>
             <ol className="mt-5 space-y-5">
               {questions.map((q, i) => (

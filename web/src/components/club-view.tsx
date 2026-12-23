@@ -506,7 +506,7 @@ function ApplyDialog({ club, onClose, onSend }: { club: Club; onClose: () => voi
           ))}
           <p className="text-sm text-muted">
             {questions.length > 0 &&
-              "Cevaplarını yalnızca bu topluluğun yöneticileri görür. Sağlık bilgisi gibi hassas bilgiler yazma. "}
+              "Cevaplarını yalnızca bu topluluğun yöneticileri görür. Sağlık, din ya da siyasi görüş gibi hassas bilgileri yazma. "}
             Önizleme: başvuru henüz bir sunucuya gönderilmez, durum yalnızca bu sayfada değişir.
           </p>
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
