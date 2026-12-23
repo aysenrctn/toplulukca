@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { PREVIEW } from "@/config/preview";
 import type { Permission } from "@/lib/admin-types";
 import { useSession } from "../session";
 import { LogoArt } from "../logo";
-import { Icon, cx, type IconName } from "../ui";
+import { Icon, Skeleton, cx, type IconName } from "../ui";
 import { useCommunity, useManaged, usePlatform } from "./store";
 import { btn } from "./ui";
 
@@ -44,10 +45,33 @@ function Frame({
   children: ReactNode;
 }) {
   const path = usePathname();
-  const { loggedIn, setLoggedIn } = useSession();
+  const { status, loggedIn, refresh, setPreview } = useSession();
   // Ayrıntı sayfasında da bölümü seçili kalır; ilk bölüm yalnızca kendi adresinde.
   const active =
     nav.findLast((n, i) => path === n.href || (i > 0 && path.startsWith(`${n.href}/`)))?.href ?? nav[0].href;
+
+  if (status === "loading")
+    return (
+      <div className="admin grid place-items-center px-5 text-[0.9375rem]">
+        <main role="status" aria-label="Panel yükleniyor" className="w-full max-w-md">
+          <Skeleton className="h-56 w-full" />
+        </main>
+      </div>
+    );
+
+  if (status === "error")
+    return (
+      <div className="admin grid place-items-center px-5 text-[0.9375rem]">
+        <main role="alert" className="w-full max-w-md rounded-2xl bg-surface p-8">
+          <LogoArt className="h-6" />
+          <h1 className="mt-7 text-2xl font-semibold">Panel şu anda açılamıyor</h1>
+          <p className="mt-2 text-ink-2">Sunucudan yanıt alamadık. İnternet bağlantını kontrol edip tekrar dene.</p>
+          <button type="button" onClick={() => void refresh()} className={cx(btn("main"), "mt-6")}>
+            Tekrar dene
+          </button>
+        </main>
+      </div>
+    );
 
   if (!loggedIn)
     return (
@@ -60,9 +84,11 @@ function Frame({
             <Link href="/giris" className={btn("main")}>
               Giriş yap
             </Link>
-            <button type="button" onClick={() => setLoggedIn(true)} className={btn()}>
-              Önizleme: giriş yapmış gibi aç
-            </button>
+            {PREVIEW && (
+              <button type="button" onClick={() => setPreview("member")} className={btn()}>
+                Önizleme: giriş yapmış gibi aç
+              </button>
+            )}
           </div>
         </main>
       </div>
