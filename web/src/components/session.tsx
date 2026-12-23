@@ -26,6 +26,8 @@ type Session = SessionState & {
   loggedIn: boolean;
   /** Oturumu sunucudan yeniden okur */
   refresh: () => Promise<void>;
+  /** Giriş ya da kayıt yanıtındaki kişiyle oturumu başlatır; cookie yanıtla gelmiştir */
+  signIn: (user: UserResponse) => void;
   /** Hesap bilgisi değişince (ör. ad) sunucuya yeniden sormadan günceller */
   setUser: (user: CurrentUser) => void;
   /** Bütün cihazlardaki oturumları kapatır; başarısızsa ApiError fırlatır */
@@ -65,6 +67,8 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
     [],
   );
 
+  const signIn = useCallback((user: UserResponse) => setState({ status: "member", user: toCurrentUser(user) }), []);
+
   const logout = useCallback(async () => {
     if (!PREVIEW) await api("/auth/logout", { method: "POST" });
     setState(VISITOR);
@@ -85,8 +89,8 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
   }, []);
 
   const session = useMemo(
-    () => ({ ...state, loggedIn: state.status === "member", refresh, setUser, logout, setPreview }),
-    [state, refresh, setUser, logout, setPreview],
+    () => ({ ...state, loggedIn: state.status === "member", refresh, signIn, setUser, logout, setPreview }),
+    [state, refresh, signIn, setUser, logout, setPreview],
   );
   return <SessionContext value={session}>{children}</SessionContext>;
 }
@@ -193,6 +197,13 @@ export function AuthPrompt({
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
+  const { status, loggedIn, refresh } = useSession();
+  // Oturum yeni okunduysa (ilk yükleme ya da "Tekrar dene") pencereye gerek kalmaz.
+  useEffect(() => {
+    if (loggedIn) onClose();
+  }, [loggedIn, onClose]);
+  // Giriş yapmış olabilir: oturum bilinmiyorken "giriş yap" denmez.
+  const unknown = status === "error" || status === "loading";
   return (
     <div className="fixed inset-0 z-50 grid place-items-end bg-ink/30 sm:place-items-center" onClick={onClose}>
       <div
@@ -209,18 +220,46 @@ export function AuthPrompt({
           </div>
         )}
         <h2 id="auth-title" className="text-xl font-semibold">
-          {action} için giriş yap
+          {status === "error"
+            ? "Hesabına şu anda ulaşılamıyor"
+            : status === "loading"
+              ? "Hesabına bağlanılıyor"
+              : `${action} için giriş yap`}
         </h2>
         <p className="mt-2 text-sm text-ink-2">
-          Başvurularını ve kayıtlarını tek yerden takip edebilmen için bir hesap gerekiyor.
+          {status === "error"
+            ? "Sunucudan yanıt alamadık. İnternet bağlantını kontrol edip tekrar dene."
+            : status === "loading"
+              ? "Birkaç saniye sürebilir."
+              : "Başvurularını ve kayıtlarını tek yerden takip edebilmen için bir hesap gerekiyor."}
         </p>
         <div className="mt-6 flex flex-col gap-2">
-          <Link href="/kayit" className={buttonClass("primary", "lg")}>
-            Hesap aç
-          </Link>
-          <Link href="/giris" className={buttonClass("ghost")}>
-            Zaten hesabım var, giriş yap
-          </Link>
+          {unknown ? (
+            <>
+              {/* aria-disabled: yeniden denenirken odak düğmede kalır */}
+              <button
+                type="button"
+                onClick={status === "loading" ? undefined : () => void refresh()}
+                aria-disabled={status === "loading"}
+                aria-busy={status === "loading"}
+                className={buttonClass("primary", "lg")}
+              >
+                {status === "loading" ? "Bağlanılıyor…" : "Tekrar dene"}
+              </button>
+              <button type="button" onClick={onClose} className={buttonClass("ghost")}>
+                Kapat
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/kayit" className={buttonClass("primary", "lg")}>
+                Hesap aç
+              </Link>
+              <Link href="/giris" className={buttonClass("ghost")}>
+                Zaten hesabım var, giriş yap
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </div>

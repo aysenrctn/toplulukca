@@ -27,7 +27,7 @@ const memberNav = [
 
 export function SiteHeader({ notifications }: { notifications: Notification[] }) {
   const path = usePathname();
-  const { status, user, loggedIn } = useSession();
+  const { status, user, loggedIn, refresh } = useSession();
   // Dalgalı sayfalarda menü en üstteyken saydam, kaydırınca düz beyaz.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -103,6 +103,14 @@ export function SiteHeader({ notifications }: { notifications: Notification[] })
           <div className="flex items-center gap-1">
             <NotificationsMenu initial={notifications} />
             <AccountMenu user={user} />
+          </div>
+        ) : status === "error" ? (
+          // Giriş yapılmış mı bilinmiyor; "Giriş yap" demek yanıltıcı olur
+          <div role="status" className="flex items-center gap-2 text-sm text-ink-2">
+            <span className="max-sm:sr-only">Hesabına ulaşılamıyor</span>
+            <button type="button" onClick={() => void refresh()} className={buttonClass("outline", "sm")}>
+              Tekrar dene
+            </button>
           </div>
         ) : (
           <div className="flex items-center gap-1">

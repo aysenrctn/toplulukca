@@ -8,13 +8,19 @@ import { useSession } from "./session";
 import { Icon, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/account";
+import { api } from "@/lib/api";
+import { authErrors } from "@/lib/auth-errors";
+import type { UserResponse } from "@/lib/user";
 
 /*
-  Henüz sunucuya bağlı değil: tasarım incelemesinde (config/preview.ts) sahte oturum açılır, diğer durumda form bunu söyler.
+  Giriş ve kayıt backend'e bağlıdır; tasarım incelemesinde (config/preview.ts) istek atılmaz, sahte oturum açılır.
+  Şifre sıfırlama formları henüz bağlı değildir ve bunu ekranda söyler.
   Doğrulama alan terk edilince yapılır; hata alanın altında görünür.
 */
 type Mode = "login" | "signup" | "reset" | "newPassword";
 type FieldName = "name" | "email" | "password" | "confirm";
+
+const EMPTY: Record<FieldName, string> = { name: "", email: "", password: "", confirm: "" };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -62,7 +68,7 @@ const copy = {
 
 export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const router = useRouter();
-  const { setPreview } = useSession();
+  const { signIn, setPreview } = useSession();
   const fields: FieldName[] =
     mode === "signup"
       ? ["name", "email", "password"]
@@ -72,10 +78,12 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
           ? ["password", "confirm"]
           : ["email"];
 
-  const [values, setValues] = useState<Record<FieldName, string>>({ name: "", email: "", password: "", confirm: "" });
+  const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [sending, setSending] = useState(false);
-  // Form henüz bir sunucuya bağlı değil (Hallmark 70: sahte "gönderildi" yok)
+  // Belirli bir alana ait olmayan hata (ör. yanlış şifre, bağlantı yok)
+  const [formError, setFormError] = useState("");
+  // Şifre sıfırlama henüz bir sunucuya bağlı değil (Hallmark 70: sahte "gönderildi" yok)
   const [notSent, setNotSent] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   // Sıfırlama token'ı bellekte tutulur; API gelince yeni şifreyle birlikte gönderilecek.
@@ -88,33 +96,61 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
 
   const check = (f: FieldName) => setErrors((e) => ({ ...e, [f]: validate(f, values[f], mode, values.password) }));
 
+  const focusField = (f: FieldName) => form.current?.querySelector<HTMLInputElement>(`#${f}`)?.focus();
+
+  // Next önceki sayfayı gizli tutar: geri dönünce şifre formda kalmasın.
+  const leave = (href: string) => {
+    setValues(EMPTY);
+    setSending(false);
+    router.push(href);
+  };
+
+  const authenticate = async () => {
+    try {
+      const { email, password } = values;
+      const user = await (mode === "signup"
+        ? api<UserResponse>("/auth/register", { method: "POST", body: { fullName: values.name.trim(), email: email.trim(), password } })
+        : api<UserResponse>("/auth/login", { method: "POST", body: { email: email.trim(), password } }));
+      signIn(user);
+      // Yeni hesabın adresi doğrulanmamıştır (karar #11): kayıttan sonra "gelen kutuna bak" ekranı açılır.
+      leave(mode === "signup" ? "/eposta-dogrula" : "/");
+    } catch (error) {
+      const found = authErrors(error);
+      setErrors(found.fields);
+      setFormError(found.form);
+      setSending(false);
+      const bad = fields.find((f) => f !== "confirm" && found.fields[f]);
+      if (bad) focusField(bad);
+    }
+  };
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
     const next = Object.fromEntries(fields.map((f) => [f, validate(f, values[f], mode, values.password)]));
     setErrors(next);
+    setFormError("");
     const firstBad = fields.find((f) => next[f]);
     if (firstBad) {
-      form.current?.querySelector<HTMLInputElement>(`#${firstBad}`)?.focus();
+      focusField(firstBad);
       return;
     }
     // Yeni şifre isteği token olmadan gönderilmez (API gelince body'ye eklenecek).
     if (mode === "newPassword" && !resetToken.current) return;
     setSending(true);
+    if (!PREVIEW && (mode === "login" || mode === "signup")) {
+      void authenticate();
+      return;
+    }
     // Örnek gecikme: gerçek istek gelince kaldırılacak
     setTimeout(() => {
-      setSending(false);
-      if (!PREVIEW || mode === "reset" || mode === "newPassword") {
+      if (mode === "reset" || mode === "newPassword") {
+        setSending(false);
         setNotSent(true);
         return;
       }
-      // Yeni hesabın adresi doğrulanmamıştır (karar #11): kayıttan sonra "gelen kutuna bak" ekranı açılır.
       setPreview(mode === "signup" ? "unverified" : "member");
-      if (mode === "signup") {
-        router.push("/eposta-dogrula");
-        return;
-      }
-      router.push("/");
+      leave(mode === "signup" ? "/eposta-dogrula" : "/");
     }, 600);
   };
 
@@ -204,16 +240,19 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
             Kişisel verilerini nasıl işlediğimizi anlatan metnin bağlantısı yayından önce buraya eklenecek.
           </p>
         )}
-        <p role="status" className="text-sm text-muted">
+        <p role="alert" className="text-sm font-medium text-no empty:hidden">
+          {formError}
+        </p>
+        <p role="status" className="text-sm text-muted empty:hidden">
           {notSent
             ? mode === "newPassword"
               ? "Kaydedilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca yeni şifren bu bağlantıyla kaydedilecek."
-              : mode === "reset"
-                ? "Gönderilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca bu adrese yeni şifre bağlantısı gidecek."
-                : "Gönderilmedi: bu form henüz sunucuya bağlı değil."
-            : !PREVIEW || mode === "reset" || mode === "newPassword"
+              : "Gönderilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca bu adrese yeni şifre bağlantısı gidecek."
+            : mode === "reset" || mode === "newPassword"
               ? "Önizleme: bu form henüz sunucuya bağlı değil."
-              : "Önizleme: bu form henüz sunucuya bağlı değil; giriş yalnızca bu tarayıcıda taklit edilir."}
+              : PREVIEW
+                ? "Önizleme: giriş yalnızca bu tarayıcıda taklit edilir."
+                : ""}
         </p>
       </form>
 
