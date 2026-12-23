@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { LoginFirst } from "./login-first";
-import { useSession } from "./session";
+import { MembersArea } from "./login-first";
 import { Icon, cx } from "./ui";
 import { WaveHero } from "./wave";
 
@@ -21,9 +20,7 @@ const EMAIL_CASES = [
   "Yöneticisi olduğun toplulukta yönetici izinleri değiştiğinde",
 ];
 
-export function NotificationSettings({ email }: { email: string }) {
-  const { loggedIn, emailVerified } = useSession();
-
+export function NotificationSettings() {
   return (
     <main>
       <WaveHero compact>
@@ -36,9 +33,9 @@ export function NotificationSettings({ email }: { email: string }) {
       {/* Başlıkla aynı hizada; sağda ayarın neyi kapsadığını anlatan kısa not */}
       <div className="mx-auto grid max-w-6xl gap-6 px-5 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
         <div className="min-w-0">
-          {loggedIn ? <EmailSetting email={email} verified={emailVerified} /> : (
-            <LoginFirst title="Bildirim ayarların için giriş yap" text="Ayarlar hesabına kayıtlı; giriş yapınca burada görünür." />
-          )}
+          <MembersArea title="Bildirim ayarların için giriş yap" text="Ayarlar hesabına kayıtlı; giriş yapınca burada görünür.">
+            {(user) => <EmailSetting email={user.email} verified={user.emailVerified} />}
+          </MembersArea>
         </div>
         <SettingsNote />
       </div>

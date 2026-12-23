@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { errorText } from "@/lib/api-errors";
 import { formatDate } from "@/lib/format";
 import type { CurrentUser, Notification } from "@/lib/types";
 import { useEscape, useSession } from "./session";
@@ -134,7 +135,22 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
 }
 
 export function AccountMenu({ user }: { user: CurrentUser }) {
-  const { setLoggedIn } = useSession();
+  const { logout } = useSession();
+  const [leaving, setLeaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const leave = async (close: () => void) => {
+    setLeaving(true);
+    setError("");
+    try {
+      await logout();
+      close();
+    } catch (e) {
+      setError(errorText(e));
+      setLeaving(false);
+    }
+  };
+
   return (
     <Popover
       label="Hesap menüsü"
@@ -175,14 +191,16 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
             ))}
             <button
               type="button"
-              onClick={() => {
-                close();
-                setLoggedIn(false);
-              }}
+              onClick={leaving ? undefined : () => leave(close)}
+              aria-disabled={leaving}
+              aria-busy={leaving}
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-start text-sm font-medium transition-[color,background-color,border-color] hover:bg-soft"
             >
-              Çıkış yap
+              {leaving ? "Çıkış yapılıyor…" : "Çıkış yap"}
             </button>
+            <p role="alert" className={cx("text-sm font-medium text-no", error && "px-3 pb-2")}>
+              {error}
+            </p>
           </div>
         </div>
       )}
