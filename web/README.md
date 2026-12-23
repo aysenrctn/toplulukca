@@ -27,12 +27,17 @@ Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmışt
 | `src/mocks/data.ts` | Örnek veri |
 | `src/mocks/stats.ts` | Ana sayfadaki örnek sayılar; yayından önce gerçek toplamlarla değişecek |
 | `src/config/institution.ts` | Kuruma özel metinler (kurum adı, site başlığı, alt bilgideki bağımsızlık ibaresi). Başka bir yerde kurum adı yazılmaz. |
+| `src/config/preview.ts` | Tasarım incelemesi ayarı (`NEXT_PUBLIC_PREVIEW`) |
 | `src/config/site.ts` | Sitenin adresi (`NEXT_PUBLIC_APP_URL`, örnek `.env.example`) |
 
 **Üyelere özel içerik:** Üyelere özel duyurunun gövdesi (`body`) ve üyelere özel etkinliğin yeri (`place`) üye olmayana gönderilmez. Bu süzme sunucu bileşenlerinde yapılır (`src/mocks/viewer.ts`, backend'in yapacağı işi taklit eder); istemci bileşenleri `@/mocks/data`'yı import etmez, yalnızca `@/mocks/today`'i kullanır. Süzme örnek oturumdaki üyeliklere bakar, sağ alttaki “Ziyaretçi” önizlemesine bakmaz; bu yüzden ziyaretçi önizlemesinde de üye olunan topluluğun bilgileri tarayıcıya gider (yalnızca örnek veri için). API bağlanınca süzmeyi NestJS oturuma göre yapar; istemcideki `loggedIn` / üyelik kontrolleri yalnızca görünüm içindir.
 
-Giriş yapma şimdilik sahtedir: sağ alttaki "Ziyaretçi / Giriş yapmış" düğmesi ve sayfaların altındaki
-"Önizleme" çubuğu yalnızca tasarım incelemesi içindir.
+## Backend bağlantısı ve tasarım incelemesi
+
+Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince `npm run dev` yeniden başlatılır.
+
+- **Backend ile:** Repo kökünde `docker compose up -d --build` (ayrıntı `backend/README.md`). Tarayıcı `/api/v1` adresini çağırır, Next bunu `API_ORIGIN`'e aktarır. İstekler `src/lib/api.ts` ile atılır, hata metinleri `src/lib/api-errors.ts` dosyasındadır, oturum `src/components/session.tsx` içinde `GET /auth/me` ile okunur.
+- **Backend'siz, tasarıma bakmak için:** `NEXT_PUBLIC_PREVIEW=1`. Oturum sahte olur; sağ altta "Ziyaretçi / Doğrulanmamış / Giriş yapmış" düğmesi, sayfaların altında "Önizleme" çubuğu görünür. Canlı derlemede yok sayılır.
 
 ## Sayfalar
 

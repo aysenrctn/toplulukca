@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { SessionError, SessionSkeleton } from "./login-first";
 import { PreviewSwitch } from "./preview-switch";
 import { useSession } from "./session";
 import { ButtonLink, Icon, buttonClass, cx, type IconName } from "./ui";
@@ -32,10 +33,12 @@ function StateMark({ icon, tone }: { icon: IconName; tone: "plain" | "ok" | "no"
 }
 
 /* Kayıttan sonra ya da uyarıdaki bağlantıdan gelinen ekran: gelen kutuna bak, gerekirse yeniden iste */
-export function CheckInbox({ email }: { email: string }) {
-  const { loggedIn, emailVerified } = useSession();
+export function CheckInbox() {
+  const { status, user } = useSession();
 
-  if (!loggedIn)
+  if (status === "loading") return <SessionSkeleton />;
+  if (status === "error") return <SessionError />;
+  if (!user)
     return (
       <>
         <StateMark icon="mail" tone="plain" />
@@ -49,7 +52,7 @@ export function CheckInbox({ email }: { email: string }) {
       </>
     );
 
-  if (emailVerified)
+  if (user.emailVerified)
     return (
       <>
         <StateMark icon="check" tone="ok" />
@@ -66,7 +69,7 @@ export function CheckInbox({ email }: { email: string }) {
       <StateMark icon="mail" tone="plain" />
       <h1 className="mt-6 text-3xl leading-tight font-semibold">E-postanı doğrula</h1>
       <p className="mt-2 text-ink-2">
-        <span className="font-semibold break-all text-ink">{email}</span> adresine bir doğrulama bağlantısı gönderdik.
+        <span className="font-semibold break-all text-ink">{user.email}</span> adresine bir doğrulama bağlantısı gönderdik.
         Bağlantı {VALID_HOURS} saat geçerli.
       </p>
       <p className="mt-4 text-sm text-ink-2">
@@ -136,7 +139,7 @@ type VerifyState = "ready" | "verified" | "invalid";
 
 /* E-postadaki bağlantı açıldı: tek düğmeyle doğrula */
 export function VerifyEmail({ token }: { token: string }) {
-  const { loggedIn, setEmailVerified } = useSession();
+  const { loggedIn, setPreview } = useSession();
   const [state, setState] = useState<VerifyState>("ready");
   const [sending, setSending] = useState(false);
   const [notSent, setNotSent] = useState(false);
@@ -161,7 +164,7 @@ export function VerifyEmail({ token }: { token: string }) {
   const preview = (s: VerifyState) => {
     setState(s);
     setNotSent(false);
-    if (s === "verified") setEmailVerified(true);
+    if (s === "verified") setPreview("member");
   };
 
   return (

@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { CheckInbox, VerifyEmail } from "@/components/email-verification";
 import { Skeleton } from "@/components/ui";
-import { currentUser } from "@/mocks/data";
 
 export const metadata: Metadata = { title: "E-postanı doğrula", referrer: "no-referrer" };
 
@@ -12,8 +11,7 @@ export const metadata: Metadata = { title: "E-postanı doğrula", referrer: "no-
   token varsa doğrulama ekranı, yoksa kayıttan sonra gösterilen "gelen kutuna bak" ekranı açılır.
   Plan 7.13: token okunduktan hemen sonra adres çubuğundan silinir (VerifyEmail),
   Referrer-Policy: no-referrer gönderilir (next.config.ts), sayfada dış kaynak yoktur.
-  Not: Buradaki e-posta adresi örnek veridir. API bağlanınca adres sunucu sayfasından prop olarak
-  geçmeyecek, istemcide oturumdan (GET /me) okunacak; kişiye özel veri statik HTML'e girmesin.
+  E-posta adresi istemcide oturumdan okunur; kişiye özel veri statik HTML'e girmez.
 */
 export default function VerifyEmailPage({ searchParams }: PageProps<"/eposta-dogrula">) {
   return (
@@ -27,7 +25,7 @@ export default function VerifyEmailPage({ searchParams }: PageProps<"/eposta-dog
 
 async function Content({ searchParams }: Pick<PageProps<"/eposta-dogrula">, "searchParams">) {
   const { token } = await searchParams;
-  return typeof token === "string" && token ? <VerifyEmail token={token} /> : <CheckInbox email={currentUser.email} />;
+  return typeof token === "string" && token ? <VerifyEmail token={token} /> : <CheckInbox />;
 }
 
 function VerifySkeleton() {
