@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANSWER_MAX_LENGTH, applicationBody, validateAnswer, validateAnswers } from "./applications";
+import { ANSWER_MAX_LENGTH, applicationBody, applicationRows, validateAnswer, validateAnswers } from "./applications";
 
 const questions = [
   { id: "q1", text: "Hangi bölümdesin?" },
@@ -42,5 +42,20 @@ describe("applicationBody", () => {
 
   it("sorusu olmayan toplulukta cevap listesi boş", () => {
     expect(applicationBody([], {})).toEqual({ answers: [] });
+  });
+});
+
+describe("applicationRows", () => {
+  it("ad, tarih ve karar yazar; soru ve cevapları yazmaz", () => {
+    const answers = [{ questionId: "q1", question: "Hangi bölümdesin?", answer: "Gizli cevap" }];
+    const rows = applicationRows([
+      { id: "a1", status: "APPROVED", appliedAt: "2026-12-03", decidedAt: "2026-12-05", fullName: "Deniz A.", answers },
+      { id: "a2", status: "PENDING", appliedAt: "2026-12-04", fullName: "Ece B.", answers },
+    ]);
+    expect(rows).toEqual([
+      ["Ad", "Başvuru tarihi", "Durum", "Karar tarihi"],
+      ["Deniz A.", "3 Aralık 2026", "Kabul edildi", "5 Aralık 2026"],
+      ["Ece B.", "4 Aralık 2026", "Bekliyor", ""],
+    ]);
   });
 });
