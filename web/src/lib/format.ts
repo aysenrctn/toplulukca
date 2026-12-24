@@ -48,3 +48,9 @@ export function formatRange(fromIso: string, toIso: string) {
   const b = formatDate(toIso);
   return a.month === b.month ? `${a.day}-${b.day} ${b.month}` : `${a.day} ${a.month}-${b.day} ${b.month}`;
 }
+
+/* 10 Aralık 2026 */
+export function fullDate(iso: string): string {
+  const { day, month } = formatDate(iso);
+  return `${day} ${month} ${iso.slice(0, 4)}`;
+}

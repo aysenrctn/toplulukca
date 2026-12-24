@@ -1,3 +1,5 @@
+import type { Application } from "./admin-types";
+import { fullDate } from "./format";
 import type { ApplicationQuestion } from "./types";
 
 /*
@@ -27,3 +29,18 @@ export function validateAnswers(questions: ApplicationQuestion[], values: Record
 export const applicationBody = (questions: ApplicationQuestion[], values: Record<string, string>) => ({
   answers: questions.map((q) => ({ questionId: q.id, answer: (values[q.id] ?? "").trim() })),
 });
+
+const STATUS_TEXT = { PENDING: "Bekliyor", APPROVED: "Kabul edildi", REJECTED: "Reddedildi" };
+
+/* İndirilen başvuru listesi. Cevaplar bilerek yoktur: inen dosyayı sonradan silemeyiz (KAN-40, plan 7.8). */
+export function applicationRows(applications: Application[]): string[][] {
+  return [
+    ["Ad", "Başvuru tarihi", "Durum", "Karar tarihi"],
+    ...applications.map((a) => [
+      a.fullName,
+      fullDate(a.appliedAt),
+      STATUS_TEXT[a.status],
+      a.decidedAt ? fullDate(a.decidedAt) : "",
+    ]),
+  ];
+}
