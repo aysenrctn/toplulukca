@@ -6,6 +6,7 @@ import { CurrentPermissions } from '../src/common/decorators/current-permissions
 import { CurrentUser } from '../src/common/decorators/current-user.decorator.js';
 import {
   AnyCommunityAdmin,
+  RequireAnyCommunityPermission,
   RequireCommunityPermission,
 } from '../src/common/decorators/require-community-permission.decorator.js';
 import { CommunityAdminGuard } from '../src/common/guards/community-admin.guard.js';
@@ -85,6 +86,15 @@ class ManageProbeController {
     return { ok: true };
   }
 
+  @Get('events-or-members')
+  @RequireAnyCommunityPermission(
+    CommunityPermission.Events,
+    CommunityPermission.Members,
+  )
+  eventsOrMembers() {
+    return { ok: true };
+  }
+
   // Bilerek izin bildirmiyor: guard böyle bir ucu kimseye açmamalı.
   @Get('undeclared')
   undeclared() {
@@ -105,6 +115,15 @@ class AnnouncementsProbeController {
   @Get('open')
   @AnyCommunityAdmin()
   open() {
+    return { ok: true };
+  }
+
+  @Get('shared')
+  @RequireAnyCommunityPermission(
+    CommunityPermission.Announcements,
+    CommunityPermission.Events,
+  )
+  shared() {
     return { ok: true };
   }
 }
@@ -545,6 +564,22 @@ describe("Guard'lar", () => {
       await manage('probe/events-and-members', both.cookie).expect(200);
     });
 
+    it('izinlerden birini isteyen uç, herhangi biri olanı geçirir', async () => {
+      const path = 'probe/events-or-members';
+      const { Events, Members, Admins } = CommunityPermission;
+
+      for (const permissions of [[Events], [Members], [Events, Members]]) {
+        await manage(path, (await adminWith(permissions)).cookie).expect(200);
+      }
+      for (const permissions of [[], [Admins]]) {
+        const response = await manage(
+          path,
+          (await adminWith(permissions)).cookie,
+        ).expect(403);
+        expect(response.body).toEqual(PERMISSION_REQUIRED);
+      }
+    });
+
     it("controller'a yazılan izin bütün uçlarına uygulanır; uca yazılan onu ezer", async () => {
       const withoutPermission = await adminWith([CommunityPermission.Events]);
       const withPermission = await adminWith([
@@ -556,6 +591,10 @@ describe("Guard'lar", () => {
       await manage('announcements-probe/open', withoutPermission.cookie).expect(
         200,
       );
+      await manage(
+        'announcements-probe/shared',
+        withoutPermission.cookie,
+      ).expect(200);
     });
 
     it('yönetici olmayan, izin isteyen uçta da 404 alır (403 değil)', async () => {

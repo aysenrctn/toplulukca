@@ -1328,6 +1328,19 @@ describe('Başvuru ve üyelik', () => {
           });
         });
 
+        it('boş bırakılan süzgeç ve sıralama gönderilmemiş sayılır', async () => {
+          const { names } = await communityOf([
+            { fullName: 'Burak' },
+            { fullName: 'Ayşe' },
+          ]);
+
+          expect(await names({ q: '', role: '', sort: '' })).toEqual([
+            'Ayşe',
+            'Burak',
+            'Yönetici',
+          ]);
+        });
+
         it.each([
           ['bilinmeyen rol', 'role=OWNER', 'role'],
           ['bilinmeyen sıralama', 'sort=email', 'sort'],
@@ -1349,11 +1362,38 @@ describe('Başvuru ve üyelik', () => {
         });
       });
 
-      it('MEMBERS izni olmayan yöneticiye 403 döner', async () => {
+      it('yalnızca ADMINS izni olan yönetici üye listesini görür, başvuruları göremez', async () => {
+        const target = await createCommunity(ds());
+        const manager = await signedIn({ fullName: 'Yönetici' });
+        await createAdmin(ds(), target.id, manager.user.id, [
+          CommunityPermission.Admins,
+        ]);
+        const member = await createUser(ds(), { fullName: 'Üye' });
+        await createMembership(ds(), target.id, member.id);
+
+        const response = await manage(
+          manager.cookie,
+          'members?role=MEMBER',
+          target.slug,
+        ).expect(200);
+        const { items } = response.body as MemberListResponse;
+        expect(items.map((item) => item.fullName)).toEqual(['Üye']);
+        expect(Object.keys(items[0]).sort()).toEqual([
+          'fullName',
+          'id',
+          'joinedAt',
+          'role',
+        ]);
+
+        await manage(manager.cookie, 'applications', target.slug).expect(403);
+      });
+
+      it('MEMBERS ve ADMINS izni olmayan yöneticiye 403 döner', async () => {
         const eventsAdmin = await signedIn();
         await createAdmin(ds(), community.id, eventsAdmin.user.id, [
           CommunityPermission.Events,
-          CommunityPermission.Admins,
+          CommunityPermission.Announcements,
+          CommunityPermission.Community,
         ]);
 
         const response = await manage(eventsAdmin.cookie, 'members').expect(

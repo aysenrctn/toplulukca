@@ -40,15 +40,15 @@ export class CommunitiesController {
       : null;
 
     const { items, meta } = paginate(
-      page.items.map(({ id, ...item }) => ({
-        ...item,
-        viewer: viewerStates
-          ? {
-              membershipStatus:
-                viewerStates.get(id)?.membershipStatus ?? ('NONE' as const),
-            }
-          : null,
-      })),
+      page.items.map(({ id, ...item }) => {
+        const state = viewerStates?.get(id);
+        return {
+          ...item,
+          viewer: state
+            ? { membershipStatus: state.membershipStatus, role: state.role }
+            : null,
+        };
+      }),
       page.total,
       query,
     );

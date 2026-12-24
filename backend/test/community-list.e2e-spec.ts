@@ -6,6 +6,7 @@ import { MembershipStatus } from '../src/modules/memberships/entities/membership
 import { sessionCookie } from './utils/auth.js';
 import { truncateAllTables } from './utils/database.js';
 import {
+  createAdmin,
   createCommunity,
   createMembership,
   createUser,
@@ -265,10 +266,30 @@ describe('GET /communities (keşif)', () => {
       Object.fromEntries(
         Object.entries(expected).map(([slug, membershipStatus]) => [
           slug,
-          { membershipStatus },
+          {
+            membershipStatus,
+            role: membershipStatus === 'APPROVED' ? 'MEMBER' : null,
+          },
         ]),
       ),
     );
+  });
+
+  it('viewer.role yöneticiyi sıradan üyeden ayırır', async () => {
+    const user = await createUser(ds());
+    const managed = await createCommunity(ds());
+    await createAdmin(ds(), managed.id, user.id);
+    const joined = await createCommunity(ds());
+    await createMembership(ds(), joined.id, user.id);
+
+    const { items } = await list({}, await sessionCookie(testApp.app, user));
+
+    expect(
+      Object.fromEntries(items.map((item) => [item.slug, item.viewer])),
+    ).toEqual({
+      [managed.slug]: { membershipStatus: 'APPROVED', role: 'ADMIN' },
+      [joined.slug]: { membershipStatus: 'APPROVED', role: 'MEMBER' },
+    });
   });
 
   it('sorgu sayısı listedeki topluluk sayısına bağlı değildir (plan 14.3)', async () => {

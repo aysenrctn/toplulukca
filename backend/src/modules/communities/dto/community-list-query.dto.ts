@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
+import { emptyToUndefined } from '../../../common/validation/empty-to-undefined.js';
 import { NoControlChars } from '../../../common/validation/text.js';
 import {
   CATEGORY_KEYS,
@@ -8,10 +9,6 @@ import {
   CITIES,
   type City,
 } from '../../meta/meta.constants.js';
-
-/** Boş bırakılan süzgeç (`?city=`) hiç gönderilmemiş sayılır. */
-const emptyToUndefined = ({ value }: { value: unknown }): unknown =>
-  typeof value === 'string' ? value.trim() || undefined : value;
 
 /** `GET /communities?q=&city=&category=&page=` (plan 7.4) */
 export class CommunityListQueryDto extends PaginationQueryDto {
