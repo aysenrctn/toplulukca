@@ -37,6 +37,7 @@ Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmışt
 Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince `npm run dev` yeniden başlatılır.
 
 - **Backend ile:** Repo kökünde `docker compose up -d --build` (ayrıntı `backend/README.md`). Tarayıcı `/api/v1` adresini çağırır, Next bunu `API_ORIGIN`'e aktarır. İstekler `src/lib/api.ts` ile atılır, hata metinleri `src/lib/api-errors.ts` dosyasındadır, oturum `src/components/session.tsx` içinde `GET /auth/me` ile okunur.
+- **Canlıda:** İstekler backend'e Next üzerinden gider ve Next ziyaretçinin IP'sini (`X-Forwarded-For`) kendisi yazmaz, gelen başlığı olduğu gibi geçirir. Bu yüzden önde bu başlığı kendisi yazan bir ters vekil (ör. Caddy, nginx) durmalı, Next ve backend portları dışarı açılmamalı ve backend'in `TRUST_PROXY` ayarı doldurulmalı. Yoksa bütün ziyaretçiler tek IP sayılır ya da sahte IP ile istek sınırı aşılabilir.
 - **Backend'siz, tasarıma bakmak için:** `NEXT_PUBLIC_PREVIEW=1`. Oturum sahte olur; sağ altta "Ziyaretçi / Doğrulanmamış / Giriş yapmış" düğmesi, sayfaların altında "Önizleme" çubuğu görünür. Canlı derlemede yok sayılır.
 
 ## Sayfalar

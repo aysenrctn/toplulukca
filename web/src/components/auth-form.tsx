@@ -7,7 +7,7 @@ import { AuthShell } from "./auth-shell";
 import { useSession } from "./session";
 import { Icon, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
-import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/account";
+import { PASSWORD_MAX, PASSWORD_MIN, nameError } from "@/lib/account";
 import { api } from "@/lib/api";
 import { authErrors } from "@/lib/auth-errors";
 import type { UserResponse } from "@/lib/user";
@@ -30,7 +30,7 @@ function validate(field: FieldName, value: string, mode: Mode, password = "") {
     if (!value) return "Şifreni bir kez daha yaz.";
     return value === password ? "" : "İki şifre aynı değil.";
   }
-  if (field === "name") return v.length < 2 ? "Adını ve soyadını yaz." : "";
+  if (field === "name") return nameError(value);
   if (field === "email") {
     if (!v) return "E-posta adresini yaz.";
     return EMAIL.test(v) ? "" : "Bu e-posta adresi eksik görünüyor. Örnek: ad@ornek.com";

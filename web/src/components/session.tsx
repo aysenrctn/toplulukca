@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ClubMark, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
-import { api } from "@/lib/api";
+import { SESSION_PATH, api, onSessionLost } from "@/lib/api";
 import { isApiError } from "@/lib/api-errors";
 import type { Club, CurrentUser } from "@/lib/types";
 import { toCurrentUser, type UserResponse } from "@/lib/user";
@@ -44,7 +44,7 @@ const LOADING: SessionState = { status: "loading", user: null };
 
 async function readSession(): Promise<SessionState> {
   try {
-    return { status: "member", user: toCurrentUser(await api<UserResponse>("/auth/me")) };
+    return { status: "member", user: toCurrentUser(await api<UserResponse>(SESSION_PATH)) };
   } catch (error) {
     return isApiError(error, "UNAUTHENTICATED") ? VISITOR : { status: "error", user: null };
   }
@@ -85,7 +85,11 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
   );
 
   useEffect(() => {
-    if (!PREVIEW) void readSession().then(setState);
+    if (PREVIEW) return;
+    const read = () => void readSession().then(setState);
+    read();
+    // Oturum başka sekmede ya da cihazda kapanmışsa ilk istek bunu söyler; ekran da güncellensin.
+    return onSessionLost(read);
   }, []);
 
   const session = useMemo(

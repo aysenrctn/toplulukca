@@ -4,7 +4,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AccountMenu, NotificationsMenu } from "./header-menus";
+import { AccountMenu, LOGIN_LINK, NotificationsMenu, SIGNUP_LINK } from "./header-menus";
 import { Logo } from "./logo";
 import { useSession } from "./session";
 import { VerifyNotice } from "./verify-notice";
@@ -115,10 +115,10 @@ export function SiteHeader({ notifications }: { notifications: Notification[] })
         ) : (
           <div className="flex items-center gap-1">
             {/* 320 px telefonda ikisi sığmaz; girişe "Hesap aç" sayfasının başlığından geçilir */}
-            <Link href="/giris" className={cx(buttonClass("ghost", "sm"), "max-[21rem]:hidden")}>
+            <Link id={LOGIN_LINK} href="/giris" className={cx(buttonClass("ghost", "sm"), "max-[21rem]:hidden")}>
               Giriş yap
             </Link>
-            <Link href="/kayit" className={buttonClass("dark", "sm")}>
+            <Link id={SIGNUP_LINK} href="/kayit" className={buttonClass("dark", "sm")}>
               Hesap aç
             </Link>
           </div>
