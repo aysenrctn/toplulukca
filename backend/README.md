@@ -97,7 +97,7 @@ Her modülün kullandığı hazır parçalar. `CommonModule` global olduğu içi
 |---|---|
 | Giriş şart | `@UseGuards(JwtAuthGuard)` + `@CurrentUser() user: User` |
 | Giriş isteğe bağlı (`viewer` bloğu) | `@UseGuards(OptionalJwtAuthGuard)` + `@CurrentUser() user: User \| null` |
-| Topluluk yönetimi (`/manage/:communitySlug/...`) | Controller'ın üstüne `@UseGuards(CommunityAdminGuard)` + `@CurrentCommunity() community: Community`. Her uç bir izin de bildirir: `@RequireCommunityPermission(CommunityPermission.Events)` ya da her yöneticiye açıksa `@AnyCommunityAdmin()`. İkisi de yoksa uç çalışmaz (500) |
+| Topluluk yönetimi (`/manage/:communitySlug/...`) | Controller'ın üstüne `@UseGuards(CommunityAdminGuard)` + `@CurrentCommunity() community: Community`. Her uç bir izin de bildirir: `@RequireCommunityPermission(CommunityPermission.Events)`, izinlerden biri yetiyorsa `@RequireAnyCommunityPermission(...)`, her yöneticiye açıksa `@AnyCommunityAdmin()`. Hiçbiri yoksa uç çalışmaz (500) |
 | Platform yönetimi (`/platform/...`) | Controller'ın üstüne `@UseGuards(PlatformAdminGuard)` |
 | İş kuralı hatası | `throw new AppException(ErrorCode.EventFull, 'Türkçe mesaj', HttpStatus.CONFLICT)` |
 | Sayfalı liste | Sorgu DTO'su `PaginationQueryDto`'yu genişletir; yanıt `paginate(items, total, query)` |

@@ -1,11 +1,8 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
+import { emptyToUndefined } from '../../../common/validation/empty-to-undefined.js';
 import { NoControlChars } from '../../../common/validation/text.js';
-
-/** Boş bırakılan süzgeç (`?q=`) hiç gönderilmemiş sayılır. */
-const emptyToUndefined = ({ value }: { value: unknown }): unknown =>
-  typeof value === 'string' ? value.trim() || undefined : value;
 
 /** Adresteki `true` / `false` metnini boolean'a çevirir; başka değer doğrulamadan geçmez. */
 const toBoolean = ({ value }: { value: unknown }): unknown => {

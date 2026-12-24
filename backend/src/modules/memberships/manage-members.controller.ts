@@ -10,7 +10,10 @@ import {
 } from '@nestjs/common';
 import { CurrentCommunity } from '../../common/decorators/current-community.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { RequireCommunityPermission } from '../../common/decorators/require-community-permission.decorator.js';
+import {
+  RequireAnyCommunityPermission,
+  RequireCommunityPermission,
+} from '../../common/decorators/require-community-permission.decorator.js';
 import { CommunityAdminGuard } from '../../common/guards/community-admin.guard.js';
 import type { Paginated } from '../../common/utils/paginate.js';
 import type { Community } from '../communities/entities/community.entity.js';
@@ -27,7 +30,7 @@ import {
 import { MembershipsService } from './memberships.service.js';
 
 /**
- * Yönetim panelinde başvurular ve üyeler (plan 7.5). Hepsi MEMBERS izni ister:
+ * Yönetim panelinde başvurular ve üyeler (plan 7.5). Başvuru uçları MEMBERS izni ister:
  * başvuru cevapları kişisel veridir, izni olmayan yöneticiye dönmez (plan 3.4).
  */
 @Controller('manage/:communitySlug')
@@ -74,7 +77,12 @@ export class ManageMembersController {
     );
   }
 
+  /** ADMINS izni de yeter: "Yönetici ekle" ekranı üyeyi bu listeden seçer (plan 3.4). */
   @Get('members')
+  @RequireAnyCommunityPermission(
+    CommunityPermission.Members,
+    CommunityPermission.Admins,
+  )
   async members(
     @CurrentCommunity() community: Community,
     @Query() query: MemberListQueryDto,
