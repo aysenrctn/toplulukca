@@ -1,6 +1,6 @@
 /*
   CSV dosyası: Excel'in Türkçe sürümü noktalı virgül ve BOM bekler, yoksa sütunlar ve ş, ğ, ı bozulur.
-  Hücre =, +, -, @ ile başlıyorsa başına ' konur: başvuru cevabı gibi kullanıcı metni Excel'de formül olarak çalışmasın.
+  Hücre =, +, -, @ ile başlıyorsa başına ' konur: kişi adı gibi kullanıcı metni Excel'de formül olarak çalışmasın.
 */
 export function toCsv(rows: (string | number)[][]) {
   const cell = (v: string | number) => {
