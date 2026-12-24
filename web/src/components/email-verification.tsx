@@ -81,7 +81,6 @@ export function CheckInbox({ returnTo }: { returnTo: string | null }) {
 const RESEND_WAIT_SECONDS = 30;
 
 function ResendLink() {
-  const { refresh } = useSession();
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useState(0);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -106,7 +105,6 @@ function ResendLink() {
     } catch (error) {
       setResult({ ok: false, text: errorText(error) });
       if (isApiError(error, "TOO_MANY_REQUESTS")) setWait(RESEND_WAIT_SECONDS);
-      if (isApiError(error, "UNAUTHENTICATED")) void refresh();
     }
     setSending(false);
   };

@@ -95,11 +95,13 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
     if (token && window.location.search) window.history.replaceState(null, "", window.location.pathname);
   }, [token]);
 
+  // Next ayrılınan sayfayı gizli tutar: form gönderilmeden çıkılsa da geri dönünce şifre alanda kalmasın.
+  useEffect(() => () => setValues((s) => ({ ...s, password: "", confirm: "" })), []);
+
   const check = (f: FieldName) => setErrors((e) => ({ ...e, [f]: validate(f, values[f], mode, values.password) }));
 
   const focusField = (f: FieldName) => form.current?.querySelector<HTMLInputElement>(`#${f}`)?.focus();
 
-  // Next önceki sayfayı gizli tutar: geri dönünce şifre formda kalmasın.
   const leave = () => {
     setValues(EMPTY);
     setSending(false);

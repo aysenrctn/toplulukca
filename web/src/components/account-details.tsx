@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Field } from "./auth-form";
 import { MembersArea } from "./login-first";
 import { useSession } from "./session";
@@ -126,6 +126,16 @@ function PasswordForm({ email }: { email: string }) {
   const [errors, setErrors] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<Result>(null);
+
+  // Next ayrılınan sayfayı gizli tutar: geri dönünce yazılan şifre alanda kalmasın.
+  useEffect(
+    () => () => {
+      setValues(EMPTY);
+      setErrors(EMPTY);
+      setResult(null);
+    },
+    [],
+  );
 
   const field = (f: keyof PasswordValues) => ({
     name: f,
