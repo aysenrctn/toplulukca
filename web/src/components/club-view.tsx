@@ -282,6 +282,8 @@ function useAction(run: () => Promise<void>) {
   const { refresh } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // Next önceki sayfayı gizli tutar; dönünce eski hata görünmesin diye sayfadan çıkarken silinir.
+  useEffect(() => () => setError(null), []);
   const start = async () => {
     if (busy) return;
     setBusy(true);
@@ -295,7 +297,7 @@ function useAction(run: () => Promise<void>) {
       setBusy(false);
     }
   };
-  return { busy, error, start };
+  return { busy, error, start, clearError: () => setError(null) };
 }
 
 function ActionError({ error }: { error: unknown }) {
@@ -389,7 +391,7 @@ function PendingBox({ appliedAt, today, actions }: { appliedAt?: string; today: 
   nedeni ve ne yapacağı yazılır. Ayrılırken gelen iki kod nedeni tek başına söyler (plan 7.5, hata önceliği).
 */
 function AdminBox({ panel, known, onLeave }: { panel: string; known: LastAdminBlock | null; onLeave: () => Promise<void> }) {
-  const { busy, error, start } = useAction(onLeave);
+  const { busy, error, start, clearError } = useAction(onLeave);
   const block =
     known ?? (isApiError(error, "LAST_ADMIN_CANNOT_LEAVE") || isApiError(error, "LAST_ADMIN_MANAGER") ? (error.code as LastAdminBlock) : null);
   const [asking, setAsking] = useState(false);
@@ -400,8 +402,12 @@ function AdminBox({ panel, known, onLeave }: { panel: string; known: LastAdminBl
     if (!asking && refocus.current) leaveButton.current?.focus();
     refocus.current = false;
   }, [asking]);
+  // Başka sayfada yerine yönetici atayıp dönen kişi baştan başlar
+  useEffect(() => () => setAsking(false), []);
+  // Hata silinir: "Ayrıl"a yeniden basınca engel sunucuya bir daha sorulur
   const close = () => {
     refocus.current = true;
+    clearError();
     setAsking(false);
   };
   const text = block && LAST_ADMIN_TEXT[block];
@@ -475,7 +481,7 @@ function sentOn(iso: string, today: string) {
 
 /* Topluluktan ayrılmak geri alınamaz bir işlem: önce onay */
 function MemberBox({ onLeave }: { onLeave: () => Promise<void> }) {
-  const { busy, error, start } = useAction(onLeave);
+  const { busy, error, start, clearError } = useAction(onLeave);
   const [confirming, setConfirming] = useState(false);
   if (confirming)
     return (
@@ -488,7 +494,15 @@ function MemberBox({ onLeave }: { onLeave: () => Promise<void> }) {
           <button type="button" onClick={start} aria-disabled={busy} aria-busy={busy} className={buttonClass("dark", "sm")}>
             {busy ? "Ayrılıyorsun…" : "Evet, ayrıl"}
           </button>
-          <button type="button" autoFocus onClick={() => setConfirming(false)} className={buttonClass("ghost", "sm")}>
+          <button
+            type="button"
+            autoFocus
+            onClick={() => {
+              clearError();
+              setConfirming(false);
+            }}
+            className={buttonClass("ghost", "sm")}
+          >
             Vazgeç
           </button>
         </div>

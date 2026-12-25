@@ -19,8 +19,7 @@ export type CommunityListItem = {
   category: string;
   brandColor: Tint;
   memberCount: number;
-  /** Listede rol dönmez */
-  viewer: Pick<ViewerResponse, "membershipStatus"> | null;
+  viewer: Pick<ViewerResponse, "membershipStatus" | "role"> | null;
 };
 
 export type CommunityResponse = Omit<CommunityListItem, "viewer"> & {
