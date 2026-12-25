@@ -1,5 +1,4 @@
-import { NotConnected } from "@/components/admin/frame";
-import { Admins } from "@/components/admin/admins";
+import { Admins, LiveAdmins } from "@/components/admin/admins";
 import { PREVIEW } from "@/config/preview";
 
 export const metadata = { title: "Yöneticiler" };
@@ -7,5 +6,5 @@ export const metadata = { title: "Yöneticiler" };
 export const instant = false;
 
 export default function Page() {
-  return PREVIEW ? <Admins /> : <NotConnected title="Yöneticiler" />;
+  return PREVIEW ? <Admins /> : <LiveAdmins />;
 }

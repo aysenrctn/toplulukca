@@ -3,10 +3,28 @@
 import { useRef, useState } from "react";
 import { MAX_QUESTIONS, QUESTION_MAX_LENGTH, SHORT_DESCRIPTION_MAX_LENGTH } from "@/lib/admin";
 import type { CommunityPage } from "@/lib/admin-types";
+import { isApiError } from "@/lib/api-errors";
+import { clubInitials } from "@/lib/communities";
+import { fieldOf, loadPage, savePage, type PageData } from "@/lib/manage";
 import type { Category, Tint } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { categoryTint, cx, tintBg } from "../ui";
-import { newId, useCommunity } from "./store";
-import { Facts, PageHead, Panel, SelectField, Split, TextArea, TextField, btn, focusFirst, useNotice } from "./ui";
+import { ActionError, useAction } from "../use-action";
+import { newId, useCommunity, useOverview, usePanel } from "./store";
+import {
+  Facts,
+  LoadFailed,
+  PageHead,
+  Panel,
+  SelectField,
+  Skeletons,
+  Split,
+  TextArea,
+  TextField,
+  btn,
+  focusFirst,
+  useNotice,
+} from "./ui";
 
 const COLORS: Record<Tint, string> = {
   pink: "Pembe",
@@ -20,24 +38,100 @@ const COLORS: Record<Tint, string> = {
 };
 
 /* Sayfa bilgileri ve başvuru soruları tek formdur, tek düğmeyle kaydedilir (PATCH /manage/:slug/community). */
-export function CommunityPageForm() {
-  const { community, update } = useCommunity();
-  return <PageForm key={community.slug} community={community} update={update} />;
+export function LiveCommunityPage() {
+  const { community } = usePanel();
+  const { slug, name } = community;
+  const { data, error, retry, update } = useLoad(slug, loadPage);
+  const members = useOverview().data?.memberCount;
+  if (!data)
+    return (
+      <>
+        <PageHead title="Topluluk sayfası" />
+        {error ? <LoadFailed error={error} onRetry={retry} /> : <Skeletons label="Sayfa bilgileri yükleniyor" />}
+      </>
+    );
+  return (
+    <PageForm
+      name={name}
+      members={members}
+      saved={data}
+      onSave={async (before, after) => {
+        const fresh = await savePage(slug, before, after);
+        update(() => fresh);
+        return fresh;
+      }}
+    />
+  );
 }
 
-function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "community" | "update">) {
+/* Tasarım incelemesi: örnek veri */
+export function CommunityPageForm() {
+  const { community, update } = useCommunity();
+  const { page, questions, slug, name, members } = community;
+  return (
+    <PageForm
+      key={slug}
+      name={name}
+      members={members.length}
+      saved={{ page, questions }}
+      onSave={async (_, after) => {
+        update(() => after);
+        return after;
+      }}
+    />
+  );
+}
+
+const same = (a: PageData, b: PageData) => JSON.stringify([a.page, a.questions]) === JSON.stringify([b.page, b.questions]);
+
+function PageForm({
+  name,
+  members,
+  saved,
+  onSave,
+}: {
+  name: string;
+  members?: number;
+  saved: PageData;
+  /** Kaydedilmiş hâli döner; başarısızsa ApiError fırlatır */
+  onSave: (before: PageData, after: PageData) => Promise<PageData>;
+}) {
   const form = useRef<HTMLFormElement>(null);
-  const [page, setPage] = useState(community.page);
-  const [questions, setQuestions] = useState(community.questions);
+  // Düzenlemenin başladığı hâl: yalnızca buna göre değişen alanlar gönderilir.
+  const [start, setStart] = useState(saved);
+  const [page, setPage] = useState(saved.page);
+  const [questions, setQuestions] = useState(saved.questions);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useNotice();
-  const dirty = JSON.stringify([page, questions]) !== JSON.stringify([community.page, community.questions]);
+  const dirty = !same({ page, questions }, start);
+
+  const show = (data: PageData) => {
+    setStart(data);
+    setPage(data.page);
+    setQuestions(data.questions);
+  };
+  // Sayfaya dönünce bilgiler yeniden okunur. Yarım kalan düzenleme varsa üstüne yazılmaz.
+  if (!dirty && !same(saved, start)) show(saved);
+
+  const save = useAction(async () => {
+    setNotice("");
+    try {
+      show(await onSave(start, { page, questions }));
+    } catch (e) {
+      const fields = isApiError(e, "VALIDATION_ERROR") ? e.details.map((d) => fieldOf(d.field, questions)) : [];
+      setErrors(Object.fromEntries(fields.map((f) => [f, "Bu alan kabul edilmedi. Metni kontrol et."])));
+      if (fields.length) focusFirst(form.current, fields);
+      throw e;
+    }
+    setNotice("Değişiklikler kaydedildi.");
+    window.scrollTo({ top: 0 });
+  });
 
   const set = (patch: Partial<CommunityPage>) => {
     setPage((p) => ({ ...p, ...patch }));
     setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch))));
   };
-  const text = (k: "shortDescription" | "description" | "joinCondition" | "meetingFrequency") => ({
+  const text = (k: "shortDescription" | "description" | "audience" | "joinCondition" | "meetingFrequency") => ({
     name: k,
     value: page[k],
     error: errors[k],
@@ -55,9 +149,7 @@ function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "
     setErrors(next);
     const bad = ["shortDescription", "description", ...questions.map((q) => q.id)].filter((k) => next[k]);
     if (bad.length) return focusFirst(form.current, bad);
-    update(() => ({ page, questions }));
-    setNotice("Değişiklikler kaydedildi.");
-    window.scrollTo({ top: 0 });
+    void save.start();
   };
 
   const moveUp = (i: number) =>
@@ -73,7 +165,7 @@ function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "
       {notice}
       <Split
         side={
-          <Preview name={community.name} page={page} questions={questions.length} members={community.members.length} />
+          <Preview name={name} page={page} questions={questions.length} members={members} />
         }
       >
         <form ref={form} noValidate data-endpoint="" onSubmit={onSubmit} className="grid gap-6">
@@ -127,6 +219,7 @@ function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "
                 </p>
               </fieldset>
               <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+                <TextField label="Kimler katılabilir" optional maxLength={120} {...text("audience")} />
                 <TextField label="Katılım koşulu" optional maxLength={120} {...text("joinCondition")} />
                 <TextField label="Ne sıklıkla buluşuyorsunuz?" optional maxLength={120} {...text("meetingFrequency")} />
               </div>
@@ -188,9 +281,16 @@ function PageForm({ community, update }: Pick<ReturnType<typeof useCommunity>, "
           </Panel>
 
           <div>
-            <button type="submit" disabled={!dirty} className={btn("main")}>
-              Kaydet
+            <button
+              type="submit"
+              disabled={!dirty}
+              aria-disabled={save.busy}
+              aria-busy={save.busy}
+              className={btn("main")}
+            >
+              {save.busy ? "Kaydediliyor…" : "Kaydet"}
             </button>
+            <ActionError error={save.error} />
           </div>
         </form>
       </Split>
@@ -208,7 +308,8 @@ function Preview({
   name: string;
   page: CommunityPage;
   questions: number;
-  members: number;
+  /** Okunana kadar boş */
+  members?: number;
 }) {
   return (
     <>
@@ -220,15 +321,12 @@ function Preview({
             tintBg[page.brandColor],
           )}
         >
-          {name
-            .split(" ")
-            .map((w) => w[0])
-            .join("")
-            .slice(0, 2)}
+          {clubInitials(name)}
         </span>
         <p className="mt-4 text-lg leading-snug font-semibold">{name}</p>
         <p className="mt-0.5 text-sm text-muted">
-          {page.category}, {members} üye
+          {page.category}
+          {members !== undefined && `, ${members} üye`}
         </p>
         <p className="mt-3 text-sm wrap-anywhere text-ink-2">
           {page.shortDescription || "Kısa tanıtım burada görünür."}
@@ -238,6 +336,7 @@ function Preview({
         <Facts
           items={[
             ["Soru", questions || "Yok"],
+            ["Kimler katılabilir", page.audience || "Yazılmadı"],
             ["Koşul", page.joinCondition || "Yazılmadı"],
             ["Buluşma", page.meetingFrequency || "Yazılmadı"],
           ]}

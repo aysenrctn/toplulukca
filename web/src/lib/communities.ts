@@ -50,6 +50,11 @@ const CATEGORY_LABEL: Record<string, Category> = {
   denizcilik: "Denizcilik",
 };
 
+/** Listede olmayan anahtar olduğu gibi gösterilir */
+export const categoryOf = (key: string): Category => CATEGORY_LABEL[key] ?? (key as Category);
+export const categoryKeyOf = (label: Category): string =>
+  Object.keys(CATEGORY_LABEL).find((key) => CATEGORY_LABEL[key] === label) ?? label;
+
 /** Dar yerlerde gösterilen ad: "Robotik Topluluğu" yerine "Robotik" */
 export function shortNameOf(name: string): string {
   return name.trim().replace(/\s+(Topluluğu|Kulübü)$/u, "") || name;
@@ -89,7 +94,7 @@ export const toClubSummary = (c: CommunityListItem): ClubSummary => ({
   short: shortNameOf(c.name),
   initials: clubInitials(c.name),
   tint: c.brandColor,
-  category: CATEGORY_LABEL[c.category] ?? (c.category as Category),
+  category: categoryOf(c.category),
   members: c.memberCount,
   summary: c.shortDescription,
   membership: toMembership(c.viewer),
