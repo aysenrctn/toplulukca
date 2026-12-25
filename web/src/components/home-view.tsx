@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "./session";
-import { ClubMark, MembershipPill, buttonClass } from "./ui";
+import { ClubMark, MembershipPill, Skeleton, buttonClass } from "./ui";
+import { useClubs, type Clubs } from "./use-clubs";
 import { WaveHero } from "./wave";
 import { WeekPlanner } from "./week-planner";
 import { ClubBoard } from "./club-board";
@@ -39,6 +40,8 @@ export function AgendaView({
   announcements: Announcement[];
 }) {
   const { loggedIn } = useSession();
+  // Yan sütundaki topluluklar backend'den gelir; etkinlik ve duyurular KAN-37'ye kadar örnek veridir.
+  const live = useClubs(clubs);
   const [offset, setOffset] = useState(0);
   const week = offset === 0 ? days : weekOf(addDays(TODAY, offset * 7));
   const weekEvents = events.filter((e) => week.includes(e.date));
@@ -91,9 +94,9 @@ export function AgendaView({
         </div>
         <aside className="flex min-w-0 flex-col gap-6">
           {loggedIn ? (
-            <MemberAside events={events} clubs={clubs} announcements={announcements} />
+            <MemberAside live={live} events={events} clubs={clubs} announcements={announcements} />
           ) : (
-            <VisitorAside clubs={clubs} announcements={announcements} />
+            <VisitorAside live={live} clubs={clubs} announcements={announcements} />
           )}
         </aside>
       </div>
@@ -101,8 +104,8 @@ export function AgendaView({
   );
 }
 
-function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: Announcement[] }) {
-  const popular = [...clubs].sort((a, b) => b.members - a.members).slice(0, 5);
+function VisitorAside({ live, clubs, announcements }: { live: Clubs; clubs: Club[]; announcements: Announcement[] }) {
+  const popular = [...(live.list ?? [])].sort((a, b) => b.members - a.members).slice(0, 5);
   const news = announcements.filter((a) => !a.membersOnly).slice(0, 2);
 
   return (
@@ -137,7 +140,8 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
             Tüm topluluklar
           </Link>
         </div>
-        <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line">
+        <ClubsStatus live={live} empty={!popular.length} text="Henüz topluluk eklenmedi." />
+        <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line empty:hidden">
           {popular.map((c) => (
             <li key={c.slug}>
               <Link href={`/k/${c.slug}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soft">
@@ -156,10 +160,12 @@ function VisitorAside({ clubs, announcements }: { clubs: Club[]; announcements: 
 }
 
 function MemberAside({
+  live,
   events,
   clubs,
   announcements,
 }: {
+  live: Clubs;
   events: Event[];
   clubs: Club[];
   announcements: Announcement[];
@@ -167,8 +173,9 @@ function MemberAside({
   const next = events
     .filter((e) => e.registration === "registered" && e.date >= TODAY && !e.cancelled)
     .sort((a, b) => a.date.localeCompare(b.date))[0];
-  const mine = clubs.filter((c) => c.membership !== "none");
-  const discover = clubs.filter((c) => c.membership === "none").slice(0, 4);
+  const known = live.list ?? [];
+  const mine = known.filter((c) => c.membership !== "none");
+  const discover = known.filter((c) => c.membership === "none").slice(0, 4);
   const memberOf = clubs.filter((c) => c.membership === "member" || c.membership === "admin");
   const news = announcements.filter((a) => memberOf.some((c) => c.slug === a.club));
 
@@ -189,7 +196,8 @@ function MemberAside({
 
       <section>
         <h2 className="font-display text-lg font-semibold">Toplulukların</h2>
-        <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line">
+        <ClubsStatus live={live} empty={!mine.length} text="Henüz bir topluluğa başvurmadın." />
+        <ul className="mt-3 divide-y divide-line-2 rounded-2xl border border-line empty:hidden">
           {mine.map((c) => (
             <li key={c.slug}>
               <Link href={`/k/${c.slug}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soft">
@@ -204,25 +212,42 @@ function MemberAside({
 
       <NewsList title="Topluluklarından duyurular" items={news} clubs={clubs} />
 
-      <section>
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-lg font-semibold">Henüz tanışmadıkların</h2>
-          <Link href="/topluluklar" className="text-sm font-medium text-berry hover:underline">
-            Tümü
-          </Link>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {discover.map((c) => (
-            <Link key={c.slug} href={`/k/${c.slug}`} className="rounded-xl border border-line p-3 transition-colors hover:border-ink-2">
-              <ClubMark club={c} size="sm" />
-              <p className="mt-2 text-sm leading-tight font-semibold">{c.short}</p>
-              <p className="mt-0.5 text-sm text-muted">{c.members} üye</p>
+      {discover.length > 0 && (
+        <section>
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-display text-lg font-semibold">Henüz tanışmadıkların</h2>
+            <Link href="/topluluklar" className="text-sm font-medium text-berry hover:underline">
+              Tümü
             </Link>
-          ))}
-        </div>
-      </section>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {discover.map((c) => (
+              <Link key={c.slug} href={`/k/${c.slug}`} className="rounded-xl border border-line p-3 transition-colors hover:border-ink-2">
+                <ClubMark club={c} size="sm" />
+                <p className="mt-2 text-sm leading-tight font-semibold">{c.short}</p>
+                <p className="mt-0.5 text-sm text-muted">{c.members} üye</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
+}
+
+/* Yan sütundaki topluluk listesinin yerine: yükleniyor, okunamadı ya da boş */
+function ClubsStatus({ live, empty, text }: { live: Clubs; empty: boolean; text: string }) {
+  if (live.error)
+    return (
+      <p role="alert" className="mt-3 text-sm text-ink-2">
+        Topluluklar yüklenemedi.{" "}
+        <button type="button" onClick={live.retry} className="font-semibold underline underline-offset-2">
+          Tekrar dene
+        </button>
+      </p>
+    );
+  if (!live.list) return <Skeleton className="mt-3 h-32 w-full rounded-2xl" />;
+  return empty ? <p className="mt-3 text-sm text-ink-2">{text}</p> : null;
 }
 
 function NewsList({ title, items, clubs }: { title: string; items: Announcement[]; clubs: Club[] }) {

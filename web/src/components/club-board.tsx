@@ -5,12 +5,15 @@ import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { institution } from "@/config/institution";
 import { formatDate } from "@/lib/format";
-import type { Category, Club, Event } from "@/lib/types";
+import type { Category, Club, ClubSummary, Event } from "@/lib/types";
+import { PREVIEW } from "@/config/preview";
 import { TODAY } from "@/mocks/today";
 import { AboutIntro, OpenCommunityBand, StepsBand } from "./landing-sections";
 import { Ribbon } from "./ribbon";
+import { LoadError } from "./load-state";
 import { useSession } from "./session";
-import { ClubMark, Icon, MembershipPill, buttonClass, categoryTint, cx, tintBg } from "./ui";
+import { ClubMark, Icon, MembershipPill, Skeleton, buttonClass, categoryTint, cx, tintBg } from "./ui";
+import { useClubs } from "./use-clubs";
 import { WaveHero } from "./wave";
 
 // Kategori çiplerindeki çizgi ikonlar; sıra çiplerin sırasıdır.
@@ -28,7 +31,7 @@ const categories = Object.keys(categoryIcons) as Category[];
 const FEATURED = 4;
 
 /* Kalabalıktan aza; önce her kategorinin en kalabalık topluluğu gelir ki ilk kartlar çeşitli olsun. */
-function featuredFirst(clubs: Club[]) {
+function featuredFirst(clubs: ClubSummary[]) {
   const sorted = [...clubs].sort((a, b) => b.members - a.members);
   const lead = sorted.filter((c, i) => sorted.findIndex((x) => x.category === c.category) === i);
   return [...lead, ...sorted.filter((c) => !lead.includes(c))];
@@ -38,6 +41,7 @@ function featuredFirst(clubs: Club[]) {
   Topluluk panosu: dalgalı başlık, ilgi alanına göre topluluk kartları, haftanın etkinlikleri.
   Ziyaretçinin ana sayfası (`landing`) sırayla şunu anlatır: burası ne, nasıl katılırım, hangi topluluklar var, bu hafta ne var;
   /topluluklar kısa başlıkla ve bütün topluluklarla açılır.
+  Topluluklar backend'den okunur. `clubs` örnek veridir: tasarım incelemesinde ve henüz bağlanmamış etkinliklerde (KAN-37) kullanılır.
 */
 export function ClubBoard({
   clubs,
@@ -53,6 +57,7 @@ export function ClubBoard({
   initialQuery?: string;
 }) {
   const { loggedIn } = useSession();
+  const { list, error, retry } = useClubs(clubs);
   const [q, setQ] = useState(initialQuery);
   const [cat, setCat] = useState<Category | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -68,10 +73,10 @@ export function ClubBoard({
 
   const results = useMemo(() => {
     const needle = q.trim().toLocaleLowerCase("tr");
-    return featuredFirst(clubs)
+    return featuredFirst(list ?? [])
       .filter((c) => !cat || c.category === cat)
       .filter((c) => !needle || `${c.name} ${c.category} ${c.summary}`.toLocaleLowerCase("tr").includes(needle));
-  }, [clubs, q, cat]);
+  }, [list, q, cat]);
 
   // Ana sayfada, süzgeç yokken liste kısaltılıp açılabilir.
   const collapsible = landing && !cat && q.trim() === "" && results.length > FEATURED;
@@ -145,7 +150,7 @@ export function ClubBoard({
             <h2 className="text-2xl font-semibold">İlgi alanları</h2>
           )}
           <p aria-live="polite" className="text-base font-semibold text-ink-2 tabular-nums">
-            {results.length} topluluk
+            {list && `${results.length} topluluk`}
           </p>
         </div>
 
@@ -160,11 +165,26 @@ export function ClubBoard({
           ))}
         </div>
 
-        {shown.length > 0 ? (
+        {error ? (
+          <div className="mt-6">
+            <LoadError title="Topluluklar yüklenemedi" error={error} onRetry={retry} />
+          </div>
+        ) : !list ? (
+          <CardSkeletons />
+        ) : list.length === 0 ? (
+          <div className="mt-6 rounded-2xl border border-dashed border-field p-9 text-center">
+            <p className="text-lg font-semibold">Henüz topluluk eklenmedi</p>
+            <p className="mt-1 text-ink-2">Topluluklar açıldıkça burada görünecek.</p>
+          </div>
+        ) : shown.length > 0 ? (
           <ul className="mt-6 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {shown.map((c) => (
               <li key={c.slug} className="min-w-0">
-                <ClubCard club={c} next={upcoming.find((e) => e.club === c.slug)} loggedIn={loggedIn} />
+                <ClubCard
+                  club={c}
+                  next={PREVIEW ? (upcoming.find((e) => e.club === c.slug) ?? null) : undefined}
+                  loggedIn={loggedIn}
+                />
               </li>
             ))}
           </ul>
@@ -221,8 +241,21 @@ export function ClubBoard({
   );
 }
 
-/* Mobilde tek satırlık sıkı görünüm (işaret solda, tanıtım yazısı yok), sm ve üstünde kart */
-function ClubCard({ club, next, loggedIn }: { club: Club; next?: Event; loggedIn: boolean }) {
+function CardSkeletons() {
+  return (
+    <div role="status" aria-label="Topluluklar yükleniyor" className="mt-6 grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+      {Array.from({ length: FEATURED }, (_, i) => (
+        <Skeleton key={i} className="h-24 w-full rounded-2xl sm:h-64" />
+      ))}
+    </div>
+  );
+}
+
+/*
+  Mobilde tek satırlık sıkı görünüm (işaret solda, tanıtım yazısı yok), sm ve üstünde kart.
+  `next` null ise yaklaşan etkinlik yoktur; verilmemişse bilinmiyordur ve satır hiç yazılmaz (KAN-37).
+*/
+function ClubCard({ club, next, loggedIn }: { club: ClubSummary; next?: Event | null; loggedIn: boolean }) {
   const date = next && formatDate(next.date);
   return (
     <article className="relative flex h-full gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-berry sm:flex-col sm:gap-0 sm:p-5">
@@ -248,15 +281,17 @@ function ClubCard({ club, next, loggedIn }: { club: Club; next?: Event; loggedIn
             <MembershipPill status={club.membership} />
           </div>
         )}
-        <p
-          className={cx(
-            "flex items-start gap-2 text-sm max-sm:mt-2 sm:mt-auto sm:border-t sm:border-line-2 sm:pt-4",
-            !next && "max-sm:hidden",
-          )}
-        >
-          <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
-          {next && date ? `${date.day} ${date.month}, ${next.title}` : "Yaklaşan etkinlik yok"}
-        </p>
+        {next !== undefined && (
+          <p
+            className={cx(
+              "flex items-start gap-2 text-sm max-sm:mt-2 sm:mt-auto sm:border-t sm:border-line-2 sm:pt-4",
+              !next && "max-sm:hidden",
+            )}
+          >
+            <Icon name="calendar" className="mt-0.5 size-4 shrink-0" />
+            {next && date ? `${date.day} ${date.month}, ${next.title}` : "Yaklaşan etkinlik yok"}
+          </p>
+        )}
       </div>
     </article>
   );

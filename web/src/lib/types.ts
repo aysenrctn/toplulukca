@@ -31,15 +31,24 @@ export type Club = {
   members: number;
   summary: string;
   about: string[];
-  requirement: string;
-  frequency: string;
-  room: string;
+  /** Kimler katılabilir (backend: audience) */
+  requirement?: string;
+  joinCondition?: string;
+  frequency?: string;
+  /** Backend'de yok; yalnızca örnek veride */
+  room?: string;
   /** Topluluğun başvuru soruları (0-5, hepsi zorunlu; karar #1). Boşsa başvuru soru sormadan gönderilir. */
   questions: ApplicationQuestion[];
   membership: Membership;
   // Başvuru bekliyorsa gönderildiği gün (backend: viewer.appliedAt).
   appliedAt?: string; // YYYY-MM-DD
 };
+
+/** Listelerde görünen kısmı */
+export type ClubSummary = Pick<
+  Club,
+  "slug" | "name" | "short" | "initials" | "tint" | "category" | "members" | "summary" | "membership"
+>;
 
 export type ApplicationQuestion = { id: string; text: string };
 
