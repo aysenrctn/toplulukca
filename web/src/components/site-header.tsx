@@ -4,7 +4,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AccountMenu, NotificationsMenu } from "./header-menus";
+import { AccountMenu, LOGIN_LINK, NotificationsMenu, SIGNUP_LINK } from "./header-menus";
 import { Logo } from "./logo";
 import { useSession } from "./session";
 import { VerifyNotice } from "./verify-notice";
@@ -27,7 +27,7 @@ const memberNav = [
 
 export function SiteHeader({ notifications }: { notifications: Notification[] }) {
   const path = usePathname();
-  const { status, user, loggedIn } = useSession();
+  const { status, user, loggedIn, refresh } = useSession();
   // Dalgalı sayfalarda menü en üstteyken saydam, kaydırınca düz beyaz.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -104,13 +104,21 @@ export function SiteHeader({ notifications }: { notifications: Notification[] })
             <NotificationsMenu initial={notifications} />
             <AccountMenu user={user} />
           </div>
+        ) : status === "error" ? (
+          // Giriş yapılmış mı bilinmiyor; "Giriş yap" demek yanıltıcı olur
+          <div role="status" className="flex items-center gap-2 text-sm text-ink-2">
+            <span className="max-sm:sr-only">Hesabına ulaşılamıyor</span>
+            <button type="button" onClick={() => void refresh()} className={buttonClass("outline", "sm")}>
+              Tekrar dene
+            </button>
+          </div>
         ) : (
           <div className="flex items-center gap-1">
             {/* 320 px telefonda ikisi sığmaz; girişe "Hesap aç" sayfasının başlığından geçilir */}
-            <Link href="/giris" className={cx(buttonClass("ghost", "sm"), "max-[21rem]:hidden")}>
+            <Link id={LOGIN_LINK} href="/giris" className={cx(buttonClass("ghost", "sm"), "max-[21rem]:hidden")}>
               Giriş yap
             </Link>
-            <Link href="/kayit" className={buttonClass("dark", "sm")}>
+            <Link id={SIGNUP_LINK} href="/kayit" className={buttonClass("dark", "sm")}>
               Hesap aç
             </Link>
           </div>
