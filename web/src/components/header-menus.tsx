@@ -134,18 +134,39 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
   );
 }
 
+/** Üst menüdeki ziyaretçi bağlantılarının kimlikleri (site-header.tsx) */
+export const LOGIN_LINK = "ust-menu-giris";
+export const SIGNUP_LINK = "ust-menu-kayit";
+
+/* Ekranda görünen ilk öğeye odaklanır ("Giriş yap" çok dar ekranda gizlidir) */
+const focusVisible = (...ids: string[]) =>
+  ids
+    .map((id) => document.getElementById(id))
+    .find((el) => el && el.getClientRects().length > 0)
+    ?.focus();
+
 export function AccountMenu({ user }: { user: CurrentUser }) {
   const { logout } = useSession();
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState("");
+  // Çıkışta bu menü kalkar: odak sayfanın başına düşmesin, yerine gelen "Giriş yap"a geçsin.
+  const left = useRef(false);
+  useEffect(
+    () => () => {
+      if (left.current) focusVisible(LOGIN_LINK, SIGNUP_LINK);
+    },
+    [],
+  );
 
   const leave = async (close: () => void) => {
     setLeaving(true);
     setError("");
+    left.current = true;
     try {
       await logout();
       close();
     } catch (e) {
+      left.current = false;
       setError(errorText(e));
       setLeaving(false);
     }
