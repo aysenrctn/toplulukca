@@ -1,6 +1,6 @@
 import { api } from "./api";
 import { dayOf } from "./format";
-import type { ApplicationQuestion, Category, Club, ClubSummary, Membership, Tint } from "./types";
+import type { ApplicationQuestion, Category, Club, ClubSummary, Membership, MyMembership, Tint } from "./types";
 
 /* Topluluk ve üyelik uçları (plan 7.4, 7.5, 14.1). Yanıt türleri backend'deki DTO'larla aynıdır. */
 
@@ -31,7 +31,15 @@ export type CommunityResponse = Omit<CommunityListItem, "viewer"> & {
   viewer: ViewerResponse | null;
 };
 
-type ListResponse = { items: CommunityListItem[]; meta: { total: number } };
+/** GET /me/memberships öğesi */
+export type MyMembershipResponse = {
+  community: { name: string; slug: string; brandColor: Tint; isActive: boolean };
+  status: MembershipStatus;
+  role: ViewerResponse["role"];
+  appliedAt: string;
+};
+
+type Page<T> = { items: T[]; meta: { total: number } };
 
 /** Kategori anahtarları ve adları backend'deki CATEGORIES listesiyle aynı olmalı */
 const CATEGORY_LABEL: Record<string, Category> = {
@@ -88,6 +96,15 @@ export const toClubSummary = (c: CommunityListItem): ClubSummary => ({
   membership: toMembership(c.viewer),
 });
 
+export const toMyMembership = ({ community: c, status, role, appliedAt }: MyMembershipResponse): MyMembership => ({
+  slug: c.slug,
+  short: shortNameOf(c.name),
+  initials: clubInitials(c.name),
+  tint: c.brandColor,
+  ...toViewerState({ membershipStatus: status, role, appliedAt }),
+  inactive: !c.isActive,
+});
+
 export const toClub = (c: CommunityResponse): Club => ({
   ...toClubSummary(c),
   ...toViewerState(c.viewer),
@@ -100,17 +117,22 @@ export const toClub = (c: CommunityResponse): Club => ({
 
 const PAGE_SIZE = 50; // backend'in izin verdiği en büyük sayfa
 
-/** Bütün topluluklar: arama ve süzgeç tarayıcıda yapıldığı için sayfaların hepsi okunur */
-export async function loadClubs(_key: string, signal?: AbortSignal): Promise<ClubSummary[]> {
-  const page = (n: number) => api<ListResponse>(`/communities?limit=${PAGE_SIZE}&page=${n}`, { signal });
+/** Listenin bütün sayfalarını okur. Okurken sıra değişirse aynı topluluk iki sayfada gelebilir; bir kez döner. */
+async function loadAll<T, R extends { slug: string }>(path: string, map: (item: T) => R, signal?: AbortSignal): Promise<R[]> {
+  const page = (n: number) => api<Page<T>>(`${path}?limit=${PAGE_SIZE}&page=${n}`, { signal });
   const first = await page(1);
   const rest = await Promise.all(
     Array.from({ length: Math.ceil(first.meta.total / PAGE_SIZE) - 1 }, (_, i) => page(i + 2)),
   );
-  const items = [first, ...rest].flatMap((r) => r.items);
-  // Okurken sıra değişirse aynı topluluk iki sayfada gelebilir.
-  return [...new Map(items.map((c) => [c.slug, toClubSummary(c)])).values()];
+  const items = [first, ...rest].flatMap((r) => r.items.map(map));
+  return [...new Map(items.map((c) => [c.slug, c])).values()];
 }
+
+/** Bütün topluluklar: arama ve süzgeç tarayıcıda yapılır */
+export const loadClubs = (_key: string, signal?: AbortSignal) => loadAll("/communities", toClubSummary, signal);
+
+/** Kişinin bütün başvuruları ve üyelikleri, en yeni başvuru önce. Ayrıldığı topluluklar gelmez. */
+export const loadMyMemberships = (_key: string, signal?: AbortSignal) => loadAll("/me/memberships", toMyMembership, signal);
 
 const path = (slug: string) => `/communities/${encodeURIComponent(slug)}`;
 

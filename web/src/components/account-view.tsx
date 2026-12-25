@@ -3,12 +3,17 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MembersArea } from "./login-first";
+import { LoadError } from "./load-state";
 import { useSession } from "./session";
-import { ButtonLink, ClubMark, DateLeaf, Icon, MembershipPill, Pill, buttonClass, cx } from "./ui";
+import { ButtonLink, ClubMark, DateLeaf, Icon, MembershipPill, Pill, Skeleton, buttonClass, cx } from "./ui";
+import { ActionError, useAction } from "./use-action";
 import { WaveHero } from "./wave";
-import type { Club, Event } from "@/lib/types";
+import { isApiError } from "@/lib/api-errors";
+import { loadMyMemberships, withdrawApplication } from "@/lib/communities";
+import type { Club, Event, MyMembership } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { cancelWarning, splitByDate } from "@/lib/events";
-import { formatDate } from "@/lib/format";
+import { dayOf, formatDate, sentOn } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
 
 type Registration = Pick<
@@ -17,19 +22,22 @@ type Registration = Pick<
 > & {
   club: Pick<Club, "short" | "initials" | "tint">;
 };
-type MembershipItem = Pick<Club, "slug" | "short" | "initials" | "tint" | "membership" | "appliedAt">;
+
+type Memberships = {
+  /** Okunana kadar boş */
+  list?: MyMembership[];
+  error?: unknown;
+  retry: () => void;
+  /** Sonucu anlatan cümleyi döner; başarısızsa ApiError fırlatır */
+  withdraw: (item: MyMembership) => Promise<string>;
+};
 
 /*
   Hesabım: öğrencinin kayıtları, başvuruları ve toplulukları tek sayfada.
-  Tasarım örneği: iptal ve geri çekme yalnızca bu sayfada görünür, sunucuya gitmez.
+  Başvurular ve üyelikler tarayıcıda oturumla okunur (GET /me/memberships); kişiye özel veri statik HTML'e girmez.
+  `sample` yalnızca tasarım incelemesinde verilir (config/preview.ts): iptal ve geri çekme sunucuya gitmez.
 */
-export function AccountView({
-  registrations,
-  memberships,
-}: {
-  registrations: Registration[];
-  memberships: MembershipItem[];
-}) {
+export function AccountView({ sample }: { sample?: { registrations: Registration[]; memberships: MyMembership[] } }) {
   const { user } = useSession();
   return (
     <main>
@@ -52,22 +60,63 @@ export function AccountView({
           text="Kayıtlı olduğun etkinlikler, başvuruların ve toplulukların burada listelenir."
         >
           {/* Doğrulanmamış hesap başvuru ve kayıt yapamaz (karar #11), listeleri boştur. */}
-          {({ emailVerified }) => (
-            <Account
-              key={String(emailVerified)}
-              registrations={emailVerified ? registrations : []}
-              memberships={emailVerified ? memberships : []}
-            />
-          )}
+          {({ email, emailVerified }) =>
+            sample ? (
+              <SampleAccount
+                key={String(emailVerified)}
+                registrations={emailVerified ? sample.registrations : []}
+                memberships={emailVerified ? sample.memberships : []}
+              />
+            ) : (
+              <LiveAccount key={email} owner={email} />
+            )
+          }
         </MembersArea>
       </div>
     </main>
   );
 }
 
-function Account({ registrations, memberships }: { registrations: Registration[]; memberships: MembershipItem[] }) {
-  const [regs, setRegs] = useState(registrations);
-  const [items, setItems] = useState(memberships);
+/* `owner`: başka hesapla girilince önceki kişinin listesi gösterilmez */
+function LiveAccount({ owner }: { owner: string }) {
+  const { data, error, retry, reload, update } = useLoad(owner, loadMyMemberships);
+  const withdraw = async ({ slug, short }: MyMembership) => {
+    let gone = false;
+    try {
+      await withdrawApplication(slug);
+    } catch (e) {
+      // Sayfa açıkken başvuru karara bağlanmış ya da başka sekmede geri çekilmiş.
+      if (!isApiError(e, "NOT_FOUND")) throw e;
+      gone = true;
+    }
+    // Yeniden okunur: daha önce reddedilmiş kişinin satırı kalkmaz, "olumsuz"a döner (plan 7.5).
+    await reload().catch(() => update((all) => all.filter((m) => m.slug !== slug)));
+    return gone ? `${short} başvurun artık beklemiyor. Listeyi güncelledik.` : `${short} başvurunu geri çektin.`;
+  };
+  return <Account today={dayOf(new Date())} memberships={{ list: data, error, retry, withdraw }} />;
+}
+
+function SampleAccount({ registrations, memberships }: { registrations: Registration[]; memberships: MyMembership[] }) {
+  const [list, setList] = useState(memberships);
+  const withdraw = async (item: MyMembership) => {
+    setList((all) => all.filter((m) => m.slug !== item.slug));
+    return `${item.short} başvurun bu sayfada geri çekildi. Önizleme: sunucuya gönderilmedi.`;
+  };
+  return <Account today={TODAY} registrations={registrations} memberships={{ list, retry: () => {}, withdraw }} />;
+}
+
+function Account({
+  today,
+  registrations,
+  memberships,
+}: {
+  today: string;
+  /** Yoksa etkinlik kayıtları henüz sunucuya bağlı değildir (KAN-37) */
+  registrations?: Registration[];
+  memberships: Memberships;
+}) {
+  const [regs, setRegs] = useState(registrations ?? []);
+  const items = memberships.list ?? [];
   const [notice, setNotice] = useState("");
   const noticeBox = useRef<HTMLParagraphElement>(null);
   // Satır listeden kalkınca odak kaybolmasın diye sonucu söyleyen yazıya geçer.
@@ -75,7 +124,7 @@ function Account({ registrations, memberships }: { registrations: Registration[]
     if (notice) noticeBox.current?.focus();
   }, [notice]);
 
-  const { upcoming, past } = splitByDate(regs, TODAY);
+  const { upcoming, past } = splitByDate(regs, today);
   const applications = items.filter((m) => m.membership === "pending" || m.membership === "rejected");
   const joined = items.filter((m) => m.membership === "member" || m.membership === "admin");
 
@@ -89,7 +138,11 @@ function Account({ registrations, memberships }: { registrations: Registration[]
       <div className="grid gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-12">
           <Section title="Yaklaşan etkinliklerin">
-            {upcoming.length ? (
+            {!registrations ? (
+              <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-ink-2">
+                Önizleme: etkinlik kayıtların henüz bu sayfaya bağlanmadı.
+              </p>
+            ) : upcoming.length ? (
               <List>
                 {upcoming.map((e) => (
                   <RegistrationRow
@@ -114,12 +167,11 @@ function Account({ registrations, memberships }: { registrations: Registration[]
               <List>
                 {applications.map((m) => (
                   <ApplicationRow
-                    key={m.slug}
+                    // Durum değişince (ör. geri çekilen başvuru "olumsuz"a dönünce) onay kutusu kapanır
+                    key={`${m.slug}-${m.membership}`}
                     item={m}
-                    onWithdraw={() => {
-                      setItems((all) => all.filter((x) => x.slug !== m.slug));
-                      setNotice(`${m.short} başvurun bu sayfada geri çekildi. Önizleme: sunucuya gönderilmedi.`);
-                    }}
+                    today={today}
+                    onWithdraw={async () => setNotice(await memberships.withdraw(m))}
                   />
                 ))}
               </List>
@@ -139,15 +191,17 @@ function Account({ registrations, memberships }: { registrations: Registration[]
 
         <aside className="min-w-0 space-y-10">
           <Section title="Toplulukların" small>
-            {joined.length ? (
+            {memberships.error ? (
+              <LoadError title="Toplulukların ve başvuruların yüklenemedi" error={memberships.error} onRetry={memberships.retry} />
+            ) : !memberships.list ? (
+              <div role="status" aria-label="Toplulukların ve başvuruların yükleniyor">
+                <Skeleton className="h-28 w-full rounded-2xl" />
+              </div>
+            ) : joined.length ? (
               <ul className="divide-y divide-line-2 rounded-2xl border border-line">
                 {joined.map((m) => (
                   <li key={m.slug}>
-                    <Link href={`/k/${m.slug}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-soft">
-                      <ClubMark club={m} size="sm" />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{m.short}</span>
-                      <MembershipPill status={m.membership} />
-                    </Link>
+                    <JoinedRow item={m} />
                   </li>
                 ))}
               </ul>
@@ -209,8 +263,32 @@ function RegistrationRow({ event: e, past, onCancel }: { event: Registration; pa
   );
 }
 
-function ApplicationRow({ item: m, onWithdraw }: { item: MembershipItem; onWithdraw: () => void }) {
-  const sent = m.appliedAt && formatDate(m.appliedAt);
+function JoinedRow({ item: m }: { item: MyMembership }) {
+  const row = "flex items-center gap-3 px-4 py-3";
+  const content = (
+    <>
+      <ClubMark club={m} size="sm" />
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{m.short}</span>
+      {m.inactive ? <Pill>Pasif</Pill> : <MembershipPill status={m.membership} />}
+    </>
+  );
+  if (m.inactive) return <div className={row}>{content}</div>;
+  return (
+    <Link href={`/k/${m.slug}`} className={cx(row, "transition-colors hover:bg-soft")}>
+      {content}
+    </Link>
+  );
+}
+
+function ApplicationRow({
+  item: m,
+  today,
+  onWithdraw,
+}: {
+  item: MyMembership;
+  today: string;
+  onWithdraw: () => Promise<void>;
+}) {
   const pending = m.membership === "pending";
   return (
     <li className="flex items-start gap-4 p-4 sm:p-5">
@@ -220,15 +298,23 @@ function ApplicationRow({ item: m, onWithdraw }: { item: MembershipItem; onWithd
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <h3 className="min-w-0 text-lg leading-snug font-semibold">
-            <Link href={`/k/${m.slug}`} className="transition-colors hover:text-berry">
-              {m.short}
-            </Link>
+            {m.inactive ? (
+              m.short
+            ) : (
+              <Link href={`/k/${m.slug}`} className="transition-colors hover:text-berry">
+                {m.short}
+              </Link>
+            )}
           </h3>
           <MembershipPill status={m.membership} />
         </div>
         <p className="mt-1 text-sm text-ink-2">
-          {sent && `${sent.day} ${sent.month} tarihinde gönderdin. `}
-          {pending ? "Sonuç çıkınca bildirim alacaksın." : "İstersen topluluğun sayfasından yeniden başvurabilirsin."}
+          {m.appliedAt && `${sentOn(m.appliedAt, today)} gönderdin. `}
+          {m.inactive
+            ? "Topluluk şu anda pasif, sayfası kapalı."
+            : pending
+              ? "Sonuç çıkınca bildirim alacaksın."
+              : "İstersen topluluğun sayfasından yeniden başvurabilirsin."}
         </p>
         {pending && (
           <AskFirst
@@ -256,8 +342,9 @@ function AskFirst({
   about: string;
   question: string;
   detail: string;
-  onYes: () => void;
+  onYes: () => void | Promise<void>;
 }) {
+  const { busy, error, start, clearError } = useAction(async () => onYes());
   const [asking, setAsking] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
@@ -283,14 +370,15 @@ function AskFirst({
       <p className="font-semibold">{question}</p>
       <p className="mt-1 text-sm text-ink-2">{detail}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={onYes} className={buttonClass("dark")}>
-          {action}
+        <button type="button" onClick={start} aria-disabled={busy} aria-busy={busy} className={buttonClass("dark")}>
+          {busy ? "Gönderiliyor…" : action}
         </button>
         <button
           type="button"
           autoFocus
           onClick={() => {
             refocus.current = true;
+            clearError();
             setAsking(false);
           }}
           className={buttonClass("ghost")}
@@ -298,6 +386,7 @@ function AskFirst({
           Vazgeç
         </button>
       </div>
+      <ActionError error={error} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clubInitials, loadClubs, shortNameOf, toClub, toMembership, type CommunityListItem, type CommunityResponse } from "./communities";
-import { dayOf } from "./format";
+import { clubInitials, loadClubs, loadMyMemberships, shortNameOf, toClub, toMembership, type CommunityListItem, type CommunityResponse, type MyMembershipResponse } from "./communities";
+import { dayOf, sentOn } from "./format";
 
 const item = (n: number): CommunityListItem => ({
   slug: `t-${n}`,
@@ -85,4 +85,34 @@ describe("loadClubs", () => {
     expect(await loadClubs("communities")).toEqual([]);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("loadMyMemberships", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("başvuru ve üyelikleri arayüzdeki biçime çevirir, pasif topluluğu işaretler", async () => {
+    const mine = (slug: string, rest: Partial<MyMembershipResponse>, isActive = true): MyMembershipResponse => ({
+      community: { slug, name: "Yazılım ve Bilişim Kulübü", brandColor: "sage", isActive },
+      status: "PENDING",
+      role: null,
+      appliedAt: "2026-12-23T22:30:00.000Z",
+      ...rest,
+    });
+    const items = [mine("a", {}), mine("b", { status: "REJECTED" }), mine("c", { status: "APPROVED", role: "ADMIN" }, false)];
+    const fetch = vi.fn(async (url: string) => new Response(JSON.stringify({ items, meta: { total: url ? 3 : 0 } })));
+    vi.stubGlobal("fetch", fetch);
+    const list = await loadMyMemberships("kisi");
+    expect(fetch.mock.calls[0][0]).toContain("/me/memberships?limit=50&page=1");
+    expect(list.map((m) => [m.slug, m.membership, m.inactive])).toEqual([
+      ["a", "pending", false],
+      ["b", "rejected", false],
+      ["c", "admin", true],
+    ]);
+    expect(list[0]).toMatchObject({ short: "Yazılım ve Bilişim", initials: "YB", tint: "sage", appliedAt: "2026-12-24" });
+  });
+});
+
+it("sentOn bugünü ayırır", () => {
+  expect(sentOn("2026-12-24", "2026-12-24")).toBe("Bugün");
+  expect(sentOn("2026-12-03", "2026-12-24")).toBe("3 Aralık tarihinde");
 });
