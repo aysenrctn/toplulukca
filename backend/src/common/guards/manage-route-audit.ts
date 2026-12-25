@@ -20,8 +20,9 @@ export interface ManageRouteAudit {
 /**
  * Uygulamadaki bütün yönetim uçlarını tarar (plan 3.2):
  * - Yolu `manage/` ile başlayan her controller `CommunityAdminGuard` taşımalı.
- * - Bu guard'ı kullanan her uç `@RequireCommunityPermission(...)` ya da
- *   `@AnyCommunityAdmin()` ile izin bildirmeli.
+ * - Bu guard'ı kullanan her uç `@RequireCommunityPermission(...)`,
+ *   `@RequireAnyCommunityPermission(...)` ya da `@AnyCommunityAdmin()` ile izin
+ *   bildirmeli.
  *
  * Guard, izin bildirmeyen ucu zaten çalıştırmaz; ama bunu ancak o uca istek gelince
  * söyler. Bu tarama aynı hatayı, o uç için test yazılmamış olsa da testte yakalar.

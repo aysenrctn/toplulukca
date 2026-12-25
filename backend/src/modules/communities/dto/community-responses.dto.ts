@@ -62,7 +62,7 @@ export interface CommunityListItemResponse {
   brandColor: BrandColor;
   memberCount: number;
   /** Oturum yoksa `null`. */
-  viewer: Pick<ViewerMembershipResponse, 'membershipStatus'> | null;
+  viewer: Pick<ViewerMembershipResponse, 'membershipStatus' | 'role'> | null;
 }
 
 /** Her kategorideki topluluk sayısı; boş kategoriler de `0` ile yer alır. */

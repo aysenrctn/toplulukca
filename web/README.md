@@ -17,7 +17,7 @@ Saf yardımcılar (tarih biçimleri, takvim dosyası, yönetim kuralları) Vites
 
 ## Örnek veri
 
-Backend API hazır olana kadar sayfalar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
+Topluluk listesi, topluluk sayfası ve oradaki başvuru işlemleri backend'den okunur (`src/lib/communities.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
 Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştır (ör. "Deniz A."). Bu dosyaya gerçek kişi bilgisi eklemeyin.
 
 | Klasör | İçerik |
@@ -49,9 +49,10 @@ Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince
 | `/topluluk-ac` | Topluluk açma tanıtımı; talep formu aynı sayfada pencere olarak açılır (henüz sunucuya bağlı değil) |
 | `/yonetim/[slug]` | Topluluk yöneticisi paneli: özet, başvurular, üyeler, etkinlikler ve yoklama, duyurular, belgeler (CSV), topluluk sayfası, yöneticiler (örnek: `robotik` bütün izinler, `satranc` iki izin) |
 | `/platform` | Platform yöneticisi paneli: topluluklar, açılma talepleri, topluluk açma |
-| `/k/[slug]` | Topluluk sayfası, ör. `/k/yazilim-bilisim` |
+| `/k/[slug]` | Topluluk sayfası, başvuru, geri çekme ve ayrılma, ör. `/k/yazilim-bilisim` (etkinlik ve duyuru sekmeleri henüz bağlı değil) |
 | `/e/[slug]` | Etkinlik sayfası, ör. `/e/git-github-atolyesi` |
 | `/giris`, `/kayit` | Giriş yap, hesap aç |
 | `/sifre-sifirla` | Şifre sıfırlama isteği (henüz sunucuya bağlı değil) |
+| `/hesap-bilgileri` | Ad ve şifre değiştirme (`PATCH /me`, `PATCH /me/password`) |
 
 Renkler `src/app/globals.css` içindeki `@theme` bloğunda; ortak parçalar `src/components/ui.tsx`.
