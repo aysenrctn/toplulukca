@@ -53,5 +53,6 @@ Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince
 | `/e/[slug]` | Etkinlik sayfası, ör. `/e/git-github-atolyesi` |
 | `/giris`, `/kayit` | Giriş yap, hesap aç |
 | `/sifre-sifirla` | Şifre sıfırlama isteği (henüz sunucuya bağlı değil) |
+| `/hesap-bilgileri` | Ad ve şifre değiştirme (`PATCH /me`, `PATCH /me/password`) |
 
 Renkler `src/app/globals.css` içindeki `@theme` bloğunda; ortak parçalar `src/components/ui.tsx`.

@@ -2,18 +2,13 @@
 
 import { toSlug } from "@/lib/admin";
 import type { AdminEvent, ManagedCommunity } from "@/lib/admin-types";
+import { applicationRows } from "@/lib/applications";
 import { downloadCsv } from "@/lib/csv";
-import { formatDate } from "@/lib/format";
+import { fullDate } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
 import { Icon, cx, type IconName } from "../ui";
 import { useCommunity } from "./store";
 import { PageHead, Panel, Split, Tile, btn, useNotice } from "./ui";
-
-const full = (iso: string) => {
-  const d = formatDate(iso);
-  return `${d.day} ${d.month} ${iso.slice(0, 4)}`;
-};
-const DECISION = { PENDING: "Bekliyor", APPROVED: "Kabul edildi", REJECTED: "Reddedildi" };
 
 /* Listeler ekrandaki veriden, tarayıcıda oluşturulur. API gelince sunucunun CSV ucu kullanılacak (plan 7.8, P1). */
 export function downloadMembers(c: ManagedCommunity) {
@@ -21,23 +16,12 @@ export function downloadMembers(c: ManagedCommunity) {
     ["Ad", "Rol", "Katılma tarihi"],
     ...[...c.members]
       .sort((a, b) => a.fullName.localeCompare(b.fullName, "tr"))
-      .map((m) => [m.fullName, m.role === "ADMIN" ? "Yönetici" : "Üye", full(m.joinedAt)]),
+      .map((m) => [m.fullName, m.role === "ADMIN" ? "Yönetici" : "Üye", fullDate(m.joinedAt)]),
   ]);
 }
 
 function downloadApplications(c: ManagedCommunity) {
-  // Sorular zamanla değişebilir: her farklı soru bir sütundur.
-  const questions = [...new Set(c.applications.flatMap((a) => a.answers.map((x) => x.question)))];
-  downloadCsv(`${c.slug}-basvurular-${TODAY}`, [
-    ["Ad", "Başvuru tarihi", "Durum", "Karar tarihi", ...questions],
-    ...c.applications.map((a) => [
-      a.fullName,
-      full(a.appliedAt),
-      DECISION[a.status],
-      a.decidedAt ? full(a.decidedAt) : "",
-      ...questions.map((q) => a.answers.find((x) => x.question === q)?.answer ?? ""),
-    ]),
-  ]);
+  downloadCsv(`${c.slug}-basvurular-${TODAY}`, applicationRows(c.applications));
 }
 
 export function downloadRegistrations(slug: string, e: AdminEvent) {
@@ -87,8 +71,8 @@ export function Documents() {
                 />
                 <Row
                   icon="inbox"
-                  name="Başvurular ve cevapları"
-                  detail={`${community.applications.length} başvuru: ad, tarih, karar, cevaplar`}
+                  name="Başvurular"
+                  detail={`${community.applications.length} başvuru: ad, tarih, karar`}
                   onDownload={() => {
                     downloadApplications(community);
                     setNotice("Başvurular indirildi.");
@@ -106,7 +90,7 @@ export function Documents() {
                       key={e.id}
                       icon="calendar"
                       name={e.title}
-                      detail={`${full(e.date)}, ${e.registrations.length} kayıtlı`}
+                      detail={`${fullDate(e.date)}, ${e.registrations.length} kayıtlı`}
                       onDownload={() => {
                         downloadRegistrations(community.slug, e);
                         setNotice(`${e.title} katılım listesi indirildi.`);

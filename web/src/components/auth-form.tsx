@@ -7,6 +7,7 @@ import { AuthShell } from "./auth-shell";
 import { useSession } from "./session";
 import { Icon, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/account";
 
 /*
   Henüz sunucuya bağlı değil: tasarım incelemesinde (config/preview.ts) sahte oturum açılır, diğer durumda form bunu söyler.
@@ -16,10 +17,6 @@ type Mode = "login" | "signup" | "reset" | "newPassword";
 type FieldName = "name" | "email" | "password" | "confirm";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// Backend sınırı: şifre 8–128 karakter.
-const PASSWORD_MIN = 8;
-const PASSWORD_MAX = 128;
 
 function validate(field: FieldName, value: string, mode: Mode, password = "") {
   const v = value.trim();
@@ -260,9 +257,8 @@ function AuthTabs({ mode }: { mode: "login" | "signup" }) {
   );
 }
 
-const FIELD_ICON = { name: "user", email: "mail", password: "lock", confirm: "lock" } as const;
-
-function Field({
+/* Giriş, kayıt ve hesap bilgileri formlarının alanı; `name` aynı zamanda alanın id'sidir */
+export function Field({
   name,
   label,
   hint,
@@ -273,7 +269,7 @@ function Field({
   onBlur,
   autoComplete,
 }: {
-  name: FieldName;
+  name: string;
   label: string;
   hint?: string;
   error?: string;
@@ -297,7 +293,7 @@ function Field({
       </label>
       <div className="relative">
         <Icon
-          name={FIELD_ICON[name]}
+          name={isPassword ? "lock" : type === "email" ? "mail" : "user"}
           className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted"
         />
         <input
