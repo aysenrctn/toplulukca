@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "./api";
+import { api, onSessionLost } from "./api";
 
 const respond = (body: string | null, status: number) => {
   const mock = vi.fn<typeof fetch>(async () => new Response(body, { status }));
@@ -26,6 +26,23 @@ describe("api", () => {
   it("hata yanıtını ApiError yapar", async () => {
     respond('{"statusCode":401,"code":"UNAUTHENTICATED","message":"x"}', 401);
     await expect(api("/auth/me")).rejects.toMatchObject({ status: 401, code: "UNAUTHENTICATED" });
+  });
+
+  it("oturum kapanmışsa haber verir; oturumu okuyan istekte ve başka hatalarda vermez", async () => {
+    const lost = vi.fn();
+    const stop = onSessionLost(lost);
+    respond('{"code":"UNAUTHENTICATED"}', 401);
+    await api("/auth/me").catch(() => {});
+    expect(lost).not.toHaveBeenCalled();
+    await expect(api("/me", { method: "PATCH", body: {} })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(lost).toHaveBeenCalledTimes(1);
+    respond('{"code":"INVALID_CREDENTIALS"}', 401);
+    await api("/auth/login", { method: "POST", body: {} }).catch(() => {});
+    expect(lost).toHaveBeenCalledTimes(1);
+    stop();
+    respond('{"code":"UNAUTHENTICATED"}', 401);
+    await api("/me").catch(() => {});
+    expect(lost).toHaveBeenCalledTimes(1);
   });
 
   it("JSON olmayan yanıtları ayırır", async () => {

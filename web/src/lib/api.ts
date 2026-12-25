@@ -1,4 +1,4 @@
-import { ApiError, toApiError } from "./api-errors";
+import { ApiError, isApiError, toApiError } from "./api-errors";
 
 /*
   Backend'e giden bütün istekler buradan geçer. Yalnızca tarayıcıda kullanılır.
@@ -13,6 +13,17 @@ type Options = {
   body?: unknown;
   signal?: AbortSignal;
 };
+
+/** Oturumu okuyan uç; buradaki 401 "ziyaretçi" demektir, kapanmış oturum değil */
+export const SESSION_PATH = "/auth/me";
+
+const listeners = new Set<() => void>();
+
+/** Bir istek oturumun kapandığını söyleyince çağrılır (ör. başka sekmede çıkış yapıldı). Aboneliği bitiren fonksiyonu döner. */
+export function onSessionLost(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
 
 /** Başarılıysa gövdeyi döner (204'te undefined), değilse ApiError fırlatır. İptal edilen istek AbortError olarak kalır. */
 export async function api<T = void>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
@@ -34,7 +45,11 @@ export async function api<T = void>(path: string, { method = "GET", body, signal
   }
 
   const data = parse(text);
-  if (!response.ok) throw toApiError(response.status, data);
+  if (!response.ok) {
+    const error = toApiError(response.status, data);
+    if (path !== SESSION_PATH && isApiError(error, "UNAUTHENTICATED")) listeners.forEach((l) => l());
+    throw error;
+  }
   // Gövdesi olan başarılı yanıt JSON olmalı; değilse yanıt API'den gelmemiştir.
   if (text && data === undefined) throw new ApiError(response.status, "INTERNAL_ERROR");
   return data as T;
