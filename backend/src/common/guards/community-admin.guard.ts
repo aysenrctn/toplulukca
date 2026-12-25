@@ -6,7 +6,10 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import type { CommunityPermission } from '../../modules/memberships/community-permission.js';
-import { COMMUNITY_PERMISSIONS_KEY } from '../decorators/require-community-permission.decorator.js';
+import {
+  COMMUNITY_PERMISSIONS_KEY,
+  type CommunityPermissionRequirement,
+} from '../decorators/require-community-permission.decorator.js';
 import {
   communityPermissionRequired,
   notFound,
@@ -28,10 +31,11 @@ import { CommunityAccessService } from './community-access.service.js';
  *    (403 değil: kaynağın var olduğu bile sızmaz, plan 6). Oturum yoksa 401.
  *    Platform yöneticisi olmak burada yetki vermez (plan 3.1).
  * 2. Bu iş için izni var mı? Uç `@RequireCommunityPermission(...)` ile izin ister;
- *    yöneticide yoksa 403 COMMUNITY_PERMISSION_REQUIRED. Her yöneticiye açık uçlar
+ *    yöneticide yoksa 403 COMMUNITY_PERMISSION_REQUIRED. İzinlerden birinin yettiği
+ *    uçlar `@RequireAnyCommunityPermission(...)`, her yöneticiye açık uçlar
  *    `@AnyCommunityAdmin()` taşır.
  *
- * İkisinden birini taşımayan uç çalışmaz (hata fırlatılır, istek 500 döner): izin
+ * Bunlardan birini taşımayan uç çalışmaz (hata fırlatılır, istek 500 döner): izin
  * yazmayı unutmak, o ucu her yöneticiye açmak yerine testte ilk istekte fark edilir.
  *
  * Topluluğa `@CurrentCommunity()`, izinlere `@CurrentPermissions()` ile ulaşılır.
@@ -57,7 +61,7 @@ export class CommunityAdminGuard implements CanActivate {
     if (!access) throw notFound();
 
     const required = this.reflector.getAllAndOverride<
-      CommunityPermission[] | undefined
+      CommunityPermissionRequirement | undefined
     >(COMMUNITY_PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
     if (!required) {
       throw new Error(
@@ -65,10 +69,13 @@ export class CommunityAdminGuard implements CanActivate {
           '@RequireCommunityPermission(...) ya da @AnyCommunityAdmin() ekleyin.',
       );
     }
-    const missing = required.some(
-      (permission) => !access.permissions.includes(permission),
-    );
-    if (missing) throw communityPermissionRequired();
+    const has = (permission: CommunityPermission) =>
+      access.permissions.includes(permission);
+    const allowed =
+      required.match === 'any'
+        ? required.permissions.some(has)
+        : required.permissions.every(has);
+    if (!allowed) throw communityPermissionRequired();
 
     request.currentUser = user;
     request.currentCommunity = access.community;

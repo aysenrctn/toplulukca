@@ -27,6 +27,12 @@ export function formatDate(iso: string) {
   };
 }
 
+/** Backend'in verdiği anın (ISO, UTC) Türkiye'deki günü: YYYY-MM-DD */
+export const dayOf = (at: string | Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(at),
+  );
+
 export function weekOf(iso: string) {
   const p = parts(iso);
   const monday = new Date(Date.UTC(p.y, p.m - 1, p.d - ((p.wd + 6) % 7)));
@@ -47,4 +53,10 @@ export function formatRange(fromIso: string, toIso: string) {
   const a = formatDate(fromIso);
   const b = formatDate(toIso);
   return a.month === b.month ? `${a.day}-${b.day} ${b.month}` : `${a.day} ${a.month}-${b.day} ${b.month}`;
+}
+
+/* 10 Aralık 2026 */
+export function fullDate(iso: string): string {
+  const { day, month } = formatDate(iso);
+  return `${day} ${month} ${iso.slice(0, 4)}`;
 }

@@ -26,6 +26,8 @@ type Session = SessionState & {
   loggedIn: boolean;
   /** Oturumu sunucudan yeniden okur */
   refresh: () => Promise<void>;
+  /** Hesap bilgisi değişince (ör. ad) sunucuya yeniden sormadan günceller */
+  setUser: (user: CurrentUser) => void;
   /** Bütün cihazlardaki oturumları kapatır; başarısızsa ApiError fırlatır */
   logout: () => Promise<void>;
   /** Yalnızca tasarım incelemesinde: sahte oturum. Diğer durumda bir şey yapmaz. */
@@ -57,6 +59,12 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
     setState(await readSession());
   }, []);
 
+  const setUser = useCallback(
+    // Yanıt gelene kadar çıkış yapıldıysa oturum geri açılmış gibi görünmesin.
+    (user: CurrentUser) => setState((s) => (s.status === "member" ? { status: "member", user } : s)),
+    [],
+  );
+
   const logout = useCallback(async () => {
     if (!PREVIEW) await api("/auth/logout", { method: "POST" });
     setState(VISITOR);
@@ -77,8 +85,8 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
   }, []);
 
   const session = useMemo(
-    () => ({ ...state, loggedIn: state.status === "member", refresh, logout, setPreview }),
-    [state, refresh, logout, setPreview],
+    () => ({ ...state, loggedIn: state.status === "member", refresh, setUser, logout, setPreview }),
+    [state, refresh, setUser, logout, setPreview],
   );
   return <SessionContext value={session}>{children}</SessionContext>;
 }
