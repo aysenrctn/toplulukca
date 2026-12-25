@@ -17,7 +17,7 @@ Toplulukça'yı kullanırken bazı kişisel verilerini işliyoruz. Bu metin, 669
 
 #### Veri sorumlusu kim?
 
-Verilerinden [veri sorumlusunun adı ve adresi] sorumludur. Bize [iletişim e-postası] adresinden ulaşabilirsin.
+Verilerinden [veri sorumlusunun adı ve adresi] sorumludur. Bize toplulukca.iletisim@gmail.com adresinden ulaşabilirsin.
 
 Toplulukça bağımsız bir öğrenci projesidir, üniversitenin resmî hizmeti değildir.
 
@@ -31,6 +31,7 @@ Toplulukça bağımsız bir öğrenci projesidir, üniversitenin resmî hizmeti 
 | Etkinliğe katılıp katılmadığın | Topluluğun katılımı takip edebilmesi | Madde 5/2-f: meşru menfaat |
 | Bildirimlerin, okuma durumları ve e-posta bildirimi tercihin | Başvuru sonucu, etkinlik değişikliği veya iptali ve yönetici izinlerindeki değişiklikleri sana bildirmek | Madde 5/2-c |
 | Yönetici olarak yaptığın işlemler (başvuru kararı, duyuru, katılım işaretleme, izin verme) | İşlemi kimin yaptığını izleyebilmek | Madde 5/2-f |
+| Bize e-posta yazarsan adın, e-posta adresin ve yazdıkların | Soruna, topluluk açma isteğine ya da KVKK başvuruna yanıt vermek | Madde 5/2-c; KVKK başvurularında madde 5/2-ç: hukuki yükümlülük |
 | IP adresin; giriş ve şifre sıfırlama gibi formlara yazdığın e-posta adresi | Şifre denemelerini ve kötüye kullanımı sınırlamak; bu amaçla yalnızca kısa süre bellekte tutulur, veritabanına yazılmaz | Madde 5/2-f |
 
 Meşru menfaat, sana zarar vermeyen ve hizmetin düzgün, güvenli işlemesi için gerçekten gereken durumlar demektir.
@@ -41,7 +42,7 @@ Reklam yapmıyoruz, verilerini satmıyoruz ve seni takip eden bir analiz aracı 
 
 #### Verini nasıl topluyoruz?
 
-Verilerini siteyi kullanırken doldurduğun formlardan ve sitedeki işlemlerinden, tamamen otomatik yollarla elde ediyoruz. Katılım bilgini topluluğun yöneticisi işaretler.
+Verilerini siteyi kullanırken doldurduğun formlardan ve sitedeki işlemlerinden, tamamen otomatik yollarla elde ediyoruz. Bize yazarsan e-postandaki bilgileri de alırız. Katılım bilgini topluluğun yöneticisi işaretler.
 
 #### Verini kimler görüyor?
 
@@ -59,9 +60,10 @@ Sorumlu yöneticiler üye, başvuru ve katılım listelerini dosya olarak indire
 
 - **Sunucu sağlayıcısı** [ad, ülke]: sitenin ve veritabanının çalışması için.
 - **E-posta servisi** [ad, ülke]: sana e-posta gönderebilmek için adını, e-posta adresini ve e-postanın içeriğini alır.
+- **Google (Gmail), yurt dışı:** bize e-posta yazarsan mesajın ve adresin iletişim hesabımızda durur.
 - **Yetkili kurumlar:** kanunen zorunlu olduğunda.
 
-[Sağlayıcılardan biri yurt dışındaysa: Bu aktarım KVKK madde 9 uyarınca (kullanılan yol, ör. standart sözleşme) kapsamında yapılır.]
+[Yurt dışına aktarım için: Bu aktarım KVKK madde 9 uyarınca (kullanılan yol, ör. standart sözleşme) kapsamında yapılır.]
 
 #### Verini ne kadar saklıyoruz?
 
@@ -73,6 +75,7 @@ Sorumlu yöneticiler üye, başvuru ve katılım listelerini dosya olarak indire
 - **Üyelik kaydın:** üyeliğin sürdükçe, ayrıldıktan sonra 1 yıl.
 - **Etkinlik kaydı ve katılım bilgin:** etkinlikten sonra 1 yıl. Sonra seninle bağı koparılır, yalnızca sayılar kalır.
 - **Bildirimlerin:** 1 yıl.
+- **Bize yazdığın e-postalar:** [konu kapandıktan sonra 1 yıl].
 - **Yedekler:** [30 gün].
 
 #### Çerezler
@@ -81,7 +84,7 @@ Yalnızca giriş yapmış kalmanı sağlayan bir çerez kullanıyoruz (`topluluk
 
 #### Hesabını nasıl sildirirsin?
 
-Hesabına kayıtlı e-posta adresinden [iletişim e-postası] adresine "Hesabımı silin" yazman yeterli. Adını, e-posta adresini, diğer hesap bilgilerini ve bütün başvuru cevaplarını sileriz; bekleyen başvuruların geri çekilir, üyeliklerin ve gelecek etkinlik kayıtların sona erer. Geçmiş etkinliklerdeki kaydın "Silinmiş kullanıcı" adıyla görünür ve yukarıdaki süre dolunca tamamen kişisel olmaktan çıkar.
+Hesabına kayıtlı e-posta adresinden toplulukca.iletisim@gmail.com adresine "Hesabımı silin" yazman yeterli. Adını, e-posta adresini, diğer hesap bilgilerini ve bütün başvuru cevaplarını sileriz; bekleyen başvuruların geri çekilir, üyeliklerin ve gelecek etkinlik kayıtların sona erer. Geçmiş etkinliklerdeki kaydın "Silinmiş kullanıcı" adıyla görünür ve yukarıdaki süre dolunca tamamen kişisel olmaktan çıkar.
 
 Bir topluluğun tek yöneticisiysen önce yerine birinin atanması gerekir; bunu seninle birlikte çözeriz.
 
@@ -98,7 +101,7 @@ KVKK'nın 11. maddesine göre bize başvurarak:
 - yalnızca otomatik sistemlerle yapılan analiz sonucu aleyhine bir durum çıkarsa itiraz edebilirsin,
 - kanuna aykırı işleme yüzünden zarara uğrarsan zararının giderilmesini isteyebilirsin.
 
-Başvurunu [iletişim e-postası] adresine yazabilirsin. En kısa sürede, en geç 30 gün içinde ücretsiz yanıtlarız. Yanıtımız seni tatmin etmezse Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsin.
+Başvurunu toplulukca.iletisim@gmail.com adresine yazabilirsin. En kısa sürede, en geç 30 gün içinde ücretsiz yanıtlarız. Yanıtımız seni tatmin etmezse Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsin.
 
 ---
 
@@ -110,9 +113,9 @@ Başvurunu [iletişim e-postası] adresine yazabilirsin. En kısa sürede, en ge
 |---|---|---|---|
 | 1 | Veri sorumlusu kim: üniversite, bir kulüp ya da projeyi yürüten kişiler | Metnin ilk zorunlu unsuru. Kişiler yazılırsa sorumluluk da onlarda olur | Üniversiteyle ve hukukçuyla konuşulsun |
 | 2 | Kulüp üyeliği özel nitelikli veri sayılır mı | Madde 6 "dernek üyeliği", din ve siyasi düşünceyi sayıyor. Öğrenci kulübü dernek olmasa da dinî ya da siyasi bir kulübe üyelik görüşü belli edebilir; o durumda madde 5 yetmez | Hukukçuya ilk sorulacak soru. Sonuca kadar pilota böyle bir kulüp alınmasın |
-| 3 | Sunucu ve e-posta servisi hangi ülkede (KAN-42) | Yurt dışıysa madde 9 uygulanır; standart sözleşme imzadan sonra 5 iş günü içinde Kurum'a bildirilir | Mümkünse ikisi de Türkiye'de |
+| 3 | Sunucu ve e-posta servisi hangi ülkede (KAN-42) | Yurt dışıysa madde 9 uygulanır; standart sözleşme imzadan sonra 5 iş günü içinde Kurum'a bildirilir | Mümkünse ikisi de Türkiye'de. İletişim adresi Gmail olduğu için madde 9 yalnızca bu adrese yazılanlar için zaten gündemde; hukukçuya sorulsun |
 | 4 | Yedekler ne kadar saklanacak (KAN-42) | Silinen veri yedekte bu süre boyunca durur | 30 gün. Diğer süreler kararlaştırıldı, aşağıda |
-| 5 | İletişim adresi ve başvuruları kimin yanıtlayacağı | 30 günlük yasal süre var | Ortak bir adres, bir asıl bir yedek sorumlu |
+| 5 | Gelen e-postaları kimin yanıtlayacağı ve ne kadar saklanacağı | 30 günlük yasal süre var. Adres belli: toplulukca.iletisim@gmail.com | Bir asıl, bir yedek sorumlu; konu kapandıktan sonra 1 yıl |
 | 6 | 18 yaşından küçükler kayıt olabilir mi | Metin yetişkin öğrenciye göre yazıldı | Hukukçuya sorulsun |
 | 7 | Veri Sorumluları Siciline (VERBİS) kayıt gerekiyor mu | Veri sorumlusuna göre değişir | 1. kararla birlikte sorulsun |
 
@@ -136,7 +139,7 @@ Bunlar yapılmadan metin söz verdiği şeyi karşılamaz.
 ### Metne bilerek yazılmayanlar
 
 - **Telefon ve şehir:** toplanmaz (karar, yukarıda). Alanlar backend'den kaldırılana kadar envanterde duruyor.
-- **Topluluk açma talebi formu:** ad, e-posta, telefon ve danışman bilgisi istiyor ama henüz bir yere kaydedilmiyor. KAN-39'da form kalırsa metne eklenir; danışmanın verisi kendisinden alınmadığı için ona ayrıca bilgi verilmesi gerekir.
+- **Topluluk açma talebi formu:** pilotta kapalı, talepler e-postayla alınıyor (KAN-39). Form açılırsa metne eklenir. E-postada ilk yönetici olarak başka birinin adı ve e-postası yazılabilir; verisi kendisinden alınmadığı için ona ayrıca bilgi verilmesi gerekir.
 
 ### Veri envanteri
 
