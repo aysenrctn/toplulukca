@@ -239,8 +239,8 @@ Tüm tablolarda: `id` (UUID), `created_at`, `updated_at`. Tarihler `timestamptz`
 | email | text, benzersiz | Küçük harfe çevrilip saklanır |
 | password_hash | text | Düz şifre asla saklanmaz, loglanmaz |
 | full_name | text | |
-| phone | text, boş olabilir | "Temel iletişim bilgisi" (US-01); zorunlu olup olmayacağı açık |
-| city | text, boş olabilir | Keşifte varsayılan şehir için |
+| phone | text, boş olabilir | Toplanmaz, kaldırılacak (karar #10) |
+| city | text, boş olabilir | Toplanmaz, kaldırılacak (karar #10) |
 | is_platform_admin | boolean, varsayılan `false` | İlk platform yöneticisi seed ile oluşturulur |
 | email_notifications_enabled | boolean, varsayılan `true` | Kapalıysa bildirim e-postası gitmez; platform içi bildirim yine oluşur |
 | token_version | integer, varsayılan 0 | Artırılınca kullanıcının tüm eski oturumları geçersiz olur (bkz. 7.2.1) |
@@ -585,6 +585,17 @@ Hesap silme (P1) nasıl çalışır:
 - Satır yerinde kaldığı için ona bağlı alanlar bozulmaz: `memberships.decided_by`, `announcements.author_id` ve `event_registrations.attendance_marked_by` aynı kimliği göstermeye devam eder. Bu alanların kullanıldığı yanıtlarda ad olarak "Silinmiş kullanıcı" döner; e-posta ya da başka kişisel bilgi zaten dönmüyordu.
 - Kullanıcının kendi kayıtları: bekleyen başvuruları geri çekilir, üyelikleri `LEFT` olur, gelecekteki etkinlik kayıtları `CANCELLED` olur, bildirimleri silinir. **Karar (24 Aralık 2026, KAN-40):** bütün üyelik satırlarındaki `application_answers` boşaltılır (`[]`); cevapta kişiyi tanıtan bilgi olabilir. Geçmiş etkinliklerdeki kayıt ve katılım satırları sayıları bozmamak için kalır; ad olarak "Silinmiş kullanıcı" görünür.
 - Bir topluluğun **son yöneticisi** olan kullanıcı hesabını silemez (`LAST_ADMIN_CANNOT_LEAVE`); önce platform yöneticisi başka bir yönetici atar.
+
+Saklama süreleri (**karar, 26 Aralık 2026, KAN-40**; temizlik işi henüz yazılmadı):
+
+| Veri | Süre dolunca |
+|---|---|
+| Karara bağlanan başvurunun cevapları | Karardan 6 ay sonra `application_answers` boşaltılır (`[]`); üyelik sürse de |
+| Karara bağlanmayan başvuru (`PENDING`) | Başvuru tarihinden 6 ay sonra satır silinir |
+| Reddedilen başvuru (`REJECTED`) | Karardan 6 ay sonra satır silinir |
+| Biten üyelik (`LEFT`) | Ayrıldıktan 1 yıl sonra satır silinir |
+| Etkinlik kaydı | Etkinlikten 1 yıl sonra `event_registrations.user_id` boşaltılır, satır sayılar için kalır. Alan boş olabilir hâle getirilir (migration); kayıt listesi `leftJoin` kullanır |
+| Bildirim | 1 yıl sonra satır silinir |
 
 ### 7.4 `communities` · P0 · US-02, US-03
 
@@ -1247,7 +1258,7 @@ Karara bağlanan maddelerde son sütun **Karar** ile başlar. Madde numaraları 
 | 7 | Topluluk yöneticisi başka üyeyi yönetici yapabilir mi | Proje yürütücüleri | **Karar (11 Aralık 2026):** Evet. **Ayrıntı (13 Aralık 2026):** yöneticilerin izinleri ayrıdır; yönetici kendisinde olan izinleri başka yöneticiye verebilir, başka yöneticinin yöneticiliğini alamaz. Ayrıntılar 3.4 ve 13.1'de |
 | 8 | Canlıda e-postalar hangi servisle ve hangi gönderen adresiyle gidecek (alan adı gerekir) | Backend + yürütücüler | **Karar (13 Aralık 2026):** Ücretsiz bir e-posta servisi kurulacak (ör. Brevo ya da Resend). Kod SMTP ile sağlayıcıdan bağımsız; hangi servis ve hangi alan adı olacağı yayından önce netleşecek |
 | 9 | Görsel yükleme: sunucu diski mi, harici depolama mı | Backend + yürütücüler | v1'de görselsiz; P1 |
-| 10 | Telefon zorunlu mu | Proje yürütücüleri | İsteğe bağlı |
+| 10 | Telefon zorunlu mu | Proje yürütücüleri | **Karar (26 Aralık 2026, KAN-40):** kullanıcının telefonu ve şehri hiç toplanmaz; iki alan ayrı bir PR ile kaldırılır |
 | 11 | Kayıtta e-posta doğrulaması olacak mı | Proje yürütücüleri + backend | **Karar (11 Aralık 2026):** Evet. **Ayrıntı (13 Aralık 2026):** doğrulanmamış kullanıcı başvuru ve etkinlik kaydı yapamaz. Ayrıntılar 13.1'de |
 | 12 | Etkinlik kaydında "kaydın alındı" e-postası gidecek mi | Proje yürütücüleri | v1'de yok; yalnızca PRD'deki dört durum |
 | 13 | Tarayıcı API'ye ileride doğrudan (Next.js olmadan, farklı alan adından) bağlanacak mı | Backend + yürütücüler | Hayır; frontend API'ye Next.js üzerinden gidiyor, cookie ve CSRF koruması buna göre tasarlandı (bkz. 7.2.2). Değişirse CSRF token'ı eklenmesi gerekir |

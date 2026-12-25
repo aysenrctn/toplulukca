@@ -1,7 +1,7 @@
 # KVKK aydınlatma metni (taslak)
 
 > **Durum: taslak, yayımlanmaz.** Hukuki görüş değildir; yayından önce KVKK bilen birine kontrol ettirilir (KAN-40).
-> `[köşeli parantez]` içindeki yerler henüz karara bağlanmadı. Metin 24 Aralık 2026'daki `main` koduna göre yazıldı.
+> `[köşeli parantez]` içindeki yerler henüz karara bağlanmadı. Metin 26 Aralık 2026'daki `main` koduna göre yazıldı.
 
 Bu dosya iki bölümdür: önce sitede yayımlanacak metin, sonra ekip için açık kararlar ve veri envanteri.
 
@@ -46,6 +46,7 @@ Verilerini siteyi kullanırken doldurduğun formlardan ve sitedeki işlemlerinde
 #### Verini kimler görüyor?
 
 - **Topluluğun üyelikten sorumlu yöneticileri:** adını, başvuru cevaplarını, başvuru ve üyelik tarihlerini görür.
+- **Topluluğa yönetici ekleyebilen yöneticiler:** üyelerin adını, topluluktaki rolünü ve katılma tarihini görür. Başvuruları ve cevapları görmez.
 - **Topluluğun etkinlikten sorumlu yöneticileri:** etkinliğe kayıt olanların adını, kayıt zamanını ve katılım durumunu görür.
 - **Topluluğun bütün yöneticileri ve platform yöneticileri:** topluluğun yöneticilerinin adını ve izinlerini görür.
 - **Diğer üyeler ve ziyaretçiler:** üye ve katılımcı listelerini göremez.
@@ -65,12 +66,13 @@ Sorumlu yöneticiler üye, başvuru ve katılım listelerini dosya olarak indire
 #### Verini ne kadar saklıyoruz?
 
 - **Hesap bilgilerin:** hesabın açık olduğu sürece.
-- **Başvuru cevapların:** başvurun sonuçlandıktan [6 ay] sonra silinir. Üye olman ya da topluluktan ayrılman bunu değiştirmez.
-- **Reddedilen başvurunun kaydı:** [6 ay].
+- **Başvuru cevapların:** başvurun sonuçlandıktan 6 ay sonra silinir. Üye olman ya da topluluktan ayrılman bunu değiştirmez.
+- **Sonuçlanmayan başvurun:** başvurduğun tarihten 6 ay sonra cevaplarıyla birlikte silinir. İstersen yeniden başvurabilirsin.
+- **Reddedilen başvurunun kaydı:** karardan 6 ay sonra silinir.
 - **Geri çektiğin başvuru:** cevaplarıyla birlikte hemen silinir.
-- **Üyelik kaydın:** üyeliğin sürdükçe, ayrıldıktan sonra [1 yıl].
-- **Etkinlik kaydı ve katılım bilgin:** etkinlikten sonra [1 yıl]. Sonra seninle bağı koparılır, yalnızca sayılar kalır.
-- **Bildirimlerin:** [1 yıl].
+- **Üyelik kaydın:** üyeliğin sürdükçe, ayrıldıktan sonra 1 yıl.
+- **Etkinlik kaydı ve katılım bilgin:** etkinlikten sonra 1 yıl. Sonra seninle bağı koparılır, yalnızca sayılar kalır.
+- **Bildirimlerin:** 1 yıl.
 - **Yedekler:** [30 gün].
 
 #### Çerezler
@@ -109,33 +111,39 @@ Başvurunu [iletişim e-postası] adresine yazabilirsin. En kısa sürede, en ge
 | 1 | Veri sorumlusu kim: üniversite, bir kulüp ya da projeyi yürüten kişiler | Metnin ilk zorunlu unsuru. Kişiler yazılırsa sorumluluk da onlarda olur | Üniversiteyle ve hukukçuyla konuşulsun |
 | 2 | Kulüp üyeliği özel nitelikli veri sayılır mı | Madde 6 "dernek üyeliği", din ve siyasi düşünceyi sayıyor. Öğrenci kulübü dernek olmasa da dinî ya da siyasi bir kulübe üyelik görüşü belli edebilir; o durumda madde 5 yetmez | Hukukçuya ilk sorulacak soru. Sonuca kadar pilota böyle bir kulüp alınmasın |
 | 3 | Sunucu ve e-posta servisi hangi ülkede (KAN-42) | Yurt dışıysa madde 9 uygulanır; standart sözleşme imzadan sonra 5 iş günü içinde Kurum'a bildirilir | Mümkünse ikisi de Türkiye'de |
-| 4 | Saklama süreleri | Metindeki süreler öneridir | Süreler onaylansın, sonra koda işlensin |
+| 4 | Yedekler ne kadar saklanacak (KAN-42) | Silinen veri yedekte bu süre boyunca durur | 30 gün. Diğer süreler kararlaştırıldı, aşağıda |
 | 5 | İletişim adresi ve başvuruları kimin yanıtlayacağı | 30 günlük yasal süre var | Ortak bir adres, bir asıl bir yedek sorumlu |
 | 6 | 18 yaşından küçükler kayıt olabilir mi | Metin yetişkin öğrenciye göre yazıldı | Hukukçuya sorulsun |
 | 7 | Veri Sorumluları Siciline (VERBİS) kayıt gerekiyor mu | Veri sorumlusuna göre değişir | 1. kararla birlikte sorulsun |
+
+### Verilen kararlar (26 Aralık 2026)
+
+- **Saklama süreleri:** başvuru cevapları karardan 6 ay sonra; sonuçlanmayan başvuru, başvuru tarihinden 6 ay sonra cevaplarıyla birlikte; reddedilen başvurunun kaydı karardan 6 ay sonra silinir. Biten üyelik ve bildirimler 1 yıl saklanır. Etkinlik kaydının kişiyle bağı etkinlikten 1 yıl sonra koparılır.
+- **Telefon ve şehir toplanmaz.** Kullanıcıdaki iki alan backend'den ayrı bir PR ile kaldırılacak.
 
 ### Metnin doğru olması için kodda gerekenler
 
 Bunlar yapılmadan metin söz verdiği şeyi karşılamaz.
 
 - **Hesap silme yok.** `DELETE /me` planda P1 ve yazılmadı. Yayına kadar ya yazılmalı ya da backend planının 7.3 bölümündeki adımları (cevapların silinmesi dahil) uygulayan, denenmiş bir komut hazırlanmalı.
-- **Süresi dolan veri silinmiyor.** Başvuru cevapları, reddedilen başvurular, biten üyelikler, etkinlik kayıtları, bildirimler ve kullanılmış doğrulama/sıfırlama kayıtları süresiz kalıyor. 4. karardan sonra düzenli çalışan bir temizlik işi gerekir.
-- **Başvuru listesi cevaplarla birlikte iniyor.** Karar (24 Aralık 2026): indirilen dosyada cevaplar yer almaz. Paneldeki "Başvurular" indirmesinden cevap sütunları çıkarılmalı.
+- **Süresi dolan veri silinmiyor.** Başvuru cevapları, sonuçlanmayan ve reddedilen başvurular, biten üyelikler, etkinlik kayıtları, bildirimler ve kullanılmış doğrulama/sıfırlama kayıtları süresiz kalıyor. Yukarıdaki sürelere göre düzenli çalışan bir temizlik işi gerekir.
+- **Etkinlik kaydının kişiyle bağı koparılamıyor.** `event_registrations.user_id` boş olamıyor; migration gerekir. Kayıt listesi kullanıcıya `innerJoin` ile bağlı: `leftJoin` yapılmazsa bağı koparılan satırlar listeden düşer ve toplamla tutmaz.
+- **Telefon ve şehir alanları duruyor.** Kayıt formu istemiyor ama API hâlâ kabul ediyor (`PATCH /me` ve kayıt).
 - **Kayıt formunda bağlantı yok.** Şimdilik bağlantının ekleneceğini söyleyen bir not var (#42). Bilgilendirme veri alınırken yapılmalı ve yapıldığını biz ispatlamalıyız; metnin sayfası açılınca not "Kişisel verilerini nasıl işlediğimizi oku" bağlantısına döner. Onay kutusu konmaz: bilgilendirme ile açık rıza ayrı şeylerdir.
 - **Kişi kendi verisinin tamamını göremiyor.** Başvuru cevapları ve katılım işareti kişinin kendisine hiçbir API yanıtında dönmüyor. Bilgi isteyen olursa veri elle çıkarılıp gönderilmeli.
 - **Sunucu kayıtları (log).** Uygulama IP yazmıyor ama sunucu sağlayıcısı ya da ters vekil yazabilir. KAN-42'de bakılıp metne eklenmeli.
 
 ### Metne bilerek yazılmayanlar
 
-- **Telefon ve şehir:** API'de isteğe bağlı alan olarak var, kayıt formu istemiyor ve hiçbir özellik kullanmıyor. Öneri: hiç toplanmasın, KAN-38 ekranına da konmasın. Toplanacaksa tabloya eklenir.
+- **Telefon ve şehir:** toplanmaz (karar, yukarıda). Alanlar backend'den kaldırılana kadar envanterde duruyor.
 - **Topluluk açma talebi formu:** ad, e-posta, telefon ve danışman bilgisi istiyor ama henüz bir yere kaydedilmiyor. KAN-39'da form kalırsa metne eklenir; danışmanın verisi kendisinden alınmadığı için ona ayrıca bilgi verilmesi gerekir.
 
 ### Veri envanteri
 
 | Tablo | Kişisel veri | Kim görür |
 |---|---|---|
-| `users` | Ad, e-posta, şifre özeti, telefon, şehir, doğrulama zamanı, e-posta tercihi, platform yöneticiliği | E-posta, telefon ve şehir: yalnızca kişinin kendisi. Ad: ayrıca başvuran ve üyeler için `MEMBERS`, kayıtlılar için `EVENTS` izinli yöneticiler; yöneticiler için topluluğun bütün yöneticileri ve platform yöneticisi. Şifre özeti hiç dönmez |
-| `memberships` | Topluluk, durum, rol, cevaplar, kararı veren ve zamanı | `MEMBERS` izinli yöneticiler (kararı veren hariç). Kişi yalnızca durumunu, rolünü ve başvuru tarihini görür |
+| `users` | Ad, e-posta, şifre özeti, telefon, şehir, doğrulama zamanı, e-posta tercihi, platform yöneticiliği | E-posta, telefon ve şehir: yalnızca kişinin kendisi. Ad: ayrıca başvuranlar için `MEMBERS`, üyeler için `MEMBERS` ya da `ADMINS`, kayıtlılar için `EVENTS` izinli yöneticiler; yöneticiler için topluluğun bütün yöneticileri ve platform yöneticisi. Şifre özeti hiç dönmez |
+| `memberships` | Topluluk, durum, rol, cevaplar, kararı veren ve zamanı | `MEMBERS` izinli yöneticiler (kararı veren hariç). `ADMINS` izinliler yalnızca üyelerin rolünü ve katılma tarihini görür. Kişi yalnızca durumunu, rolünü ve başvuru tarihini görür |
 | `admin_permissions` | İzin, veren kişi, zamanı | Topluluğun bütün yöneticileri, platform yöneticisi (verilme zamanı kimseye dönmez) |
 | `event_registrations` | Etkinlik, durum, kayıt zamanı, katılım, işaretleyen ve zamanı | `EVENTS` izinli yöneticiler (işaretleyen hariç). Kişi yalnızca kaydını görür |
 | `notifications` | Tür, ilgili topluluk/etkinlik, okunma, e-posta durumu | Kişinin kendisi (e-posta durumu kimseye dönmez) |
