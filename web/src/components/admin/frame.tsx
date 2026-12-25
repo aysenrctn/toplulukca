@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { COMMUNITY_REQUESTS } from "@/config/pilot";
 import { PREVIEW } from "@/config/preview";
 import type { Permission } from "@/lib/admin-types";
 import { useSession } from "../session";
@@ -263,12 +264,16 @@ export function PlatformFrame({ children }: { children: ReactNode }) {
       rail={[{ href: "/yonetim", label: "Topluluk yönetimi", icon: "users" }, platformItem(true)]}
       nav={[
         { href: "/platform", label: "Topluluklar", icon: "grid" },
-        {
-          href: "/platform/talepler",
-          label: "Açılma talepleri",
-          icon: "inbox",
-          count: requests.filter((r) => r.status === "PENDING").length,
-        },
+        ...(COMMUNITY_REQUESTS
+          ? [
+              {
+                href: "/platform/talepler",
+                label: "Açılma talepleri",
+                icon: "inbox" as const,
+                count: requests.filter((r) => r.status === "PENDING").length,
+              },
+            ]
+          : []),
         { href: "/platform/yeni", label: "Topluluk aç", icon: "plus" },
       ]}
     >
