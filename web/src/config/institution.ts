@@ -12,7 +12,7 @@ export const institution = {
   /** Kampüsün ili; topluluk açarken seçili gelir */
   city: "Balıkesir" satisfies City as City,
   /** Projenin ortak e-postası; topluluk açtırmak isteyenler buraya yazar. Boşsa sitede "yakında" yazar, yayından önce doldurulmalı. */
-  contactEmail: "",
+  contactEmail: "toplulukca.iletisim@gmail.com",
 };
 
 export const siteTitle = `Toplulukça · ${institution.shortName} toplulukları`;
