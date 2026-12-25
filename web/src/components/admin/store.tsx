@@ -1,41 +1,77 @@
 "use client";
 
-import { useParams } from "next/navigation";
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { ManagedCommunity, OpeningRequest, Permission, PlatformCommunity } from "@/lib/admin-types";
+import type { ManagedCommunity, OpeningRequest, PanelCommunity, Permission, PlatformCommunity } from "@/lib/admin-types";
+import { loadOverview, type OverviewResponse } from "@/lib/manage";
+import { useLoad, type Load } from "@/lib/use-load";
+
+/* Kişinin yönettiği topluluklar: gerçek panelde sunucudan (live.tsx), tasarım incelemesinde örnek veriden */
+export const ManagedContext = createContext<PanelCommunity[]>([]);
+export const useManaged = () => useContext(ManagedContext);
 
 /*
-  Panellerin durumu. Örnek: işlemler yalnızca burada değişir, sayfa yenilenince başa döner (çerçevede yazar).
-  API bağlanınca her işlem kendi isteğini atacak, bu dosya kalkacak.
+  Örnek panelin durumu (config/preview.ts): işlemler yalnızca burada değişir, sayfa yenilenince başa döner.
+  Gerçek panelde boştur; bağlanan bölüm kendi isteğini atar.
 */
-type ManageState = {
+type SampleState = {
   all: ManagedCommunity[];
   update: (slug: string, change: (c: ManagedCommunity) => Partial<ManagedCommunity>) => void;
 };
-const ManageContext = createContext<ManageState | null>(null);
+const SampleContext = createContext<SampleState | null>(null);
 
-export function ManageProvider({ initial, children }: { initial: ManagedCommunity[]; children: ReactNode }) {
+export function SampleManageProvider({ initial, children }: { initial: ManagedCommunity[]; children: ReactNode }) {
   const [all, setAll] = useState(initial);
-  const update: ManageState["update"] = (slug, change) =>
+  const update: SampleState["update"] = (slug, change) =>
     setAll((list) => list.map((c) => (c.slug === slug ? { ...c, ...change(c) } : c)));
-  return <ManageContext value={{ all, update }}>{children}</ManageContext>;
+  return (
+    <SampleContext value={{ all, update }}>
+      <ManagedContext value={all}>{children}</ManagedContext>
+    </SampleContext>
+  );
 }
 
-export function useManaged() {
-  return useContext(ManageContext)!.all;
+/*
+  Panelin topluluğu; /yonetim/[slug] düzeni adresten okuyup verir. Bileşenler useParams kullanmaz:
+  Next ayrılınan sayfayı gizli tutar ve orada useParams yeni sayfanınkini döner, topluluk bulunamaz.
+*/
+const SlugContext = createContext<string | null>(null);
+export const useSlug = () => useContext(SlugContext)!;
+
+export function CommunityScope({ slug, children }: { slug: string; children: ReactNode }) {
+  return <SlugContext value={slug}>{children}</SlugContext>;
 }
 
-/* Adresteki topluluk. Veri her zaman adresin gösterdiği topluluğundur (US-11). */
+/* Paneldeki topluluk. Veri her zaman adresin gösterdiği topluluğundur (US-11). */
+export function usePanel() {
+  const slug = useSlug();
+  const community = useManaged().find((c) => c.slug === slug)!;
+  return { community, base: `/yonetim/${slug}`, can: (p: Permission) => community.permissions.includes(p) };
+}
+
+/* Örnek panelde topluluğun bütün verisi; gerçek panelde kullanılmaz */
 export function useCommunity() {
-  const { all, update } = useContext(ManageContext)!;
-  const { slug } = useParams<{ slug: string }>();
-  const community = all.find((c) => c.slug === slug)!;
+  const { all, update } = useContext(SampleContext)!;
+  const panel = usePanel();
+  const slug = panel.community.slug;
   return {
-    community,
-    base: `/yonetim/${slug}`,
-    can: (p: Permission) => community.permissions.includes(p),
+    ...panel,
+    community: all.find((c) => c.slug === slug)!,
     update: (change: Parameters<typeof update>[1]) => update(slug, change),
   };
+}
+
+/* Panel özeti (GET /manage/:slug/overview): menüdeki bekleyen sayısı ve Özet sayfası aynı yanıtı kullanır */
+const OverviewContext = createContext<Load<OverviewResponse> | null>(null);
+export const useOverview = () => useContext(OverviewContext)!;
+
+export function OverviewProvider({ children }: { children: (pending: number | undefined) => ReactNode }) {
+  const slug = useSlug();
+  const sample = useContext(SampleContext)?.all.find((c) => c.slug === slug);
+  const overview = useLoad(sample ? null : slug, loadOverview);
+  const pending = sample
+    ? sample.applications.filter((a) => a.status === "PENDING").length
+    : overview.data?.applications?.pendingCount;
+  return <OverviewContext value={overview}>{children(pending)}</OverviewContext>;
 }
 
 type PlatformState = {

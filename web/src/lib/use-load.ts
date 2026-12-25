@@ -51,8 +51,9 @@ export function useLoad<T>(key: string | null, load: (key: string, signal?: Abor
   }, [key, load]);
 
   const update = useCallback(
-    (change: (data: T) => T) => setState((s) => (s && "data" in s ? { ...s, data: change(s.data) } : s)),
-    [],
+    // Bu sırada başka bir kayda geçildiyse onun verisi değiştirilmez.
+    (change: (data: T) => T) => setState((s) => (s?.key === key && "data" in s ? { ...s, data: change(s.data) } : s)),
+    [key],
   );
 
   const current = state?.key === key ? state : null;

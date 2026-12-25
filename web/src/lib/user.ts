@@ -6,6 +6,7 @@ export type UserResponse = {
   email: string;
   emailVerified: boolean;
   fullName: string;
+  isPlatformAdmin: boolean;
 };
 
 /** Ad soyadın baş harfleri: ilk ve son kelime, Türkçe büyük harfle */
@@ -20,4 +21,5 @@ export const toCurrentUser = (u: UserResponse): CurrentUser => ({
   initials: initialsOf(u.fullName),
   email: u.email,
   emailVerified: u.emailVerified,
+  platformAdmin: u.isPlatformAdmin,
 });

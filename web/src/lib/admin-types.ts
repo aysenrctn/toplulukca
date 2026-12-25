@@ -69,13 +69,20 @@ export type CommunityPage = {
   meetingFrequency: string;
 };
 
-export type ManagedCommunity = {
+/** Oturumdaki kişinin yönettiği topluluk ve oradaki izinleri (/me/managed-communities) */
+export type PanelCommunity = {
   slug: string;
   name: string;
   short: string;
-  /** Oturumdaki kişinin bu topluluktaki üyelik kimliği ve izinleri (/me/managed-communities) */
-  me: string;
   permissions: Permission[];
+  /** Pasif topluluğun sayfası açılmaz ama paneli açılır */
+  inactive?: boolean;
+};
+
+/** Örnek veri: topluluğun panelde görünen her şeyi. Bölümler bağlandıkça kalkacak. */
+export type ManagedCommunity = PanelCommunity & {
+  /** Oturumdaki kişinin bu topluluktaki üyelik kimliği */
+  me: string;
   page: CommunityPage;
   questions: { id: string; text: string }[];
   applications: Application[];

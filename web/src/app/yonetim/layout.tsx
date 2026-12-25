@@ -1,8 +1,10 @@
-import { ManageProvider } from "@/components/admin/store";
+import { LiveManageProvider } from "@/components/admin/live";
+import { SampleManageProvider } from "@/components/admin/store";
+import { PREVIEW } from "@/config/preview";
 import { managedCommunities } from "@/mocks/admin";
 
-// API gelince GET /me/managed-communities: yalnızca oturumdaki kişinin yönettiği topluluklar, izinleriyle.
-// Kişiye özel olduğu için o zaman statik üretilmemeli.
+// Topluluklar tarayıcıda oturumla okunur (GET /me/managed-communities); örnek veri yalnızca tasarım incelemesinde gider.
 export default function ManageLayout({ children }: LayoutProps<"/yonetim">) {
-  return <ManageProvider initial={managedCommunities}>{children}</ManageProvider>;
+  if (!PREVIEW) return <LiveManageProvider>{children}</LiveManageProvider>;
+  return <SampleManageProvider initial={managedCommunities}>{children}</SampleManageProvider>;
 }

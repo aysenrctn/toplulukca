@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { PREVIEW } from "@/config/preview";
 import { errorText } from "@/lib/api-errors";
 import { formatDate } from "@/lib/format";
+import { loadManaged } from "@/lib/manage";
 import type { CurrentUser, Notification } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { useEscape, useSession } from "./session";
 import { ClubMark, Icon, cx } from "./ui";
 
@@ -196,20 +199,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
             >
               Bildirim ayarları
             </Link>
-            {/* Örnek oturum iki role de sahiptir; API gelince yalnızca yetkisi olana gösterilir */}
-            {[
-              { href: "/yonetim", label: "Topluluk yönetimi" },
-              { href: "/platform", label: "Platform yönetimi" },
-            ].map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                onClick={close}
-                className="flex rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-soft"
-              >
-                {l.label}
-              </Link>
-            ))}
+            <PanelLinks user={user} close={close} />
             <button
               type="button"
               onClick={leaving ? undefined : () => leave(close)}
@@ -227,4 +217,25 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
       )}
     </Popover>
   );
+}
+
+/* Panel bağlantıları yalnızca yetkisi olana gösterilir; menü açılınca okunur. Örnek oturum iki role de sahiptir. */
+function PanelLinks({ user, close }: { user: CurrentUser; close: () => void }) {
+  const { data, error } = useLoad(PREVIEW ? null : user.email, loadManaged);
+  // Okunamadıysa bağlantı saklanmaz: panel nedenini söyler ve yeniden dener.
+  const manages = PREVIEW || !!error || !!data?.length;
+  const links = [
+    ...(manages ? [{ href: "/yonetim", label: "Topluluk yönetimi" }] : []),
+    ...(PREVIEW || user.platformAdmin ? [{ href: "/platform", label: "Platform yönetimi" }] : []),
+  ];
+  return links.map((l) => (
+    <Link
+      key={l.href}
+      href={l.href}
+      onClick={close}
+      className="flex rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-soft"
+    >
+      {l.label}
+    </Link>
+  ));
 }

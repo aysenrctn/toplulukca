@@ -6,8 +6,11 @@ export const PERMISSIONS: { key: Permission; label: string; does: string }[] = [
   { key: "EVENTS", label: "Etkinlikler", does: "Etkinlik açar, kayıtları görür, yoklama alır" },
   { key: "ANNOUNCEMENTS", label: "Duyurular", does: "Duyuru yazar ve yayından kaldırır" },
   { key: "COMMUNITY", label: "Topluluk sayfası", does: "Sayfa bilgilerini ve başvuru sorularını değiştirir" },
-  { key: "ADMINS", label: "Yöneticiler", does: "Yönetici yapar, izin verir" },
+  { key: "ADMINS", label: "Yöneticiler", does: "Yönetici yapar, izin verir, üye listesini görür" },
 ];
+
+/** Üye listesi: yönetici ekleyen de üyeyi bu listeden seçer (plan 3.4) */
+export const MEMBER_LIST: Permission[] = ["MEMBERS", "ADMINS"];
 
 /*
   Son yönetici kuralı (plan 3.4). Backend reddeder; arayüz düğmeye basılmadan nedenini ve ne yapılacağını söyler.
