@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelWarning, eventPhase, splitByDate } from "./events";
+import { cancelWarning, eventPhase, splitByDate, timeRange } from "./events";
 
 const TODAY = "2026-12-10";
 
@@ -26,9 +26,8 @@ describe("eventPhase", () => {
 
 describe("cancelWarning", () => {
   it("son kayıt günü geçtiyse yeniden kayıt olunamayacağını, geçmediyse kontenjanı söyler", () => {
-    expect(cancelWarning({ date: "2026-12-16", registrationDeadline: "2026-12-09" }, TODAY)).toMatch(/^Kayıtlar kapandı/);
-    expect(cancelWarning({ date: "2026-12-16", registrationDeadline: TODAY }, TODAY)).toMatch(/Kontenjan dolarsa/);
-    expect(cancelWarning({ date: "2026-12-16" }, TODAY)).toMatch(/Kontenjan dolarsa/);
+    expect(cancelWarning(true)).toMatch(/^Kayıtlar kapandı/);
+    expect(cancelWarning(false)).toMatch(/Kontenjan dolarsa/);
   });
 });
 
@@ -42,5 +41,12 @@ describe("splitByDate", () => {
     );
     expect(upcoming).toEqual([e(TODAY, "09:00"), e(TODAY, "16:00"), e("2026-12-17")]);
     expect(past).toEqual([e("2026-12-09"), e("2026-11-26")]);
+  });
+});
+
+describe("timeRange", () => {
+  it("başka gün biten etkinlikte bitiş günü de yazılır", () => {
+    expect(timeRange({ start: "15:30", end: "17:30" })).toBe("15:30-17:30");
+    expect(timeRange({ start: "22:00", end: "02:00", endDate: "2026-12-11" })).toBe("22:00-11 Aralık 02:00");
   });
 });

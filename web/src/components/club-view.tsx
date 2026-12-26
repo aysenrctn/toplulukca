@@ -186,7 +186,7 @@ export function ClubView({
                               {e.title}
                             </Link>
                           </span>
-                          {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <span className="text-muted">{e.registered} kişi kayıtlıydı</span>}
+                          {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <Pill>Sona erdi</Pill>}
                         </li>
                       ))}
                     </ul>

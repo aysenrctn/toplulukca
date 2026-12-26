@@ -1,9 +1,3 @@
-import type { Event } from "./types";
-
-export function spotsLeft(e: Event) {
-  return e.capacity ? Math.max(e.capacity - e.registered, 0) : undefined;
-}
-
 // Tarih yardımcıları: saat dilimi kaymasın diye ISO tarihini elle ayırıyoruz.
 const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const MONTHS_SHORT = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];

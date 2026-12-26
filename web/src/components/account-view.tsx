@@ -2,25 +2,28 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AskFirst } from "./ask-first";
 import { MembersArea } from "./login-first";
 import { LoadError } from "./load-state";
 import { useSession } from "./session";
-import { ButtonLink, ClubMark, DateLeaf, Icon, MembershipPill, Pill, Skeleton, buttonClass, cx } from "./ui";
-import { ActionError, useAction } from "./use-action";
+import { ButtonLink, ClubMark, DateLeaf, Icon, MembershipPill, Pill, Skeleton, cx } from "./ui";
 import { WaveHero } from "./wave";
 import { isApiError } from "@/lib/api-errors";
 import { loadMyMemberships, withdrawApplication } from "@/lib/communities";
-import type { Club, Event, MyMembership } from "@/lib/types";
+import type { MyMembership, MyRegistration } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
-import { cancelWarning, splitByDate } from "@/lib/events";
+import { cancelRegistration, loadMyRegistrations, type MyRegistrations } from "@/lib/event-api";
+import { cancelWarning, timeRange } from "@/lib/events";
 import { dayOf, formatDate, sentOn } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
 
-type Registration = Pick<
-  Event,
-  "slug" | "title" | "date" | "start" | "end" | "place" | "cancelled" | "registrationDeadline"
-> & {
-  club: Pick<Club, "short" | "initials" | "tint">;
+type Registrations = {
+  /** Okunana kadar boş */
+  lists?: MyRegistrations;
+  error?: unknown;
+  retry: () => void;
+  /** Sonucu anlatan cümleyi döner; başarısızsa ApiError fırlatır */
+  cancel: (item: MyRegistration) => Promise<string>;
 };
 
 type Memberships = {
@@ -34,10 +37,11 @@ type Memberships = {
 
 /*
   Hesabım: öğrencinin kayıtları, başvuruları ve toplulukları tek sayfada.
-  Başvurular ve üyelikler tarayıcıda oturumla okunur (GET /me/memberships); kişiye özel veri statik HTML'e girmez.
+  Başvurular ve üyelikler tarayıcıda oturumla okunur (GET /me/memberships),
+  etkinlik kayıtları da (GET /me/registrations); kişiye özel veri statik HTML'e girmez.
   `sample` yalnızca tasarım incelemesinde verilir (config/preview.ts): iptal ve geri çekme sunucuya gitmez.
 */
-export function AccountView({ sample }: { sample?: { registrations: Registration[]; memberships: MyMembership[] } }) {
+export function AccountView({ sample }: { sample?: { registrations: MyRegistrations; memberships: MyMembership[] } }) {
   const { user } = useSession();
   return (
     <main>
@@ -64,7 +68,7 @@ export function AccountView({ sample }: { sample?: { registrations: Registration
             sample ? (
               <SampleAccount
                 key={String(emailVerified)}
-                registrations={emailVerified ? sample.registrations : []}
+                registrations={emailVerified ? sample.registrations : { upcoming: [], past: [] }}
                 memberships={emailVerified ? sample.memberships : []}
               />
             ) : (
@@ -80,6 +84,7 @@ export function AccountView({ sample }: { sample?: { registrations: Registration
 /* `owner`: başka hesapla girilince önceki kişinin listesi gösterilmez */
 function LiveAccount({ owner }: { owner: string }) {
   const { data, error, retry, reload, update } = useLoad(owner, loadMyMemberships);
+  const regs = useLoad(owner, loadMyRegistrations);
   const withdraw = async ({ slug, short }: MyMembership) => {
     let gone = false;
     try {
@@ -93,16 +98,36 @@ function LiveAccount({ owner }: { owner: string }) {
     await reload().catch(() => update((all) => all.filter((m) => m.slug !== slug)));
     return gone ? `${short} başvurun artık beklemiyor. Listeyi güncelledik.` : `${short} başvurunu geri çektin.`;
   };
-  return <Account today={dayOf(new Date())} memberships={{ list: data, error, retry, withdraw }} />;
+  const cancel = async ({ slug, title }: MyRegistration) => {
+    const result = await cancelRegistration(slug, regs.reload, () =>
+      regs.update((r) => ({ ...r, upcoming: r.upcoming.filter((x) => x.slug !== slug) })),
+    );
+    return result === "cancelled"
+      ? `${title} kaydını iptal ettin.`
+      : `${title} kaydın iptal edilemedi: etkinlik bu arada başlamış ya da iptal edilmiş. Listeyi güncelledik.`;
+  };
+  return (
+    <Account
+      today={dayOf(new Date())}
+      registrations={{ lists: regs.data, error: regs.error, retry: regs.retry, cancel }}
+      memberships={{ list: data, error, retry, withdraw }}
+    />
+  );
 }
 
-function SampleAccount({ registrations, memberships }: { registrations: Registration[]; memberships: MyMembership[] }) {
+function SampleAccount({ registrations, memberships }: { registrations: MyRegistrations; memberships: MyMembership[] }) {
   const [list, setList] = useState(memberships);
+  const [lists, setLists] = useState(registrations);
   const withdraw = async (item: MyMembership) => {
     setList((all) => all.filter((m) => m.slug !== item.slug));
     return `${item.short} başvurun bu sayfada geri çekildi. Önizleme: sunucuya gönderilmedi.`;
   };
-  return <Account today={TODAY} registrations={registrations} memberships={{ list, retry: () => {}, withdraw }} />;
+  const cancel = async (item: MyRegistration) => {
+    setLists((r) => ({ ...r, upcoming: r.upcoming.filter((x) => x.slug !== item.slug) }));
+    return `${item.title} kaydın bu sayfada kaldırıldı. Önizleme: sunucuya gönderilmedi.`;
+  };
+  const retry = () => {};
+  return <Account today={TODAY} registrations={{ lists, retry, cancel }} memberships={{ list, retry, withdraw }} />;
 }
 
 function Account({
@@ -111,11 +136,9 @@ function Account({
   memberships,
 }: {
   today: string;
-  /** Yoksa etkinlik kayıtları henüz sunucuya bağlı değildir (KAN-37) */
-  registrations?: Registration[];
+  registrations: Registrations;
   memberships: Memberships;
 }) {
-  const [regs, setRegs] = useState(registrations ?? []);
   const items = memberships.list ?? [];
   const [notice, setNotice] = useState("");
   const noticeBox = useRef<HTMLParagraphElement>(null);
@@ -123,8 +146,10 @@ function Account({
   useEffect(() => {
     if (notice) noticeBox.current?.focus();
   }, [notice]);
+  // Next önceki sayfayı gizli tutar; dönünce eski sonuç yeniden görünmesin.
+  useEffect(() => () => setNotice(""), []);
 
-  const { upcoming, past } = splitByDate(regs, today);
+  const { upcoming, past } = registrations.lists ?? { upcoming: [], past: [] };
   const applications = items.filter((m) => m.membership === "pending" || m.membership === "rejected");
   const joined = items.filter((m) => m.membership === "member" || m.membership === "admin");
 
@@ -138,20 +163,20 @@ function Account({
       <div className="grid gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-12">
           <Section title="Yaklaşan etkinliklerin">
-            {!registrations ? (
-              <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-ink-2">
-                Önizleme: etkinlik kayıtların henüz bu sayfaya bağlanmadı.
-              </p>
+            {registrations.error ? (
+              <LoadError title="Etkinlik kayıtların yüklenemedi" error={registrations.error} onRetry={registrations.retry} />
+            ) : !registrations.lists ? (
+              <div role="status" aria-label="Etkinlik kayıtların yükleniyor">
+                <Skeleton className="h-28 w-full rounded-2xl" />
+              </div>
             ) : upcoming.length ? (
               <List>
                 {upcoming.map((e) => (
                   <RegistrationRow
                     key={e.slug}
                     event={e}
-                    onCancel={() => {
-                      setRegs((all) => all.filter((x) => x.slug !== e.slug));
-                      setNotice(`${e.title} kaydın bu sayfada kaldırıldı. Önizleme: sunucuya gönderilmedi.`);
-                    }}
+                    today={today}
+                    onCancel={async () => setNotice(await registrations.cancel(e))}
                   />
                 ))}
               </List>
@@ -182,7 +207,7 @@ function Account({
             <Section title="Geçmiş etkinliklerin">
               <List>
                 {past.map((e) => (
-                  <RegistrationRow key={e.slug} event={e} past />
+                  <RegistrationRow key={e.slug} event={e} today={today} past />
                 ))}
               </List>
             </Section>
@@ -228,33 +253,54 @@ function Account({
   );
 }
 
-function RegistrationRow({ event: e, past, onCancel }: { event: Registration; past?: boolean; onCancel?: () => void }) {
+function RegistrationRow({
+  event: e,
+  today,
+  past,
+  onCancel,
+}: {
+  event: MyRegistration;
+  today: string;
+  past?: boolean;
+  onCancel?: () => Promise<void>;
+}) {
+  const place = e.online ? "çevrim içi" : e.place;
   return (
     <li className="flex items-start gap-4 p-4 sm:p-5">
       <DateLeaf iso={e.date} muted={past || e.cancelled} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <h3 className="min-w-0 text-lg leading-snug font-semibold">
-            <Link
-              href={`/e/${e.slug}`}
-              className={cx("transition-colors hover:text-berry", e.cancelled && "text-muted line-through")}
-            >
-              {e.title}
-            </Link>
+          <h3 className={cx("min-w-0 text-lg leading-snug font-semibold break-words", e.cancelled && "text-muted line-through")}>
+            {e.inactive ? (
+              e.title
+            ) : (
+              <Link href={`/e/${e.slug}`} className="transition-colors hover:text-berry">
+                {e.title}
+              </Link>
+            )}
           </h3>
-          {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : past ? <Pill>Sona erdi</Pill> : <Pill tone="ok">Kayıtlısın</Pill>}
+          {e.cancelled ? (
+            <Pill tone="no">İptal edildi</Pill>
+          ) : past ? (
+            <Pill>Sona erdi</Pill>
+          ) : (
+            <Pill tone="ok">{e.started ? "Şu an sürüyor" : "Kayıtlısın"}</Pill>
+          )}
         </div>
-        <p className="mt-1 text-sm text-ink-2">
-          {e.date === TODAY ? "Bugün" : formatDate(e.date).weekday} {e.start}-{e.end}
-          {!past && !e.cancelled && e.place && `, ${e.place}`}
+        <p className="mt-1 text-sm break-words text-ink-2">
+          {e.date === today ? "Bugün" : formatDate(e.date).weekday} {timeRange(e)}
+          {!past && !e.cancelled && place && `, ${place}`}
         </p>
-        <p className="mt-0.5 text-sm text-muted">{e.club.short}</p>
-        {onCancel && !e.cancelled && (
+        <p className="mt-0.5 text-sm text-muted">
+          {e.club.short}
+          {e.inactive && " (topluluk şu anda pasif, sayfası kapalı)"}
+        </p>
+        {onCancel && !e.cancelled && !e.started && (
           <AskFirst
             action="Kaydımı iptal et"
             about={e.title}
             question="Kaydın iptal edilsin mi?"
-            detail={cancelWarning(e, TODAY)}
+            detail={cancelWarning(Boolean(e.closed))}
             onYes={onCancel}
           />
         )}
@@ -327,67 +373,6 @@ function ApplicationRow({
         )}
       </div>
     </li>
-  );
-}
-
-/* Altı çizili işlem ve yerinde onayı; vazgeçince odak işleme döner */
-function AskFirst({
-  action,
-  about,
-  question,
-  detail,
-  onYes,
-}: {
-  action: string;
-  about: string;
-  question: string;
-  detail: string;
-  onYes: () => void | Promise<void>;
-}) {
-  const { busy, error, start, clearError } = useAction(async () => onYes());
-  const [asking, setAsking] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  const refocus = useRef(false);
-  useEffect(() => {
-    if (!asking && refocus.current) opener.current?.focus();
-    refocus.current = false;
-  }, [asking]);
-
-  if (!asking)
-    return (
-      <button
-        ref={opener}
-        type="button"
-        onClick={() => setAsking(true)}
-        className="mt-1 -mb-2 h-11 text-sm font-medium text-ink-2 underline underline-offset-2 transition-colors hover:text-ink"
-      >
-        {action}
-        <span className="sr-only">: {about}</span>
-      </button>
-    );
-  return (
-    <div role="group" aria-label={`${question} ${about}`} className="mt-4 border-t border-line-2 pt-4">
-      <p className="font-semibold">{question}</p>
-      <p className="mt-1 text-sm text-ink-2">{detail}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={start} aria-disabled={busy} aria-busy={busy} className={buttonClass("dark")}>
-          {busy ? "Gönderiliyor…" : action}
-        </button>
-        <button
-          type="button"
-          autoFocus
-          onClick={() => {
-            refocus.current = true;
-            clearError();
-            setAsking(false);
-          }}
-          className={buttonClass("ghost")}
-        >
-          Vazgeç
-        </button>
-      </div>
-      <ActionError error={error} />
-    </div>
   );
 }
 

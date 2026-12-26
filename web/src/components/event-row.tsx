@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useSession } from "./session";
-import { ClubMark, EventPill, Icon, Pill, buttonClass, cx } from "./ui";
+import { ClubMark, EventPill, FEW_LEFT, Icon, Pill, buttonClass, cx } from "./ui";
 import type { Club, Event } from "@/lib/types";
 import { eventPhase } from "@/lib/events";
-import { spotsLeft } from "@/lib/format";
 import { TODAY } from "@/mocks/today";
 
 function duration(e: Event) {
@@ -22,10 +21,9 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
   // Konum üye olmayana sunucudan hiç gelmez (place yok); ziyaretçi önizlemesinde de gizlenir.
   const placeVisible =
     event.place !== undefined && (!event.membersOnly || (loggedIn && (club.membership === "member" || club.membership === "admin")));
-  const left = spotsLeft(event);
   const phase = eventPhase(event, TODAY);
   const past = event.date < TODAY;
-  const canRegister = phase === "open" && event.registration === "none" && left !== 0;
+  const canRegister = phase === "open" && event.registration === "none" && event.left !== 0;
   const pill =
     phase === "past" ? (
       <Pill>Sona erdi</Pill>
@@ -74,13 +72,11 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
             <Icon name="pin" />
             {placeVisible ? event.place : "Konum üyelere açık"}
           </span>
-          {event.capacity && !event.cancelled && (
-            <span className="inline-flex items-center gap-1.5">
+          {/* Az yer kaldıysa rozet söyler */}
+          {canRegister && event.left !== undefined && event.left > FEW_LEFT && (
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Icon name="users" />
-              <span className="tabular-nums">
-                {event.registered}/{event.capacity}
-              </span>
-              <span className="sr-only"> kişi kayıtlı</span>
+              {event.left} yer kaldı
             </span>
           )}
         </p>
