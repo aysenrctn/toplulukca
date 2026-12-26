@@ -1,16 +1,23 @@
 import { Suspense } from "react";
-import { PlatformFrame } from "@/components/admin/frame";
+import { PlatformFrame, SamplePlatformFrame } from "@/components/admin/frame";
 import { PlatformProvider } from "@/components/admin/store";
 import { COMMUNITY_REQUESTS } from "@/config/pilot";
+import { PREVIEW } from "@/config/preview";
 import { openingRequests, platformCommunities } from "@/mocks/admin";
 
-// API gelince yalnızca is_platform_admin olan kullanıcıya açılır.
+// Yalnızca platform yöneticisine açılır. Veri tarayıcıda oturumla okunur; örnek veri yalnızca tasarım incelemesinde gider.
 export default function PlatformLayout({ children }: LayoutProps<"/platform">) {
-  return (
-    <PlatformProvider communities={platformCommunities} requests={COMMUNITY_REQUESTS ? openingRequests : []}>
-      {/* Çerçeve adresi okur; kimliği derlemede bilinmeyen ayrıntı sayfasında tarayıcıda çizilir */}
+  // Çerçeve adresi okur; kimliği derlemede bilinmeyen ayrıntı sayfasında tarayıcıda çizilir
+  if (!PREVIEW)
+    return (
       <Suspense>
         <PlatformFrame>{children}</PlatformFrame>
+      </Suspense>
+    );
+  return (
+    <PlatformProvider communities={platformCommunities} requests={COMMUNITY_REQUESTS ? openingRequests : []}>
+      <Suspense>
+        <SamplePlatformFrame>{children}</SamplePlatformFrame>
       </Suspense>
     </PlatformProvider>
   );
