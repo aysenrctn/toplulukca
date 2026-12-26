@@ -1,66 +1,175 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { LAST_ADMIN_TEXT, PERMISSIONS, lastAdminBlock, type LastAdminBlock } from "@/lib/admin";
-import type { Admin, Permission } from "@/lib/admin-types";
+import type { Admin, Member, Permission } from "@/lib/admin-types";
+import { isApiError, type ApiErrorCode } from "@/lib/api-errors";
+import { fullDate } from "@/lib/format";
+import {
+  changePermissions,
+  loadAdmins,
+  loadCandidates,
+  makeAdmin,
+  stepDown,
+  type AdminRoster,
+} from "@/lib/manage";
+import { useLoad } from "@/lib/use-load";
 import { cx } from "../ui";
-import { useCommunity } from "./store";
-import { Avatar, Confirm, PageHead, Panel, SelectField, Table, btn, focusFirst, td, useNotice } from "./ui";
+import { ActionError, useAction } from "../use-action";
+import { useCommunity, usePanel, useReloadManaged, useSlug } from "./store";
+import {
+  Avatar,
+  Confirm,
+  LoadFailed,
+  PageHead,
+  Panel,
+  SelectField,
+  Skeletons,
+  Table,
+  btn,
+  focusFirst,
+  td,
+  useNotice,
+} from "./ui";
 
 /*
   Yöneticiler (plan 3.4): her yönetici görür, değiştirmek ADMINS izni ister. Kurallar:
   kimse kendisinde olmayan izni veremez; izni veren geri alır, veren artık yönetici değilse ADMINS izni olan (karar #21); bütün izinleri alınan üyeliğe döner.
   Herkes kendi izinlerini ve yöneticiliğini bırakabilir (izin gerekmez); son yönetici kuralı bunu sınırlar (lastAdminBlock).
 */
-export function Admins() {
-  const { community, can, update } = useCommunity();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [notice, setNotice] = useNotice();
-  const manage = can("ADMINS");
-  const block = lastAdminBlock(community.admins, community.me);
-  const nameOf = (id: string | null) =>
-    id === null
-      ? "platform"
-      : id === community.me
-        ? "sen"
-        : (community.admins.find((a) => a.id === id)?.fullName ?? "eski yönetici");
+export function LiveAdmins() {
+  const { community } = usePanel();
+  const { slug } = community;
+  const router = useRouter();
+  const reloadManaged = useReloadManaged();
+  const { data, error, retry, reload } = useLoad(slug, loadAdmins);
 
-  const save = (admin: Admin, wanted: Permission[]) => {
+  const save: SaveAdmin = async (admin, wanted) => {
+    const self = admin.id === data?.me;
+    const isNew = !data?.admins.some((a) => a.id === admin.id);
+    try {
+      if (isNew) await makeAdmin(slug, admin.id, wanted);
+      else if (self && !wanted.length) {
+        await stepDown(slug);
+        // Panel artık bu kişiye kapalı. Pasif topluluğun sayfası da açılmaz.
+        router.replace(community.inactive ? "/hesabim" : `/k/${slug}`);
+        return;
+      } else await changePermissions(slug, admin, wanted);
+    } catch (e) {
+      // İzinler bu sırada değişmiş ya da işlem yarım kalmış olabilir: ekrandaki liste tazelenir.
+      const fresh = await reload().catch(() => null);
+      void reloadManaged().catch(() => {});
+      if (fresh && isNew && isApiError(e, "NOT_FOUND")) return `${admin.fullName} artık bu topluluğun üyesi değil.`;
+      if (fresh && isNew && isApiError(e, "MEMBERSHIP_ALREADY_ADMIN")) return `${admin.fullName} zaten yönetici yapılmış.`;
+      if (fresh && !isNew && !fresh.admins.some((a) => a.id === admin.id)) return removedText(admin);
+      throw e;
+    }
+    // İşlem oldu; liste okunamazsa hata listenin yerinde görünür.
+    const fresh = await reload().catch(retry);
+    if (self) await reloadManaged().catch(() => {});
+    // İzni kalacaktı ama listede yok: bu sırada başkası çıkarmış.
+    if (fresh && wanted.length && !fresh.admins.some((a) => a.id === admin.id)) return removedText(admin);
+  };
+
+  if (!data)
+    return (
+      <>
+        <PageHead title="Yöneticiler" />
+        {error ? <LoadFailed error={error} onRetry={retry} /> : <Skeletons label="Yöneticiler yükleniyor" />}
+      </>
+    );
+  return <AdminsView roster={data} slug={slug} Candidates={LiveCandidates} onSave={save} />;
+}
+
+const removedText = (admin: Admin) => `${admin.fullName} artık yönetici değil. Listeyi güncelledik.`;
+
+function LiveCandidates({ children }: CandidatesProps) {
+  const { data, error, retry } = useLoad(useSlug(), loadCandidates);
+  if (error) return <LoadFailed error={error} onRetry={retry} />;
+  return data ? children(data) : <Skeletons label="Üyeler yükleniyor" />;
+}
+
+/* Tasarım incelemesi: örnek veri */
+export function Admins() {
+  const { community, update } = useCommunity();
+  const { admins, me, slug } = community;
+  const save: SaveAdmin = async (admin, wanted) => {
     const kept = admin.grants.filter((g) => wanted.includes(g.permission));
     const added = wanted
       .filter((p) => !admin.grants.some((g) => g.permission === p))
-      .map((permission) => ({ permission, grantedBy: community.me }));
+      .map((permission) => ({ permission, grantedBy: me }));
     const grants = [...kept, ...added];
-    const isNew = !community.admins.some((a) => a.id === admin.id);
-    const self = admin.id === community.me;
     update((c) => ({
-      ...(self && { permissions: grants.map((g) => g.permission) }),
-      admins: isNew
+      ...(admin.id === me && { permissions: grants.map((g) => g.permission) }),
+      admins: !c.admins.some((a) => a.id === admin.id)
         ? [...c.admins, { ...admin, grants }]
         : grants.length
           ? c.admins.map((a) => (a.id === admin.id ? { ...a, grants } : a))
           : c.admins.filter((a) => a.id !== admin.id),
       members: c.members.map((m) => (m.id === admin.id ? { ...m, role: grants.length ? "ADMIN" : "MEMBER" } : m)),
     }));
+  };
+  return <AdminsView roster={{ admins, me }} slug={slug} Candidates={SampleCandidates} onSave={save} />;
+}
+
+function SampleCandidates({ children }: CandidatesProps) {
+  const { community } = useCommunity();
+  return children(
+    community.members
+      .filter((m) => m.role === "MEMBER")
+      .sort((a, b) => a.fullName.localeCompare(b.fullName, "tr")),
+  );
+}
+
+/** Listeyi güncel hâle getirir. Sonuç beklenenden farklıysa onu anlatan cümleyi döner; başarısızsa ApiError fırlatır. */
+type SaveAdmin = (admin: Admin, wanted: Permission[]) => Promise<string | void>;
+type CandidatesProps = { children: (members: Member[]) => ReactNode };
+
+function AdminsView({
+  roster,
+  slug,
+  Candidates,
+  onSave,
+}: {
+  roster: AdminRoster;
+  slug: string;
+  /** Yönetici yapılabilecek üyeleri yalnızca form açılınca okur */
+  Candidates: ComponentType<CandidatesProps>;
+  onSave: SaveAdmin;
+}) {
+  const { admins, me } = roster;
+  const [editing, setEditing] = useState<string | null>(null);
+  const [notice, setNotice] = useNotice();
+  const manage = permissionsOf(roster).includes("ADMINS");
+  const block = lastAdminBlock(admins, me);
+  const nameOf = (id: string | null) =>
+    id === null ? "platform" : id === me ? "sen" : (admins.find((a) => a.id === id)?.fullName ?? "eski yönetici");
+
+  const save = async (admin: Admin, wanted: Permission[]) => {
+    const isNew = !admins.some((a) => a.id === admin.id);
+    const self = admin.id === me;
+    const other = await onSave(admin, wanted);
     setEditing(null);
     setNotice(
-      isNew
-        ? `${admin.fullName} artık yönetici.`
-        : self
-          ? grants.length
-            ? "İzinlerin güncellendi."
-            : (
-                <>
-                  Yöneticilikten çıktın, üye olarak kaldın.{" "}
-                  <Link href={`/k/${community.slug}`} className="text-ink underline underline-offset-4">
-                    Topluluk sayfasına dön
-                  </Link>
-                </>
-              )
-          : grants.length
-            ? `${admin.fullName} için izinler güncellendi.`
-            : `${admin.fullName} yöneticilikten çıktı, üye olarak kaldı.`,
+      other ||
+        (isNew
+          ? `${admin.fullName} artık yönetici.`
+          : self
+            ? wanted.length
+              ? "İzinlerin güncellendi."
+              : (
+                  <>
+                    Yöneticilikten çıktın, üye olarak kaldın.{" "}
+                    <Link href={`/k/${slug}`} className="text-ink underline underline-offset-4">
+                      Topluluk sayfasına dön
+                    </Link>
+                  </>
+                )
+            : wanted.length
+              ? `${admin.fullName} için izinler güncellendi.`
+              : `${admin.fullName} yöneticilikten çıktı, üye olarak kaldı.`),
     );
   };
 
@@ -68,7 +177,7 @@ export function Admins() {
     setNotice("");
     setEditing(id);
   };
-  const edited = community.admins.find((a) => a.id === editing);
+  const edited = admins.find((a) => a.id === editing);
 
   return (
     <>
@@ -82,9 +191,13 @@ export function Admins() {
       {notice}
       {editing === "yeni" ? (
         <Panel className="max-w-3xl">
-          <NewAdmin onClose={() => setEditing(null)} onSave={save} />
+          <Candidates>
+            {(members) => (
+              <NewAdmin roster={roster} members={members} onClose={() => setEditing(null)} onSave={save} />
+            )}
+          </Candidates>
         </Panel>
-      ) : edited?.id === community.me ? (
+      ) : edited?.id === me ? (
         <Panel className="max-w-3xl">
           <OwnForm key={edited.id} admin={edited} block={block} onClose={() => setEditing(null)} onSave={save} />
         </Panel>
@@ -92,6 +205,7 @@ export function Admins() {
         <Panel className="max-w-3xl">
           <PermissionForm
             key={edited.id}
+            roster={roster}
             admin={edited}
             nameOf={nameOf}
             onClose={() => setEditing(null)}
@@ -101,14 +215,14 @@ export function Admins() {
       ) : (
         <>
           <Table label="Yöneticiler ve izinleri" head={["Ad", ...PERMISSIONS.map((p) => p.label), ""]}>
-            {community.admins.map((a) => (
+            {admins.map((a) => (
               <tr key={a.id}>
                 <td className={cx(td, "font-medium whitespace-nowrap")}>
                   <span className="flex items-center gap-3">
                     <Avatar name={a.fullName} />
                     <span>
                       {a.fullName}
-                      {a.id === community.me && <span className="font-normal text-muted"> (sen)</span>}
+                      {a.id === me && <span className="font-normal text-muted"> (sen)</span>}
                     </span>
                   </span>
                 </td>
@@ -128,10 +242,10 @@ export function Admins() {
                 })}
                 {/* Kendi satırını her yönetici açar (izin bırakma, yöneticilikten çıkma); başkasınınkini ADMINS izni olan */}
                 <td className={td}>
-                  {(a.id === community.me || manage) && (
+                  {(a.id === me || manage) && (
                     <button type="button" onClick={() => edit(a.id)} className={cx(btn("quiet"), "-my-2.5")}>
                       Değiştir
-                      <span className="sr-only">: {a.id === community.me ? "senin izinlerin" : a.fullName}</span>
+                      <span className="sr-only">: {a.id === me ? "senin izinlerin" : a.fullName}</span>
                     </button>
                   )}
                 </td>
@@ -148,18 +262,57 @@ export function Admins() {
   );
 }
 
+/* Oturumdaki kişinin izinleri, listenin son hâlinden */
+const permissionsOf = ({ admins, me }: AdminRoster) =>
+  admins.find((a) => a.id === me)?.grants.map((g) => g.permission) ?? [];
+
+/* Bu kodların genel metni isteği yapan kişiye yazılmıştır; burada söz konusu olan başkasıdır. */
+const SAVE_ERRORS: Partial<Record<ApiErrorCode, string>> = {
+  EMAIL_NOT_VERIFIED: "Bu üye e-posta adresini henüz doğrulamamış. Doğruladıktan sonra yönetici yapabilirsin.",
+  PERMISSION_NOT_GRANTABLE: "İzinler bu sırada değişmiş, bu değişikliği artık yapamazsın. Listeyi güncelledik.",
+};
+
+function SaveError({ error }: { error: unknown }) {
+  return <ActionError error={error} text={isApiError(error) ? SAVE_ERRORS[error.code] : undefined} />;
+}
+
+function FormButtons({
+  submit,
+  busy,
+  disabled,
+  onClose,
+}: {
+  submit: string;
+  busy: boolean;
+  disabled?: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <div className="flex gap-3">
+      <button type="submit" disabled={disabled} aria-disabled={busy} aria-busy={busy} className={btn("main")}>
+        {busy ? "Gönderiliyor…" : submit}
+      </button>
+      <button type="button" onClick={busy ? undefined : onClose} aria-disabled={busy} className={btn()}>
+        Vazgeç
+      </button>
+    </div>
+  );
+}
+
 function PermissionList({
+  roster,
   admin,
   wanted,
   setWanted,
   nameOf,
 }: {
+  roster: AdminRoster;
   admin?: Admin;
   wanted: Permission[];
   setWanted: (p: Permission[]) => void;
   nameOf?: (id: string | null) => string;
 }) {
-  const { community, can } = useCommunity();
+  const mine = permissionsOf(roster);
   return (
     <fieldset>
       <legend className="text-sm font-medium">İzinler</legend>
@@ -167,9 +320,9 @@ function PermissionList({
         {PERMISSIONS.map((p) => {
           const given = admin?.grants.find((g) => g.permission === p.key);
           // Veren ayrıldıysa izin sahipsiz kalmaz; bu formu açan zaten ADMINS iznine sahiptir.
-          const orphan = !!given?.grantedBy && !community.admins.some((a) => a.id === given.grantedBy);
+          const orphan = !!given?.grantedBy && !roster.admins.some((a) => a.id === given.grantedBy);
           // Verilmişse yalnızca veren geri alır; verilmemişse yalnızca o izne sahip olan verir.
-          const locked = given ? given.grantedBy !== community.me && !orphan : !can(p.key);
+          const locked = given ? given.grantedBy !== roster.me && !orphan : !mine.includes(p.key);
           const note = !locked
             ? orphan
               ? `${p.does}. Veren kişi artık yönetici değil, sen geri alabilirsin.`
@@ -199,38 +352,35 @@ function PermissionList({
 }
 
 function PermissionForm({
+  roster,
   admin,
   nameOf,
   onClose,
   onSave,
 }: {
+  roster: AdminRoster;
   admin: Admin;
   nameOf: (id: string | null) => string;
   onClose: () => void;
-  onSave: (a: Admin, p: Permission[]) => void;
+  onSave: (a: Admin, p: Permission[]) => Promise<void>;
 }) {
   const before = admin.grants.map((g) => g.permission);
   const [wanted, setWanted] = useState(before);
   const same = wanted.length === before.length && wanted.every((p) => before.includes(p));
+  const { busy, error, start } = useAction(() => onSave(admin, wanted));
   return (
     <form
       className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(admin, wanted);
+        void start();
       }}
     >
       <h2 className="text-lg font-semibold tracking-normal">{admin.fullName}</h2>
-      <PermissionList admin={admin} wanted={wanted} setWanted={setWanted} nameOf={nameOf} />
+      <PermissionList roster={roster} admin={admin} wanted={wanted} setWanted={setWanted} nameOf={nameOf} />
       {!wanted.length && <p>Hiç izni kalmayan kişi yöneticilikten çıkar, üye olarak kalır.</p>}
-      <div className="flex gap-3">
-        <button type="submit" disabled={same} className={btn("main")}>
-          Kaydet
-        </button>
-        <button type="button" onClick={onClose} className={btn()}>
-          Vazgeç
-        </button>
-      </div>
+      <SaveError error={error} />
+      <FormButtons submit="Kaydet" busy={busy} disabled={same} onClose={onClose} />
     </form>
   );
 }
@@ -248,11 +398,21 @@ function OwnForm({
   admin: Admin;
   block: LastAdminBlock | null;
   onClose: () => void;
-  onSave: (a: Admin, p: Permission[]) => void;
+  onSave: (a: Admin, p: Permission[]) => Promise<void>;
 }) {
   const before = admin.grants.map((g) => g.permission);
-  const [wanted, setWanted] = useState(before);
-  const [leaving, setLeaving] = useState(false);
+  const text = block && LAST_ADMIN_TEXT[block];
+  const [picked, setWanted] = useState(before);
+  // Kural sonradan devreye girdiyse (başka yönetici ayrıldı) bırakılmak istenen izin de yerinde kalır.
+  const wanted = PERMISSIONS.map((p) => p.key).filter(
+    (p) => before.includes(p) && (picked.includes(p) || (p === "ADMINS" && !!text)),
+  );
+  const [asking, setLeaving] = useState(false);
+  const leaving = asking && !text;
+  const save = useAction(() => onSave(admin, wanted));
+  const leave = useAction(() => onSave(admin, []));
+  // Son yönetici kuralı zaten yerinde anlatılıyor; aynı hata ikinci kez yazılmaz.
+  const shown = (error: unknown) => (text && isApiError(error, "LAST_ADMIN_MANAGER") ? null : error);
   // Onaydan vazgeçince odak "Yöneticilikten çık" düğmesine döner
   const leaveButton = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
@@ -261,7 +421,6 @@ function OwnForm({
     refocus.current = false;
   }, [leaving]);
   const same = wanted.length === before.length && wanted.every((p) => before.includes(p));
-  const text = block && LAST_ADMIN_TEXT[block];
   return (
     <div className="space-y-8">
       {/* Onay açıkken form gizlenir: ekranda tek dolu düğme kalır, iki işlem karışmaz */}
@@ -272,7 +431,7 @@ function OwnForm({
             e.preventDefault();
             // Bütün izinleri bırakmak yöneticilikten çıkmaktır: geri alınamaz, önce yerinde onay
             if (!wanted.length) setLeaving(true);
-            else onSave(admin, wanted);
+            else void save.start();
           }}
         >
           <div>
@@ -308,14 +467,8 @@ function OwnForm({
             </div>
           </fieldset>
           {!wanted.length && <p>Hiç iznin kalmazsa yöneticilikten çıkarsın, üye olarak kalırsın.</p>}
-          <div className="flex gap-3">
-            <button type="submit" disabled={same} className={btn("main")}>
-              Kaydet
-            </button>
-            <button type="button" onClick={onClose} className={btn()}>
-              Vazgeç
-            </button>
-          </div>
+          <SaveError error={shown(save.error)} />
+          <FormButtons submit="Kaydet" busy={save.busy} disabled={same} onClose={onClose} />
         </form>
       )}
 
@@ -330,30 +483,55 @@ function OwnForm({
             question="Yöneticilikten çıkmak istiyor musun?"
             detail="Bütün izinlerin bırakılır, üye olarak kalırsın. Yeniden yönetici olman için başka bir yöneticinin seni ataması gerekir."
             yes="Yöneticilikten çık"
+            busy={leave.busy}
             onNo={() => {
+              leave.clearError();
               refocus.current = true;
               setLeaving(false);
             }}
-            onYes={() => onSave(admin, [])}
+            onYes={leave.start}
           />
         ) : (
-          <button ref={leaveButton} type="button" onClick={() => setLeaving(true)} className={btn("quiet")}>
+          <button ref={leaveButton} type="button" onClick={() => !save.busy && setLeaving(true)} className={btn("quiet")}>
             Yöneticilikten çık
           </button>
         )}
+        <SaveError error={shown(leave.error)} />
       </div>
     </div>
   );
 }
 
-function NewAdmin({ onClose, onSave }: { onClose: () => void; onSave: (a: Admin, p: Permission[]) => void }) {
-  const { community } = useCommunity();
+function NewAdmin({
+  roster,
+  members,
+  onClose,
+  onSave,
+}: {
+  roster: AdminRoster;
+  members: Member[];
+  onClose: () => void;
+  onSave: (a: Admin, p: Permission[]) => Promise<void>;
+}) {
   const [id, setId] = useState("");
   const [wanted, setWanted] = useState<Permission[]>([]);
   const [tried, setTried] = useState(false);
-  const members = community.members
-    .filter((m) => m.role === "MEMBER")
-    .sort((a, b) => a.fullName.localeCompare(b.fullName, "tr"));
+  const member = members.find((m) => m.id === id);
+  const { busy, error, start } = useAction(async () => {
+    if (member) await onSave({ id: member.id, fullName: member.fullName, grants: [] }, wanted);
+  });
+  if (!members.length)
+    return (
+      <>
+        <p className="text-ink-2">Toplulukta yönetici yapılabilecek başka üye yok.</p>
+        <button type="button" onClick={onClose} className={cx(btn(), "mt-5")}>
+          Geri dön
+        </button>
+      </>
+    );
+  // Adaşlar katılma tarihiyle ayırt edilir.
+  const names = members.map((m) => m.fullName);
+  const twins = new Set(names.filter((n, i) => names.indexOf(n) !== i));
   return (
     <form
       noValidate
@@ -361,16 +539,15 @@ function NewAdmin({ onClose, onSave }: { onClose: () => void; onSave: (a: Admin,
       onSubmit={(e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setTried(true);
-        const m = members.find((x) => x.id === id);
-        if (!m) focusFirst(e.currentTarget, ["member"]);
-        else if (wanted.length) onSave({ id: m.id, fullName: m.fullName, grants: [] }, wanted);
+        if (!member) focusFirst(e.currentTarget, ["member"]);
+        else if (wanted.length) void start();
       }}
     >
       <SelectField
         name="member"
         label="Üye"
         hint="Yalnızca topluluğun üyeleri yönetici olabilir."
-        error={tried && !id ? "Bir üye seç." : undefined}
+        error={tried && !member ? "Bir üye seç." : undefined}
         autoFocus
         value={id}
         onChange={(e) => setId(e.target.value)}
@@ -382,23 +559,18 @@ function NewAdmin({ onClose, onSave }: { onClose: () => void; onSave: (a: Admin,
         {members.map((m) => (
           <option key={m.id} value={m.id}>
             {m.fullName}
+            {twins.has(m.fullName) && ` (${fullDate(m.joinedAt)} tarihinde katıldı)`}
           </option>
         ))}
       </SelectField>
-      <PermissionList wanted={wanted} setWanted={setWanted} />
+      <PermissionList roster={roster} wanted={wanted} setWanted={setWanted} />
       {tried && !wanted.length && (
         <p role="alert" className="text-sm font-medium text-no">
           En az bir izin seç.
         </p>
       )}
-      <div className="flex gap-3">
-        <button type="submit" className={btn("main")}>
-          Yönetici yap
-        </button>
-        <button type="button" onClick={onClose} className={btn()}>
-          Vazgeç
-        </button>
-      </div>
+      <SaveError error={error} />
+      <FormButtons submit="Yönetici yap" busy={busy} onClose={onClose} />
     </form>
   );
 }

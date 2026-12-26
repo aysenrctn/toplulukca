@@ -17,7 +17,7 @@ Saf yardımcılar (tarih biçimleri, takvim dosyası, yönetim kuralları) Vites
 
 ## Örnek veri
 
-Topluluk listesi, topluluk sayfası, oradaki başvuru işlemleri ve Hesabım'daki üyelikler ile başvurular ve yönetim panelinin özeti, başvuruları, üyeleri ve bunların CSV dosyaları backend'den okunur (`src/lib/communities.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
+Topluluk listesi, topluluk sayfası, oradaki başvuru işlemleri ve Hesabım'daki üyelikler ile başvurular ve yönetim panelinin özeti, başvuruları, üyeleri (CSV dosyalarıyla), yöneticileri ve topluluk sayfası formu backend'den okunur (`src/lib/communities.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
 Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştır (ör. "Deniz A."). Bu dosyaya gerçek kişi bilgisi eklemeyin.
 
 | Klasör | İçerik |

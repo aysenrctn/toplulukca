@@ -65,6 +65,8 @@ export type CommunityPage = {
   description: string;
   category: Category;
   brandColor: Tint;
+  /** Topluluk sayfasındaki "Kimler katılabilir" */
+  audience: string;
   joinCondition: string;
   meetingFrequency: string;
 };
