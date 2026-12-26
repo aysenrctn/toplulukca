@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MAX_QUESTIONS, QUESTION_MAX_LENGTH, SHORT_DESCRIPTION_MAX_LENGTH } from "@/lib/admin";
 import type { CommunityPage } from "@/lib/admin-types";
 import { isApiError } from "@/lib/api-errors";
@@ -41,7 +41,7 @@ const COLORS: Record<Tint, string> = {
 export function LiveCommunityPage() {
   const { community } = usePanel();
   const { slug, name } = community;
-  const { data, error, retry, update } = useLoad(slug, loadPage);
+  const { data, error, retry, update } = useLoad(slug, loadPage, { keep: true });
   const members = useOverview().data?.memberCount;
   if (!data)
     return (
@@ -55,6 +55,7 @@ export function LiveCommunityPage() {
       name={name}
       members={members}
       saved={data}
+      failed={error ? <LoadFailed error={error} onRetry={retry} /> : null}
       onSave={async (before, after) => {
         const fresh = await savePage(slug, before, after);
         update(() => fresh);
@@ -88,15 +89,20 @@ function PageForm({
   name,
   members,
   saved,
+  failed,
   onSave,
 }: {
   name: string;
   members?: number;
   saved: PageData;
+  /** Sayfaya dönünce bilgiler yenilenemediyse formun üstünde durur */
+  failed?: ReactNode;
   /** Kaydedilmiş hâli döner; başarısızsa ApiError fırlatır */
   onSave: (before: PageData, after: PageData) => Promise<PageData>;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const focused = useRef<Element>(null);
+  const rejected = useRef<string[]>([]);
   // Düzenlemenin başladığı hâl: yalnızca buna göre değişen alanlar gönderilir.
   const [start, setStart] = useState(saved);
   const [page, setPage] = useState(saved.page);
@@ -120,12 +126,21 @@ function PageForm({
     } catch (e) {
       const fields = isApiError(e, "VALIDATION_ERROR") ? e.details.map((d) => fieldOf(d.field, questions)) : [];
       setErrors(Object.fromEntries(fields.map((f) => [f, "Bu alan kabul edilmedi. Metni kontrol et."])));
-      if (fields.length) focusFirst(form.current, fields);
+      rejected.current = fields;
       throw e;
     }
     setNotice("Değişiklikler kaydedildi.");
     window.scrollTo({ top: 0 });
   });
+  // Kayıt sürerken alanlar kilitlidir ve odak düşer; kilit açılınca kabul edilmeyen alana, yoksa kalınan alana dönülür.
+  useEffect(() => {
+    if (save.busy) return;
+    if (rejected.current.length) focusFirst(form.current, rejected.current);
+    else if (document.activeElement === document.body && focused.current instanceof HTMLElement)
+      focused.current.focus({ preventScroll: true });
+    rejected.current = [];
+    focused.current = null;
+  }, [save.busy]);
 
   const set = (patch: Partial<CommunityPage>) => {
     setPage((p) => ({ ...p, ...patch }));
@@ -149,6 +164,7 @@ function PageForm({
     setErrors(next);
     const bad = ["shortDescription", "description", ...questions.map((q) => q.id)].filter((k) => next[k]);
     if (bad.length) return focusFirst(form.current, bad);
+    focused.current = document.activeElement;
     void save.start();
   };
 
@@ -163,122 +179,131 @@ function PageForm({
     <>
       <PageHead title="Topluluk sayfası" />
       {notice}
+      {failed && <div className="mb-6">{failed}</div>}
       <Split
         side={
           <Preview name={name} page={page} questions={questions.length} members={members} />
         }
       >
         <form ref={form} noValidate data-endpoint="" onSubmit={onSubmit} className="grid gap-6">
-          <Panel title="Sayfa bilgileri">
-            <div className="space-y-6">
-              <p className="text-ink-2">Topluluğun adını ve adresini platform yöneticisi değiştirir.</p>
-              <TextField
-                label="Kısa tanıtım"
-                hint="Topluluk kartında görünür."
-                maxLength={SHORT_DESCRIPTION_MAX_LENGTH}
-                {...text("shortDescription")}
-              />
-              <TextArea label="Tanıtım" rows={6} maxLength={3000} {...text("description")} />
-              <SelectField
-                name="category"
-                label="Kategori"
-                value={page.category}
-                onChange={(e) => set({ category: e.target.value as Category })}
-                wrap="sm:max-w-xs"
-              >
-                {Object.keys(categoryTint).map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </SelectField>
-              <fieldset>
-                <legend className="text-sm font-medium">Renk</legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(Object.keys(COLORS) as Tint[]).map((t) => (
-                    <label
-                      key={t}
-                      title={COLORS[t]}
-                      className={cx(
-                        "relative grid size-11 cursor-pointer place-items-center rounded-lg border-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry",
-                        page.brandColor === t ? "border-berry" : "border-transparent",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="brandColor"
-                        checked={page.brandColor === t}
-                        onChange={() => set({ brandColor: t })}
-                        className="sr-only"
-                      />
-                      <span className="sr-only">{COLORS[t]}</span>
-                      <span aria-hidden className={cx("size-8 rounded-md", tintBg[t])} />
-                    </label>
+          <fieldset disabled={save.busy} className="grid min-w-0 gap-6">
+            <Panel title="Sayfa bilgileri">
+              <div className="space-y-6">
+                <p className="text-ink-2">Topluluğun adını ve adresini platform yöneticisi değiştirir.</p>
+                <TextField
+                  label="Kısa tanıtım"
+                  hint="Topluluk kartında görünür."
+                  maxLength={SHORT_DESCRIPTION_MAX_LENGTH}
+                  {...text("shortDescription")}
+                />
+                <TextArea label="Tanıtım" rows={6} maxLength={3000} {...text("description")} />
+                <SelectField
+                  name="category"
+                  label="Kategori"
+                  value={page.category}
+                  onChange={(e) => set({ category: e.target.value as Category })}
+                  wrap="sm:max-w-xs"
+                >
+                  {Object.keys(categoryTint).map((c) => (
+                    <option key={c}>{c}</option>
                   ))}
-                </div>
-                <p aria-hidden className="mt-1.5 text-sm text-muted">
-                  {COLORS[page.brandColor]}
-                </p>
-              </fieldset>
-              <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
-                <TextField label="Kimler katılabilir" optional maxLength={120} {...text("audience")} />
-                <TextField label="Katılım koşulu" optional maxLength={120} {...text("joinCondition")} />
-                <TextField label="Ne sıklıkla buluşuyorsunuz?" optional maxLength={120} {...text("meetingFrequency")} />
-              </div>
-            </div>
-          </Panel>
-
-          <Panel title="Başvuru soruları">
-            <p className="text-ink-2">
-              Başvuran hepsini cevaplar. Değişiklik yalnızca yeni başvurulara uygulanır. Sağlık, din, siyasi görüş ya
-              da kimlik numarası gibi hassas bilgileri sorma.
-            </p>
-            <ol className="mt-5 space-y-5">
-              {questions.map((q, i) => (
-                <li key={q.id}>
-                  <TextField
-                    name={q.id}
-                    label={`${i + 1}. soru`}
-                    maxLength={QUESTION_MAX_LENGTH}
-                    value={q.text}
-                    error={errors[q.id]}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      setQuestions((qs) => qs.map((x) => (x.id === q.id ? { ...x, text: value } : x)));
-                      setErrors((s) => ({ ...s, [q.id]: "" }));
-                    }}
-                  />
-                  <div className="mt-1 flex gap-6">
-                    {i > 0 && (
-                      <button type="button" onClick={() => moveUp(i)} className={btn("quiet")}>
-                        Yukarı taşı<span className="sr-only">: {i + 1}. soru</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setQuestions((qs) => qs.filter((x) => x.id !== q.id))}
-                      className={btn("quiet")}
-                    >
-                      Kaldır<span className="sr-only">: {i + 1}. soru</span>
-                    </button>
+                </SelectField>
+                <fieldset>
+                  <legend className="text-sm font-medium">Renk</legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(Object.keys(COLORS) as Tint[]).map((t) => (
+                      <label
+                        key={t}
+                        title={COLORS[t]}
+                        className={cx(
+                          "relative grid size-11 cursor-pointer place-items-center rounded-lg border-2 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-berry",
+                          page.brandColor === t ? "border-berry" : "border-transparent",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="brandColor"
+                          checked={page.brandColor === t}
+                          onChange={() => set({ brandColor: t })}
+                          className="sr-only"
+                        />
+                        <span className="sr-only">{COLORS[t]}</span>
+                        <span aria-hidden className={cx("size-8 rounded-md", tintBg[t])} />
+                      </label>
+                    ))}
                   </div>
-                </li>
-              ))}
-            </ol>
-            {questions.length < MAX_QUESTIONS ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const id = newId();
-                  setQuestions((qs) => [...qs, { id, text: "" }]);
-                  requestAnimationFrame(() => focusFirst(form.current, [id]));
-                }}
-                className={cx(btn(), "mt-5")}
-              >
-                Soru ekle
-              </button>
-            ) : (
-              <p className="mt-5 text-sm text-muted">En fazla {MAX_QUESTIONS} soru sorulabilir.</p>
-            )}
-          </Panel>
+                  <p aria-hidden className="mt-1.5 text-sm text-muted">
+                    {COLORS[page.brandColor]}
+                  </p>
+                </fieldset>
+                <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+                  <TextField
+                    label="Kimler katılabilir"
+                    hint="Örneğin: bütün öğrenciler"
+                    optional
+                    maxLength={120}
+                    {...text("audience")}
+                  />
+                  <TextField label="Katılım koşulu" optional maxLength={120} {...text("joinCondition")} />
+                  <TextField label="Ne sıklıkla buluşuyorsunuz?" optional maxLength={120} {...text("meetingFrequency")} />
+                </div>
+              </div>
+            </Panel>
+
+            <Panel title="Başvuru soruları">
+              <p className="text-ink-2">
+                Başvuran hepsini cevaplar. Değişiklik yalnızca yeni başvurulara uygulanır. Sağlık, din, siyasi görüş ya
+                da kimlik numarası gibi hassas bilgileri sorma.
+              </p>
+              <ol className="mt-5 space-y-5">
+                {questions.map((q, i) => (
+                  <li key={q.id}>
+                    <TextField
+                      name={q.id}
+                      label={`${i + 1}. soru`}
+                      maxLength={QUESTION_MAX_LENGTH}
+                      value={q.text}
+                      error={errors[q.id]}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setQuestions((qs) => qs.map((x) => (x.id === q.id ? { ...x, text: value } : x)));
+                        setErrors((s) => ({ ...s, [q.id]: "" }));
+                      }}
+                    />
+                    <div className="mt-1 flex gap-6">
+                      {i > 0 && (
+                        <button type="button" onClick={() => moveUp(i)} className={btn("quiet")}>
+                          Yukarı taşı<span className="sr-only">: {i + 1}. soru</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setQuestions((qs) => qs.filter((x) => x.id !== q.id))}
+                        className={btn("quiet")}
+                      >
+                        Kaldır<span className="sr-only">: {i + 1}. soru</span>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {questions.length < MAX_QUESTIONS ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = newId();
+                    setQuestions((qs) => [...qs, { id, text: "" }]);
+                    requestAnimationFrame(() => focusFirst(form.current, [id]));
+                  }}
+                  className={cx(btn(), "mt-5")}
+                >
+                  Soru ekle
+                </button>
+              ) : (
+                <p className="mt-5 text-sm text-muted">En fazla {MAX_QUESTIONS} soru sorulabilir.</p>
+              )}
+            </Panel>
+          </fieldset>
 
           <div>
             <button

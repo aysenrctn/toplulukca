@@ -23,8 +23,8 @@ export function LiveManageProvider({ children }: { children: ReactNode }) {
 
 function Managed({ children }: { children: ReactNode }) {
   const { user } = useSession();
-  const { data, error, retry, reload } = useLoad(user?.email ?? null, loadManaged);
-  if (error)
+  const { data, error, retry, reload } = useLoad(user?.email ?? null, loadManaged, { keep: true });
+  if (error && !data)
     return (
       <PanelBox alert title="Panel şu anda açılamıyor" text={errorText(error)}>
         <button type="button" onClick={retry} className={btn("main")}>
