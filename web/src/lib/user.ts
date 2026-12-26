@@ -23,3 +23,7 @@ export const toCurrentUser = (u: UserResponse): CurrentUser => ({
   emailVerified: u.emailVerified,
   platformAdmin: u.isPlatformAdmin,
 });
+
+/** Yeniden okuma sonucu. Sunucuya ulaşılamadıysa açık oturum korunur: kısa bir kesintide sayfa ve yazılanlar kaybolmaz. */
+export const afterRefresh = <T extends { status: string }>(current: T, next: T): T =>
+  current.status === "member" && next.status === "error" ? current : next;
