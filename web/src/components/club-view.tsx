@@ -7,12 +7,13 @@ import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useDialogFocus, useEscape, useNeedsVerification, useSession } from "./session";
 import { VerifyFirst } from "./verify-notice";
 import { ClubMark, Icon, Pill, buttonClass, cx } from "./ui";
+import { ActionError, useAction } from "./use-action";
 import { WaveHero } from "./wave";
 import type { Announcement, ApplicationQuestion, Club, Event, Membership } from "@/lib/types";
 import { ANSWER_MAX_LENGTH, validateAnswer, validateAnswers } from "@/lib/applications";
 import { LAST_ADMIN_TEXT, type LastAdminBlock } from "@/lib/admin";
 import { errorText, isApiError } from "@/lib/api-errors";
-import { formatDate } from "@/lib/format";
+import { formatDate, sentOn } from "@/lib/format";
 import { PREVIEW } from "@/config/preview";
 
 type Tab = "events" | "news" | "about";
@@ -277,37 +278,6 @@ function Fact({ label, children }: { label: string; children?: string }) {
   );
 }
 
-/* Tek düğmelik işlem: sürerken ikinci kez gönderilmez, hata düğmenin altında yazar */
-function useAction(run: () => Promise<void>) {
-  const { refresh } = useSession();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  // Next önceki sayfayı gizli tutar; dönünce eski hata görünmesin diye sayfadan çıkarken silinir.
-  useEffect(() => () => setError(null), []);
-  const start = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await run();
-    } catch (e) {
-      if (isApiError(e, "UNAUTHENTICATED")) return void refresh();
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, error, start, clearError: () => setError(null) };
-}
-
-function ActionError({ error }: { error: unknown }) {
-  return (
-    <p role="alert" className="mt-2 text-sm font-medium text-no empty:hidden">
-      {error ? errorText(error) : null}
-    </p>
-  );
-}
-
 function JoinArea({
   status,
   club,
@@ -470,13 +440,6 @@ function AdminBox({ panel, known, onLeave }: { panel: string; known: LastAdminBl
         ))}
     </div>
   );
-}
-
-/* "Bugün" ya da "3 Aralık tarihinde"; ek uyumuyla uğraşmamak için "tarihinde" denir. */
-function sentOn(iso: string, today: string) {
-  if (iso === today) return "Bugün";
-  const d = formatDate(iso);
-  return `${d.day} ${d.month} tarihinde`;
 }
 
 /* Topluluktan ayrılmak geri alınamaz bir işlem: önce onay */

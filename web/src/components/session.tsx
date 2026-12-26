@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ClubMark, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
 import { SESSION_PATH, api, onSessionLost } from "@/lib/api";
 import { isApiError } from "@/lib/api-errors";
+import { withReturn } from "@/lib/return-path";
 import type { Club, CurrentUser } from "@/lib/types";
-import { toCurrentUser, type UserResponse } from "@/lib/user";
+import { afterRefresh, toCurrentUser, type UserResponse } from "@/lib/user";
 
 /*
   Oturum tarayıcıda GET /auth/me ile okunur; sayfalar statik üretildiği için kişinin bilgisi HTML'e girmez.
@@ -24,7 +26,7 @@ type SessionState =
 
 type Session = SessionState & {
   loggedIn: boolean;
-  /** Oturumu sunucudan yeniden okur */
+  /** Oturumu sunucudan yeniden okur; ulaşılamazsa açık oturum ekranda kalır */
   refresh: () => Promise<void>;
   /** Giriş ya da kayıt yanıtındaki kişiyle oturumu başlatır; cookie yanıtla gelmiştir */
   signIn: (user: UserResponse) => void;
@@ -57,8 +59,10 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
 
   const refresh = useCallback(async () => {
     if (PREVIEW) return;
-    setState(LOADING);
-    setState(await readSession());
+    // Giriş yapmış kişinin ekranı yenilenirken iskelete dönmesin.
+    setState((s) => (s.status === "member" ? s : LOADING));
+    const next = await readSession();
+    setState((s) => afterRefresh(s, next));
   }, []);
 
   const setUser = useCallback(
@@ -91,6 +95,17 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
     // Oturum başka sekmede ya da cihazda kapanmışsa ilk istek bunu söyler; ekran da güncellensin.
     return onSessionLost(read);
   }, []);
+
+  // Doğrulama bağlantısı çoğunlukla başka sekmede açılır: bu sekmeye dönülünce uyarı kendiliğinden kalksın.
+  const waitingVerification = state.user !== null && !state.user.emailVerified;
+  useEffect(() => {
+    if (!waitingVerification) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [waitingVerification, refresh]);
 
   const session = useMemo(
     () => ({ ...state, loggedIn: state.status === "member", refresh, signIn, setUser, logout, setPreview }),
@@ -201,6 +216,7 @@ export function AuthPrompt({
   useEscape(onClose);
   const box = useRef<HTMLDivElement>(null);
   useDialogFocus(box);
+  const path = usePathname();
   const { status, loggedIn, refresh } = useSession();
   // Oturum yeni okunduysa (ilk yükleme ya da "Tekrar dene") pencereye gerek kalmaz.
   useEffect(() => {
@@ -256,10 +272,10 @@ export function AuthPrompt({
             </>
           ) : (
             <>
-              <Link href="/kayit" className={buttonClass("primary", "lg")}>
+              <Link href={withReturn("/kayit", path)} className={buttonClass("primary", "lg")}>
                 Hesap aç
               </Link>
-              <Link href="/giris" className={buttonClass("ghost")}>
+              <Link href={withReturn("/giris", path)} className={buttonClass("ghost")}>
                 Zaten hesabım var, giriş yap
               </Link>
             </>

@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { shortDate } from "@/lib/admin";
-import type { AdminEvent, Permission } from "@/lib/admin-types";
-import { formatDate } from "@/lib/format";
+import { MEMBER_LIST, shortDate } from "@/lib/admin";
+import type { AdminEvent, Application, Permission } from "@/lib/admin-types";
+import { dayOf, formatDate, timeOf } from "@/lib/format";
+import { applicationsPath, loadApplications } from "@/lib/manage";
+import { useLoad } from "@/lib/use-load";
 import { TODAY } from "@/mocks/today";
 import { cx, type IconName } from "../ui";
 import { registeredText } from "./events";
-import { useCommunity } from "./store";
-import { Avatar, PageHead, Panel, Ring, Split, Table, Tile, btn, rowLink, td } from "./ui";
+import { useCommunity, useOverview, usePanel, useSlug } from "./store";
+import { Avatar, LoadFailed, PageHead, Panel, Ring, Skeletons, Split, Table, Tile, btn, rowLink, td } from "./ui";
 
 /*
-  Özet (GET /manage/:slug/overview): üstte üç kutu, hızlı erişim, yaklaşan etkinlikler; sağda bekleyenler ve bugün.
+  Tasarım incelemesinin özeti (örnek veri): üstte üç kutu, hızlı erişim, yaklaşan etkinlikler; sağda bekleyenler ve bugün.
   İzni olmayan yöneticiye o kısım hiç gösterilmez.
 */
 export function Overview() {
@@ -42,27 +44,7 @@ export function Overview() {
     <>
       {can("EVENTS") && today && <Today event={today} base={base} />}
       {can("MEMBERS") && pending.length > 0 && (
-        <Panel
-          title="Bekleyen başvurular"
-          action={
-            <Link
-              href={`${base}/basvurular`}
-              className="text-sm text-ink-2 underline underline-offset-4 hover:text-ink"
-            >
-              Hepsi
-            </Link>
-          }
-        >
-          <ul className="divide-y divide-line-2">
-            {pending.slice(0, 4).map((a) => (
-              <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                <Avatar name={a.fullName} />
-                <span className="min-w-0 flex-1 truncate font-medium">{a.fullName}</span>
-                <span className="text-sm text-muted">{shortDate(a.appliedAt)}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+        <PendingPanel list={pending.slice(0, 4)} base={base} />
       )}
       {can("ANNOUNCEMENTS") && lastNews && (
         <Panel title="Son duyuru">
@@ -173,6 +155,106 @@ export function Overview() {
         </div>
       </Split>
     </>
+  );
+}
+
+/*
+  Gerçek panelin özeti. Yanıtta yalnızca izin olan bölümler dolu gelir.
+  Etkinliklerin sayfası bağlanana kadar (KAN-37) satırlar bağlantı değildir.
+*/
+export function LiveOverview() {
+  const { base, can } = usePanel();
+  const slug = useSlug();
+  const { data, error, retry } = useOverview();
+  const pending = useLoad(can("MEMBERS") ? applicationsPath(slug, "PENDING", 4) : null, loadApplications).data;
+  const waiting = data?.applications;
+  const seesMembers = MEMBER_LIST.some(can);
+  return (
+    <>
+      <PageHead title="Özet" />
+      {error ? (
+        <LoadFailed error={error} onRetry={retry} />
+      ) : !data ? (
+        <Skeletons label="Özet yükleniyor" />
+      ) : (
+        <Split side={!!pending?.items.length && <PendingPanel list={pending.items} base={base} />}>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
+            {(waiting || seesMembers) && (
+              <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                {waiting && (
+                  <Card
+                    href={`${base}/basvurular`}
+                    icon="inbox"
+                    label="Bekleyen başvuru"
+                    value={String(waiting.pendingCount)}
+                    note={
+                      waiting.oldestPendingAppliedAt
+                        ? `En eskisi ${shortDate(dayOf(waiting.oldestPendingAppliedAt))}`
+                        : "Bekleyen yok"
+                    }
+                    main={waiting.pendingCount > 0}
+                  />
+                )}
+                {seesMembers && (
+                  <Card href={`${base}/uyeler`} icon="users" label="Üye" value={String(data.memberCount)} note="Yöneticiler dahil" />
+                )}
+              </ul>
+            )}
+            {data.upcomingEvents && (
+              <section>
+                <h2 className="mb-3 text-lg font-semibold tracking-normal">Yaklaşan etkinlikler</h2>
+                {data.upcomingEvents.length ? (
+                  <Table label="Yaklaşan etkinlikler" head={["Etkinlik", "Tarih"]}>
+                    {data.upcomingEvents.map((e) => (
+                      <tr key={e.slug}>
+                        <td className={cx(td, "min-w-56 font-medium")}>
+                          {e.title}
+                          {e.status === "DRAFT" && <span className="font-normal text-muted"> (taslak)</span>}
+                        </td>
+                        <td className={cx(td, "whitespace-nowrap tabular-nums")}>
+                          {shortDate(dayOf(e.startsAt))} {timeOf(e.startsAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </Table>
+                ) : (
+                  <p className="rounded-2xl bg-surface p-6 text-ink-2">Yaklaşan etkinlik yok.</p>
+                )}
+              </section>
+            )}
+            {!waiting && !seesMembers && !data.upcomingEvents && (
+              <p className="text-ink-2">Menüden iznin olan bölümlere geçebilirsin.</p>
+            )}
+          </div>
+        </Split>
+      )}
+    </>
+  );
+}
+
+function PendingPanel({ list, base }: { list: Application[]; base: string }) {
+  return (
+    <Panel
+      title="Bekleyen başvurular"
+      action={
+        <Link
+          href={`${base}/basvurular`}
+          className="text-sm text-ink-2 underline underline-offset-4 hover:text-ink"
+        >
+          Hepsi
+        </Link>
+      }
+    >
+      <ul className="divide-y divide-line-2">
+        {list.map((a) => (
+          <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+            <Avatar name={a.fullName} />
+            <span className="min-w-0 flex-1 truncate font-medium">{a.fullName}</span>
+            <span className="text-sm text-muted">{shortDate(a.appliedAt)}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 

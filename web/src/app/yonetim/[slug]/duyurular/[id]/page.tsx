@@ -1,6 +1,7 @@
-import { Guard } from "@/components/admin/frame";
+import { Guard, NotConnected } from "@/components/admin/frame";
 import { AnnouncementEditor } from "@/components/admin/announcements";
 import { managedCommunities } from "@/mocks/admin";
+import { PREVIEW } from "@/config/preview";
 
 export const metadata = { title: "Duyuru" };
 // Giriş yapılmadan içerik çizilmez; Next bunun için geçiş denetimi yapmasın.
@@ -16,7 +17,7 @@ export default async function Page({ params }: PageProps<"/yonetim/[slug]/duyuru
   const { id } = await params;
   return (
     <Guard needs="ANNOUNCEMENTS">
-      <AnnouncementEditor id={id} />
+      {PREVIEW ? <AnnouncementEditor id={id} /> : <NotConnected title="Duyuru" />}
     </Guard>
   );
 }

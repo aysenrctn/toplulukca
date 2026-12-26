@@ -3,29 +3,94 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { COMMUNITY_REQUESTS } from "@/config/pilot";
 import { PREVIEW } from "@/config/preview";
+import { MEMBER_LIST } from "@/lib/admin";
 import type { Permission } from "@/lib/admin-types";
+import { clubInitials } from "@/lib/communities";
+import { withReturn } from "@/lib/return-path";
 import { useSession } from "../session";
 import { LogoArt } from "../logo";
 import { Icon, Skeleton, cx, type IconName } from "../ui";
-import { useCommunity, useManaged, usePlatform } from "./store";
-import { btn } from "./ui";
+import { OverviewProvider, useManaged, usePanel, usePlatform } from "./store";
+import { Empty, PageHead, btn } from "./ui";
 
 type NavItem = { href: string; label: string; icon: IconName; count?: number };
 type RailItem = { href: string; label: string; mark?: string; icon?: IconName; on?: boolean };
 
-const initialsOf = (name: string) =>
-  name
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2);
+export function PanelLoading() {
+  return (
+    <div className="admin grid place-items-center px-5 text-[0.9375rem]">
+      <main role="status" aria-label="Panel yükleniyor" className="w-full max-w-md">
+        <Skeleton className="h-56 w-full" />
+      </main>
+    </div>
+  );
+}
+
+/* Panelin yerine çıkan kutu: giriş, bağlantı hatası, yönetilen topluluk yok */
+export function PanelBox({
+  title,
+  text,
+  alert,
+  children,
+}: {
+  title: string;
+  text: string;
+  alert?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="admin grid place-items-center px-5 text-[0.9375rem]">
+      <main role={alert ? "alert" : undefined} className="w-full max-w-md rounded-2xl bg-surface p-8">
+        <LogoArt className="h-6" />
+        <h1 className="mt-7 text-2xl font-semibold">{title}</h1>
+        <p className="mt-2 text-ink-2">{text}</p>
+        <div className="mt-6 flex flex-wrap gap-3">{children}</div>
+      </main>
+    </div>
+  );
+}
+
+/* Giriş yapılmadan panelin hiçbir parçası çizilmez */
+export function PanelGate({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const { status, loggedIn, refresh, setPreview } = useSession();
+  if (status === "loading") return <PanelLoading />;
+  if (status === "error")
+    return (
+      <PanelBox
+        alert
+        title="Panel şu anda açılamıyor"
+        text="Sunucudan yanıt alamadık. İnternet bağlantını kontrol edip tekrar dene."
+      >
+        <button type="button" onClick={() => void refresh()} className={btn("main")}>
+          Tekrar dene
+        </button>
+      </PanelBox>
+    );
+  if (!loggedIn)
+    return (
+      <PanelBox title="Panel için giriş yap" text="Bu sayfaları yalnızca yetkili kişiler görebilir.">
+        <Link href={withReturn("/giris", path)} className={btn("main")}>
+          Giriş yap
+        </Link>
+        {PREVIEW && (
+          <button type="button" onClick={() => setPreview("member")} className={btn()}>
+            Önizleme: giriş yapmış gibi aç
+          </button>
+        )}
+      </PanelBox>
+    );
+  return children;
+}
 
 /*
   Üç sütun: en solda topluluklar arası geçiş şeridi, yanında bölümler, sağda içerik.
   `lg` altında şerit yerine üst çubuktaki seçici, bölüm listesi yerine yana kayan satır gelir.
 */
 function Frame({
+  sample,
   title,
   subtitle,
   rail,
@@ -35,6 +100,8 @@ function Frame({
   label,
   children,
 }: {
+  /** Yapılanlar kaydedilmiyorsa altta yazar */
+  sample?: boolean;
   title: string;
   subtitle: string;
   rail: RailItem[];
@@ -45,54 +112,9 @@ function Frame({
   children: ReactNode;
 }) {
   const path = usePathname();
-  const { status, loggedIn, refresh, setPreview } = useSession();
   // Ayrıntı sayfasında da bölümü seçili kalır; ilk bölüm yalnızca kendi adresinde.
   const active =
     nav.findLast((n, i) => path === n.href || (i > 0 && path.startsWith(`${n.href}/`)))?.href ?? nav[0].href;
-
-  if (status === "loading")
-    return (
-      <div className="admin grid place-items-center px-5 text-[0.9375rem]">
-        <main role="status" aria-label="Panel yükleniyor" className="w-full max-w-md">
-          <Skeleton className="h-56 w-full" />
-        </main>
-      </div>
-    );
-
-  if (status === "error")
-    return (
-      <div className="admin grid place-items-center px-5 text-[0.9375rem]">
-        <main role="alert" className="w-full max-w-md rounded-2xl bg-surface p-8">
-          <LogoArt className="h-6" />
-          <h1 className="mt-7 text-2xl font-semibold">Panel şu anda açılamıyor</h1>
-          <p className="mt-2 text-ink-2">Sunucudan yanıt alamadık. İnternet bağlantını kontrol edip tekrar dene.</p>
-          <button type="button" onClick={() => void refresh()} className={cx(btn("main"), "mt-6")}>
-            Tekrar dene
-          </button>
-        </main>
-      </div>
-    );
-
-  if (!loggedIn)
-    return (
-      <div className="admin grid place-items-center px-5 text-[0.9375rem]">
-        <main className="w-full max-w-md rounded-2xl bg-surface p-8">
-          <LogoArt className="h-6" />
-          <h1 className="mt-7 text-2xl font-semibold">Panel için giriş yap</h1>
-          <p className="mt-2 text-ink-2">Bu sayfaları yalnızca yetkili kişiler görebilir.</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/giris" className={btn("main")}>
-              Giriş yap
-            </Link>
-            {PREVIEW && (
-              <button type="button" onClick={() => setPreview("member")} className={btn()}>
-                Önizleme: giriş yapmış gibi aç
-              </button>
-            )}
-          </div>
-        </main>
-      </div>
-    );
 
   return (
     <div className="admin text-[0.9375rem] lg:grid lg:grid-cols-[4.5rem_15rem_minmax(0,1fr)]">
@@ -176,9 +198,11 @@ function Frame({
       <main className="min-w-0 px-5 pt-7 pb-24 lg:px-9 lg:pt-9">
         <div className="mx-auto max-w-6xl">
           {children}
-          <p className="mt-10 text-sm text-muted">
-            Önizleme: panel henüz sunucuya bağlı değil. Yaptıkların kaydedilmez, sayfa yenilenince başa döner.
-          </p>
+          {sample && (
+            <p className="mt-10 text-sm text-muted">
+              Önizleme: panel henüz sunucuya bağlı değil. Yaptıkların kaydedilmez, sayfa yenilenince başa döner.
+            </p>
+          )}
         </div>
       </main>
     </div>
@@ -193,16 +217,24 @@ const platformItem = (on: boolean): RailItem => ({
 });
 
 export function ManageFrame({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const all = useManaged();
-  const { community, base, can } = useCommunity();
+  return (
+    <PanelGate>
+      <OverviewProvider>{(pending) => <Manage pending={pending}>{children}</Manage>}</OverviewProvider>
+    </PanelGate>
+  );
+}
 
-  const pending = community.applications.filter((a) => a.status === "PENDING").length;
+function Manage({ pending, children }: { pending: number | undefined; children: ReactNode }) {
+  const router = useRouter();
+  const { user } = useSession();
+  const all = useManaged();
+  const { community, base, can } = usePanel();
+
   // `needs` boşsa her yöneticiye açıktır; doluysa izinlerden biri yeter (plan 3.4).
   const sections: (NavItem & { needs?: Permission[] })[] = [
     { href: base, label: "Özet", icon: "grid" },
     { href: `${base}/basvurular`, label: "Başvurular", icon: "inbox", count: pending, needs: ["MEMBERS"] },
-    { href: `${base}/uyeler`, label: "Üyeler", icon: "users", needs: ["MEMBERS"] },
+    { href: `${base}/uyeler`, label: "Üyeler", icon: "users", needs: MEMBER_LIST },
     { href: `${base}/etkinlikler`, label: "Etkinlikler", icon: "calendar", needs: ["EVENTS"] },
     { href: `${base}/duyurular`, label: "Duyurular", icon: "megaphone", needs: ["ANNOUNCEMENTS"] },
     { href: `${base}/belgeler`, label: "Belgeler", icon: "download", needs: ["MEMBERS", "EVENTS"] },
@@ -212,19 +244,20 @@ export function ManageFrame({ children }: { children: ReactNode }) {
 
   return (
     <Frame
+      sample={PREVIEW}
       title={community.name}
-      subtitle="Topluluk yönetimi"
+      subtitle={community.inactive ? "Topluluk yönetimi (pasif)" : "Topluluk yönetimi"}
       label="Yönetim bölümleri"
       nav={sections.filter((s) => !s.needs || s.needs.some(can))}
       rail={[
         ...all.map((c) => ({
           href: `/yonetim/${c.slug}`,
           label: c.name,
-          mark: initialsOf(c.name),
+          mark: clubInitials(c.name),
           on: c.slug === community.slug,
         })),
-        // Örnek oturum platform yöneticisidir de; API gelince yalnızca yetkisi olana gösterilir.
-        platformItem(false),
+        // Örnek oturum platform yöneticisidir de
+        ...(PREVIEW || user?.platformAdmin ? [platformItem(false)] : []),
       ]}
       picker={
         all.length > 1 && (
@@ -243,9 +276,12 @@ export function ManageFrame({ children }: { children: ReactNode }) {
         )
       }
       foot={
-        <Link href={`/k/${community.slug}`} className={cx(btn(), "w-full")}>
-          Topluluk sayfasını gör
-        </Link>
+        // Pasif topluluğun sayfası açılmaz
+        !community.inactive && (
+          <Link href={`/k/${community.slug}`} className={cx(btn(), "w-full")}>
+            Topluluk sayfasını gör
+          </Link>
+        )
       }
     >
       {children}
@@ -256,30 +292,37 @@ export function ManageFrame({ children }: { children: ReactNode }) {
 export function PlatformFrame({ children }: { children: ReactNode }) {
   const { requests } = usePlatform();
   return (
-    <Frame
-      title="Platform yönetimi"
-      subtitle="Bütün topluluklar"
-      label="Platform bölümleri"
-      rail={[{ href: "/yonetim", label: "Topluluk yönetimi", icon: "users" }, platformItem(true)]}
-      nav={[
-        { href: "/platform", label: "Topluluklar", icon: "grid" },
-        {
-          href: "/platform/talepler",
-          label: "Açılma talepleri",
-          icon: "inbox",
-          count: requests.filter((r) => r.status === "PENDING").length,
-        },
-        { href: "/platform/yeni", label: "Topluluk aç", icon: "plus" },
-      ]}
-    >
-      {children}
-    </Frame>
+    <PanelGate>
+      <Frame
+        sample
+        title="Platform yönetimi"
+        subtitle="Bütün topluluklar"
+        label="Platform bölümleri"
+        rail={[{ href: "/yonetim", label: "Topluluk yönetimi", icon: "users" }, platformItem(true)]}
+        nav={[
+          { href: "/platform", label: "Topluluklar", icon: "grid" },
+          ...(COMMUNITY_REQUESTS
+            ? [
+                {
+                  href: "/platform/talepler",
+                  label: "Açılma talepleri",
+                  icon: "inbox" as const,
+                  count: requests.filter((r) => r.status === "PENDING").length,
+                },
+              ]
+            : []),
+          { href: "/platform/yeni", label: "Topluluk aç", icon: "plus" },
+        ]}
+      >
+        {children}
+      </Frame>
+    </PanelGate>
   );
 }
 
 /* Adresi elle yazan ama izni olmayan yönetici: bölüm menüde de yoktur. `needs` içinden biri yeter. */
 export function Guard({ needs, children }: { needs: Permission | Permission[]; children: ReactNode }) {
-  const { can, base } = useCommunity();
+  const { can, base } = usePanel();
   if ([needs].flat().some(can)) return children;
   return (
     <div className="max-w-2xl rounded-2xl bg-surface p-7">
@@ -292,5 +335,15 @@ export function Guard({ needs, children }: { needs: Permission | Permission[]; c
         sayfasında görürsün.
       </p>
     </div>
+  );
+}
+
+/* Gerçek panelde henüz bağlanmamış bölüm: örnek veri gösterilmez, gerçek sanılırdı */
+export function NotConnected({ title }: { title: string }) {
+  return (
+    <>
+      <PageHead title={title} />
+      <Empty>Önizleme: bu bölüm henüz sunucuya bağlanmadı.</Empty>
+    </>
   );
 }

@@ -2,13 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AuthResult, StateMark } from "./auth-result";
 import { SessionError, SessionSkeleton } from "./login-first";
 import { PreviewSwitch } from "./preview-switch";
 import { useSession } from "./session";
-import { ButtonLink, Icon, buttonClass, cx, type IconName } from "./ui";
+import { ButtonLink, buttonClass, cx } from "./ui";
+import { PREVIEW } from "@/config/preview";
+import { api } from "@/lib/api";
+import { errorText, isApiError } from "@/lib/api-errors";
+import { isDeadLink } from "@/lib/auth-errors";
+import { withReturn } from "@/lib/return-path";
 
 /*
-  E-posta doğrulama (karar #11, plan 7.2). Tasarım örneği: istekler henüz sunucuya bağlı değil.
+  E-posta doğrulama (karar #11, plan 7.2). Tasarım incelemesinde (config/preview.ts) istek atılmaz.
   - Bağlantı 24 saat geçerli ve tek kullanımlık; yeni bağlantı istenince eskisi geçersiz olur.
   - Doğrulama bir düğmeyle yapılır, sayfa açılınca kendiliğinden yapılmaz: bazı e-posta
     servisleri bağlantıları önceden açıp tarar. Kendiliğinden doğrulansaydı başkasının adresiyle
@@ -17,23 +23,8 @@ import { ButtonLink, Icon, buttonClass, cx, type IconName } from "./ui";
 
 const VALID_HOURS = 24;
 
-/* Durumun ikonu: kendi kutusunda, metnin rengiyle (tasarım sistemi › Biçim) */
-function StateMark({ icon, tone }: { icon: IconName; tone: "plain" | "ok" | "no" }) {
-  return (
-    <span
-      aria-hidden
-      className={cx(
-        "grid size-14 place-items-center rounded-2xl",
-        tone === "ok" ? "bg-ok-soft text-ok" : tone === "no" ? "bg-no-soft text-no" : "bg-blush text-berry",
-      )}
-    >
-      <Icon name={icon} className="size-6" />
-    </span>
-  );
-}
-
 /* Kayıttan sonra ya da uyarıdaki bağlantıdan gelinen ekran: gelen kutuna bak, gerekirse yeniden iste */
-export function CheckInbox() {
+export function CheckInbox({ returnTo }: { returnTo: string | null }) {
   const { status, user } = useSession();
 
   if (status === "loading") return <SessionSkeleton />;
@@ -46,7 +37,7 @@ export function CheckInbox() {
         <p className="mt-2 text-ink-2">
           Doğrulama bağlantısını e-postandan açabilirsin. Yeni bir bağlantı istemek için önce giriş yap.
         </p>
-        <ButtonLink href="/giris" variant="primary" size="lg" className="mt-8 w-full">
+        <ButtonLink href={withReturn("/giris", "/eposta-dogrula")} variant="primary" size="lg" className="mt-8 w-full">
           Giriş yap
         </ButtonLink>
       </>
@@ -54,14 +45,12 @@ export function CheckInbox() {
 
   if (user.emailVerified)
     return (
-      <>
-        <StateMark icon="check" tone="ok" />
-        <h1 className="mt-6 text-3xl leading-tight font-semibold">E-posta adresin doğrulanmış</h1>
+      <AuthResult icon="check" tone="ok" title="E-posta adresin doğrulanmış">
         <p className="mt-2 text-ink-2">Topluluklara başvurabilir ve etkinliklere kayıt olabilirsin.</p>
-        <ButtonLink href="/topluluklar" variant="primary" size="lg" className="mt-8 w-full">
-          Topluluklara göz at
+        <ButtonLink href={returnTo ?? "/topluluklar"} variant="primary" size="lg" className="mt-8 w-full">
+          {returnTo ? "Kaldığın sayfaya dön" : "Topluluklara göz at"}
         </ButtonLink>
-      </>
+      </AuthResult>
     );
 
   return (
@@ -77,8 +66,8 @@ export function CheckInbox() {
         doğrulaman gerekiyor.
       </p>
 
-      <ButtonLink href="/topluluklar" variant="primary" size="lg" className="mt-8 w-full">
-        Topluluklara göz at
+      <ButtonLink href={returnTo ?? "/topluluklar"} variant="primary" size="lg" className="mt-8 w-full">
+        {returnTo ? "Kaldığın sayfaya dön" : "Topluluklara göz at"}
       </ButtonLink>
 
       <ResendLink />
@@ -90,9 +79,10 @@ export function CheckInbox() {
 const RESEND_WAIT_SECONDS = 30;
 
 function ResendLink() {
+  const { refresh } = useSession();
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useState(0);
-  const [notSent, setNotSent] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -100,14 +90,24 @@ function ResendLink() {
     return () => clearTimeout(t);
   }, [wait]);
 
-  const resend = () => {
+  const resend = async () => {
+    if (PREVIEW) {
+      setResult({ ok: false, text: "Gönderilmedi: tasarım incelemesinde istek atılmaz." });
+      return;
+    }
     setSending(true);
-    // Örnek gecikme: gerçek istek (POST /auth/resend-verification) gelince kaldırılacak
-    setTimeout(() => {
-      setSending(false);
-      setNotSent(true);
+    setResult(null);
+    try {
+      await api("/auth/resend-verification", { method: "POST" });
+      // Adres bu arada başka cihazda doğrulandıysa backend e-posta göndermez; oturum yenilenince sayfa bunu gösterir.
+      await refresh();
+      setResult({ ok: true, text: "Yeni bağlantıyı gönderdik. Birkaç dakika içinde gelmezse istenmeyen klasörüne bak." });
       setWait(RESEND_WAIT_SECONDS);
-    }, 600);
+    } catch (error) {
+      setResult({ ok: false, text: errorText(error) });
+      if (isApiError(error, "TOO_MANY_REQUESTS")) setWait(RESEND_WAIT_SECONDS);
+    }
+    setSending(false);
   };
 
   return (
@@ -119,17 +119,15 @@ function ResendLink() {
       <button
         type="button"
         // disabled yerine aria-disabled: odak düğmede kalır, klavyeyle gezen kişi yerini kaybetmez
-        onClick={sending || wait > 0 ? undefined : resend}
+        onClick={sending || wait > 0 ? undefined : () => void resend()}
         aria-disabled={sending || wait > 0}
         aria-busy={sending}
         className={cx(buttonClass("outline", "md"), "mt-4 w-full")}
       >
         {sending ? "Gönderiliyor…" : wait > 0 ? `Yeniden göndermek için ${wait} sn` : "Bağlantıyı yeniden gönder"}
       </button>
-      <p role="status" className="mt-3 text-muted">
-        {notSent
-          ? "Gönderilmedi: bu sayfa henüz sunucuya bağlı değil. Backend hazır olunca bu adrese yeni bağlantı gidecek."
-          : "Önizleme: bu sayfa henüz sunucuya bağlı değil."}
+      <p role="status" className={cx("mt-3", result?.ok ? "text-ink-2" : "font-medium text-no")}>
+        {result?.text}
       </p>
     </div>
   );
@@ -139,11 +137,11 @@ type VerifyState = "ready" | "verified" | "invalid";
 
 /* E-postadaki bağlantı açıldı: tek düğmeyle doğrula */
 export function VerifyEmail({ token }: { token: string }) {
-  const { loggedIn, setPreview } = useSession();
+  const { loggedIn, refresh, setPreview } = useSession();
   const [state, setState] = useState<VerifyState>("ready");
   const [sending, setSending] = useState(false);
-  const [notSent, setNotSent] = useState(false);
-  // Token bellekte tutulur; API gelince POST /auth/verify-email gövdesiyle gönderilecek.
+  const [error, setError] = useState("");
+  // Token bellekte tutulur, yalnızca istek gövdesiyle gönderilir.
   const verifyToken = useRef(token);
 
   // Plan 7.13: token tarayıcı geçmişinde kalmasın diye adres çubuğundan hemen silinir.
@@ -151,19 +149,29 @@ export function VerifyEmail({ token }: { token: string }) {
     if (token && window.location.search) window.history.replaceState(null, "", window.location.pathname);
   }, [token]);
 
-  const verify = () => {
+  const verify = async () => {
     if (!verifyToken.current) return;
+    if (PREVIEW) {
+      setError("Doğrulanmadı: tasarım incelemesinde istek atılmaz.");
+      return;
+    }
     setSending(true);
-    // Örnek gecikme: gerçek istek gelince kaldırılacak. 204 → doğrulandı, 400 VERIFICATION_TOKEN_INVALID → geçersiz.
-    setTimeout(() => {
-      setSending(false);
-      setNotSent(true);
-    }, 600);
+    setError("");
+    try {
+      await api("/auth/verify-email", { method: "POST", body: { token: verifyToken.current } });
+      setState("verified");
+      // Bu tarayıcıda oturum açıksa "adresini doğrula" uyarısı kalksın.
+      void refresh();
+    } catch (e) {
+      if (isDeadLink(e)) setState("invalid");
+      else setError(errorText(e));
+    }
+    setSending(false);
   };
 
   const preview = (s: VerifyState) => {
     setState(s);
-    setNotSent(false);
+    setError("");
     if (s === "verified") setPreview("member");
   };
 
@@ -178,17 +186,15 @@ export function VerifyEmail({ token }: { token: string }) {
           </p>
           <button
             type="button"
-            onClick={sending ? undefined : verify}
+            onClick={sending ? undefined : () => void verify()}
             aria-disabled={sending}
             aria-busy={sending}
             className={cx(buttonClass("primary", "lg"), "mt-8 w-full")}
           >
             {sending ? "Doğrulanıyor…" : "E-postamı doğrula"}
           </button>
-          <p role="status" className="mt-3 text-sm text-muted">
-            {notSent
-              ? "Doğrulanmadı: bu sayfa henüz sunucuya bağlı değil. Backend hazır olunca adresin bu bağlantıyla doğrulanacak."
-              : "Önizleme: bu sayfa henüz sunucuya bağlı değil."}
+          <p role="alert" className="mt-3 text-sm font-medium text-no">
+            {error}
           </p>
           <p className="mt-6 text-sm text-ink-2">
             Bu hesabı sen açmadıysan bir şey yapmana gerek yok; adres doğrulanmadan hesap başvuru ve kayıt yapamaz.
@@ -197,22 +203,18 @@ export function VerifyEmail({ token }: { token: string }) {
       )}
 
       {state === "verified" && (
-        <>
-          <StateMark icon="check" tone="ok" />
-          <h1 className="mt-6 text-3xl leading-tight font-semibold">E-postan doğrulandı</h1>
+        <AuthResult icon="check" tone="ok" title="E-postan doğrulandı">
           <p className="mt-2 text-ink-2">
             Artık topluluklara başvurabilir ve etkinliklere kayıt olabilirsin.
           </p>
           <ButtonLink href={loggedIn ? "/" : "/giris"} variant="primary" size="lg" className="mt-8 w-full">
             {loggedIn ? "Ana sayfaya git" : "Giriş yap"}
           </ButtonLink>
-        </>
+        </AuthResult>
       )}
 
       {state === "invalid" && (
-        <>
-          <StateMark icon="close" tone="no" />
-          <h1 className="mt-6 text-3xl leading-tight font-semibold">Bu bağlantı artık geçerli değil</h1>
+        <AuthResult icon="close" tone="no" title="Bu bağlantı artık geçerli değil">
           <p className="mt-2 text-ink-2">
             Süresi dolmuş, daha önce kullanılmış ya da yerine yeni bir bağlantı istenmiş olabilir. Adresin zaten
             doğrulandıysa bir şey yapmana gerek yok.
@@ -229,7 +231,7 @@ export function VerifyEmail({ token }: { token: string }) {
               <p className="mt-3 text-sm text-ink-2">Giriş yaptıktan sonra yeni bir doğrulama bağlantısı isteyebilirsin.</p>
             </>
           )}
-        </>
+        </AuthResult>
       )}
 
       {state !== "verified" && (

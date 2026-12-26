@@ -33,6 +33,10 @@ export const dayOf = (at: string | Date) =>
     new Date(at),
   );
 
+/** Aynı anın Türkiye'deki saati: SS:DD */
+export const timeOf = (at: string | Date) =>
+  new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+
 export function weekOf(iso: string) {
   const p = parts(iso);
   const monday = new Date(Date.UTC(p.y, p.m - 1, p.d - ((p.wd + 6) % 7)));
@@ -59,4 +63,11 @@ export function formatRange(fromIso: string, toIso: string) {
 export function fullDate(iso: string): string {
   const { day, month } = formatDate(iso);
   return `${day} ${month} ${iso.slice(0, 4)}`;
+}
+
+/* "Bugün" ya da "3 Aralık tarihinde"; ek uyumuyla uğraşmamak için "tarihinde" denir. */
+export function sentOn(iso: string, today: string) {
+  if (iso === today) return "Bugün";
+  const d = formatDate(iso);
+  return `${d.day} ${d.month} tarihinde`;
 }

@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AttendanceArt, DiscoverArt, StudentArt, WorkshopArt } from "./community-art";
+import { CommunityContact } from "./community-contact";
 import { FeatureTour } from "./feature-tour";
 import { CommunityRequestDialog, EMPTY_REQUEST, askedOnly, type RequestValues } from "./community-request-dialog";
 import { buttonClass } from "./ui";
 import { WaveBand, WaveHero } from "./wave";
+import { COMMUNITY_REQUESTS } from "@/config/pilot";
 
 const AUDIENCES = [
   { name: "Öğrenci toplulukları", art: StudentArt, text: "Dönem başı yüzlerce başvuruyu tek listede karara bağla." },
@@ -15,8 +17,10 @@ const AUDIENCES = [
 ];
 
 const START = [
-  { title: "Talep oluştur", text: "Topluluğunu, okulunu ve topluluktaki görevini anlatan soruları cevapla." },
-  { title: "Alanın açılır", text: "Platform ekibi topluluğunun alanını açar ve seni ilk yönetici olarak atar." },
+  COMMUNITY_REQUESTS
+    ? { title: "Talep oluştur", text: "Topluluğunu, okulunu ve topluluktaki görevini anlatan soruları cevapla." }
+    : { title: "Bize yaz", text: "Topluluğunu ve ilk yöneticisini anlatan kısa bir e-posta gönder." },
+  { title: "Alanın açılır", text: "Platform ekibi topluluğunun alanını açar ve ilk yöneticisini atar." },
   { title: "İlk etkinliğini yayımla", text: "Sayfanı tamamla, bir duyuru ve bir etkinlik paylaş, başvuruları almaya başla." },
 ];
 
@@ -45,7 +49,7 @@ const FAQ = [
 
 const heading = "text-3xl leading-tight font-semibold sm:text-4xl";
 
-/* Topluluk açma tanıtımı: kimler için, neler yapılır, nasıl başlanır. Talep formu pencerede açılır. */
+/* Topluluk açma tanıtımı: kimler için, neler yapılır, nasıl başlanır. Pilotta form yerine iletişim adresi gösterilir (config/pilot.ts). */
 export function OpenCommunityView() {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState(EMPTY_REQUEST);
@@ -63,7 +67,12 @@ export function OpenCommunityView() {
         </p>
         {sent && <SentNote community={sent.community.trim()} email={sent.email.trim()} />}
         <div className="mt-8 flex flex-wrap gap-2.5">
-          {!sent && (
+          {!COMMUNITY_REQUESTS && (
+            <a href="#iletisim" className={buttonClass("primary")}>
+              Topluluğunu açtır
+            </a>
+          )}
+          {COMMUNITY_REQUESTS && !sent && (
             <button type="button" onClick={() => setOpen(true)} className={buttonClass("primary")}>
               Topluluk açma talebi oluştur
             </button>
@@ -108,6 +117,7 @@ export function OpenCommunityView() {
               ))}
             </ol>
           </section>
+          {!COMMUNITY_REQUESTS && <CommunityContact />}
         </WaveBand>
       </div>
 

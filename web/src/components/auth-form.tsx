@@ -1,20 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { AuthResult } from "./auth-result";
 import { AuthShell } from "./auth-shell";
 import { useSession } from "./session";
-import { Icon, buttonClass, cx } from "./ui";
+import { ButtonLink, Icon, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
 import { PASSWORD_MAX, PASSWORD_MIN, nameError } from "@/lib/account";
 import { api } from "@/lib/api";
-import { authErrors } from "@/lib/auth-errors";
+import { authErrors, isDeadLink } from "@/lib/auth-errors";
+import { RETURN_PARAM, safeReturnPath, withReturn } from "@/lib/return-path";
 import type { UserResponse } from "@/lib/user";
 
 /*
-  Giriş ve kayıt backend'e bağlıdır; tasarım incelemesinde (config/preview.ts) istek atılmaz, sahte oturum açılır.
-  Şifre sıfırlama formları henüz bağlı değildir ve bunu ekranda söyler.
+  Giriş, kayıt ve şifre sıfırlama. Tasarım incelemesinde (config/preview.ts) istek atılmaz, sahte oturum açılır.
   Doğrulama alan terk edilince yapılır; hata alanın altında görünür.
 */
 type Mode = "login" | "signup" | "reset" | "newPassword";
@@ -68,7 +69,7 @@ const copy = {
 
 export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const router = useRouter();
-  const { signIn, setPreview } = useSession();
+  const { signIn, refresh, setPreview } = useSession();
   const fields: FieldName[] =
     mode === "signup"
       ? ["name", "email", "password"]
@@ -83,10 +84,10 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   const [sending, setSending] = useState(false);
   // Belirli bir alana ait olmayan hata (ör. yanlış şifre, bağlantı yok)
   const [formError, setFormError] = useState("");
-  // Şifre sıfırlama henüz bir sunucuya bağlı değil (Hallmark 70: sahte "gönderildi" yok)
-  const [notSent, setNotSent] = useState(false);
+  // Şifre sıfırlamada formun yerine geçen sonuç ekranı
+  const [result, setResult] = useState<ResetResult | null>(null);
   const form = useRef<HTMLFormElement>(null);
-  // Sıfırlama token'ı bellekte tutulur; API gelince yeni şifreyle birlikte gönderilecek.
+  // Sıfırlama token'ı bellekte tutulur, yalnızca yeni şifreyle birlikte istek gövdesinde gönderilir.
   const resetToken = useRef(token);
 
   // Plan 7.13: token tarayıcı geçmişinde kalmasın diye adres çubuğundan hemen silinir.
@@ -94,31 +95,60 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
     if (token && window.location.search) window.history.replaceState(null, "", window.location.pathname);
   }, [token]);
 
+  // Next ayrılınan sayfayı gizli tutar: geri dönünce yazılan şifre ve eski hatalar kalmasın.
+  useEffect(
+    () => () => {
+      setValues((s) => ({ ...s, password: "", confirm: "" }));
+      setErrors({});
+      setFormError("");
+    },
+    [],
+  );
+
   const check = (f: FieldName) => setErrors((e) => ({ ...e, [f]: validate(f, values[f], mode, values.password) }));
 
   const focusField = (f: FieldName) => form.current?.querySelector<HTMLInputElement>(`#${f}`)?.focus();
 
-  // Next önceki sayfayı gizli tutar: geri dönünce şifre formda kalmasın.
-  const leave = (href: string) => {
+  const leave = () => {
     setValues(EMPTY);
     setSending(false);
-    router.push(href);
+    const from = new URLSearchParams(window.location.search).get(RETURN_PARAM);
+    // Yeni hesabın adresi doğrulanmamıştır (karar #11): önce "gelen kutuna bak" ekranı, oradan kaldığı sayfa.
+    router.push(mode === "signup" ? withReturn("/eposta-dogrula", from) : (safeReturnPath(from) ?? "/"));
   };
 
-  const authenticate = async () => {
+  const send = async () => {
+    const { password } = values;
+    const email = values.email.trim();
+    const post = <T,>(path: string, body: object) => api<T>(path, { method: "POST", body });
     try {
-      const { email, password } = values;
-      const user = await (mode === "signup"
-        ? api<UserResponse>("/auth/register", { method: "POST", body: { fullName: values.name.trim(), email: email.trim(), password } })
-        : api<UserResponse>("/auth/login", { method: "POST", body: { email: email.trim(), password } }));
-      signIn(user);
-      // Yeni hesabın adresi doğrulanmamıştır (karar #11): kayıttan sonra "gelen kutuna bak" ekranı açılır.
-      leave(mode === "signup" ? "/eposta-dogrula" : "/");
+      if (mode === "signup") {
+        signIn(await post<UserResponse>("/auth/register", { fullName: values.name.trim(), email, password }));
+        leave();
+      } else if (mode === "login") {
+        signIn(await post<UserResponse>("/auth/login", { email, password }));
+        leave();
+      } else if (mode === "reset") {
+        await post("/auth/forgot-password", { email });
+        setSending(false);
+        setResult("sent");
+      } else {
+        await post("/auth/reset-password", { token: resetToken.current, password });
+        setValues(EMPTY);
+        setSending(false);
+        setResult("saved");
+        // Şifre değişince bütün oturumlar düşer; bu tarayıcıdaki de.
+        void refresh();
+      }
     } catch (error) {
+      setSending(false);
+      if (isDeadLink(error)) {
+        setResult("deadLink");
+        return;
+      }
       const found = authErrors(error);
       setErrors(found.fields);
       setFormError(found.form);
-      setSending(false);
       const bad = fields.find((f) => f !== "confirm" && found.fields[f]);
       if (bad) focusField(bad);
     }
@@ -135,26 +165,31 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
       focusField(firstBad);
       return;
     }
-    // Yeni şifre isteği token olmadan gönderilmez (API gelince body'ye eklenecek).
+    // Yeni şifre isteği token olmadan gönderilmez.
     if (mode === "newPassword" && !resetToken.current) return;
     setSending(true);
-    if (!PREVIEW && (mode === "login" || mode === "signup")) {
-      void authenticate();
+    if (!PREVIEW) {
+      void send();
       return;
     }
-    // Örnek gecikme: gerçek istek gelince kaldırılacak
-    setTimeout(() => {
-      if (mode === "reset" || mode === "newPassword") {
-        setSending(false);
-        setNotSent(true);
-        return;
-      }
-      setPreview(mode === "signup" ? "unverified" : "member");
-      leave(mode === "signup" ? "/eposta-dogrula" : "/");
-    }, 600);
+    // Tasarım incelemesi: istek atılmaz (Hallmark 70: sahte "gönderildi" de gösterilmez)
+    if (mode === "reset" || mode === "newPassword") {
+      setSending(false);
+      setFormError("Gönderilmedi: tasarım incelemesinde istek atılmaz.");
+      return;
+    }
+    setPreview(mode === "signup" ? "unverified" : "member");
+    leave();
   };
 
   const c = copy[mode];
+
+  if (result)
+    return (
+      <AuthShell>
+        <ResetOutcome result={result} email={values.email.trim()} onRetry={() => setResult(null)} />
+      </AuthShell>
+    );
 
   return (
     <AuthShell>
@@ -243,17 +278,9 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
         <p role="alert" className="text-sm font-medium text-no empty:hidden">
           {formError}
         </p>
-        <p role="status" className="text-sm text-muted empty:hidden">
-          {notSent
-            ? mode === "newPassword"
-              ? "Kaydedilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca yeni şifren bu bağlantıyla kaydedilecek."
-              : "Gönderilmedi: bu form henüz sunucuya bağlı değil. Backend hazır olunca bu adrese yeni şifre bağlantısı gidecek."
-            : mode === "reset" || mode === "newPassword"
-              ? "Önizleme: bu form henüz sunucuya bağlı değil."
-              : PREVIEW
-                ? "Önizleme: giriş yalnızca bu tarayıcıda taklit edilir."
-                : ""}
-        </p>
+        {PREVIEW && (
+          <p className="text-sm text-muted">Önizleme: istek atılmaz, giriş yalnızca bu tarayıcıda taklit edilir.</p>
+        )}
       </form>
 
       {(mode === "reset" || mode === "newPassword") && (
@@ -267,29 +294,86 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
   );
 }
 
+type ResetResult = "sent" | "saved" | "deadLink";
+
+function ResetOutcome({ result, email, onRetry }: { result: ResetResult; email: string; onRetry: () => void }) {
+  if (result === "saved")
+    return (
+      <AuthResult icon="check" tone="ok" title="Yeni şifren kaydedildi">
+        <p className="mt-2 text-ink-2">
+          Güvenliğin için bütün cihazlardaki oturumların kapatıldı. Yeni şifrenle giriş yapabilirsin.
+        </p>
+        <ButtonLink href="/giris" variant="primary" size="lg" className="mt-8 w-full">
+          Giriş yap
+        </ButtonLink>
+      </AuthResult>
+    );
+
+  if (result === "deadLink")
+    return (
+      <AuthResult icon="close" tone="no" title="Bu bağlantı artık geçerli değil">
+        <p className="mt-2 text-ink-2">
+          Süresi dolmuş, daha önce kullanılmış ya da yerine yeni bir bağlantı istenmiş olabilir.
+        </p>
+        <ButtonLink href="/sifre-sifirla" variant="primary" size="lg" className="mt-8 w-full">
+          Yeni bağlantı iste
+        </ButtonLink>
+      </AuthResult>
+    );
+
+  // Adresin kayıtlı olup olmadığı söylenmez: backend de her iki durumda aynı yanıtı verir.
+  return (
+    <AuthResult icon="mail" tone="plain" title="Gelen kutuna bak">
+      <p className="mt-2 text-ink-2">
+        <span className="font-semibold break-all text-ink">{email}</span> adresiyle açılmış bir hesap varsa yeni şifre
+        bağlantısını gönderdik. Bağlantı 1 saat geçerli.
+      </p>
+      <p className="mt-4 text-sm text-ink-2">
+        Birkaç dakika içinde gelmezse istenmeyen klasörüne bak ya da adresi doğru yazdığını kontrol et.
+      </p>
+      <ButtonLink href="/giris" variant="primary" size="lg" className="mt-8 w-full">
+        Girişe dön
+      </ButtonLink>
+      <button type="button" onClick={onRetry} className={cx(buttonClass("ghost"), "mt-2 w-full")}>
+        Adresi değiştir ya da yeniden gönder
+      </button>
+    </AuthResult>
+  );
+}
+
 const TABS = [
   { mode: "login", href: "/giris" },
   { mode: "signup", href: "/kayit" },
 ] as const;
 
+const TAB = "block border-b-2 pb-2 text-center font-display text-2xl font-semibold tracking-[-0.01em]";
+
+function TabLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className={cx(TAB, "border-line text-muted transition-colors hover:border-field hover:text-ink")}>
+      {label}
+    </Link>
+  );
+}
+
+function ReturnTabLink({ href, label }: { href: string; label: string }) {
+  return <TabLink href={withReturn(href, useSearchParams().get(RETURN_PARAM))} label={label} />;
+}
+
 /* Giriş ve kayıt arasında geçiş: açık olan sayfanın başlığıdır, diğeri bağlantı */
 function AuthTabs({ mode }: { mode: "login" | "signup" }) {
-  const tab = "block border-b-2 pb-2 text-center font-display text-2xl font-semibold tracking-[-0.01em]";
   return (
     <div className="grid grid-cols-2 gap-6">
       {TABS.map((t) =>
         t.mode === mode ? (
-          <h1 key={t.mode} className={cx(tab, "border-berry text-ink")}>
+          <h1 key={t.mode} className={cx(TAB, "border-berry text-ink")}>
             {copy[t.mode].title}
           </h1>
         ) : (
-          <Link
-            key={t.mode}
-            href={t.href}
-            className={cx(tab, "border-line text-muted transition-colors hover:border-field hover:text-ink")}
-          >
-            {copy[t.mode].title}
-          </Link>
+          // Adresteki ?donus= yalnızca tarayıcıda bilinir; o ana kadar bağlantı onsuz çalışır.
+          <Suspense key={t.mode} fallback={<TabLink href={t.href} label={copy[t.mode].title} />}>
+            <ReturnTabLink href={t.href} label={copy[t.mode].title} />
+          </Suspense>
         ),
       )}
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Field } from "./auth-form";
 import { MembersArea } from "./login-first";
 import { useSession } from "./session";
@@ -12,7 +12,7 @@ import { PASSWORD_MIN, nameError, passwordErrors, type PasswordValues } from "@/
 import { api } from "@/lib/api";
 import { errorText, isApiError } from "@/lib/api-errors";
 import type { CurrentUser } from "@/lib/types";
-import { toCurrentUser, type UserResponse } from "@/lib/user";
+import { initialsOf, toCurrentUser, type UserResponse } from "@/lib/user";
 
 /*
   Hesap bilgileri: ad (PATCH /me) ve şifre (PATCH /me/password) değiştirme, plan 7.3.
@@ -72,7 +72,7 @@ function NameForm({ user }: { user: CurrentUser }) {
     setSaving(true);
     try {
       const saved = PREVIEW
-        ? toCurrentUser({ id: "", fullName, email: user.email, emailVerified: user.emailVerified })
+        ? { ...user, name: fullName, initials: initialsOf(fullName) }
         : toCurrentUser(await api<UserResponse>("/me", { method: "PATCH", body: { fullName } }));
       setUser(saved);
       setName(saved.name);
@@ -126,6 +126,16 @@ function PasswordForm({ email }: { email: string }) {
   const [errors, setErrors] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<Result>(null);
+
+  // Next ayrılınan sayfayı gizli tutar: geri dönünce yazılan şifre alanda kalmasın.
+  useEffect(
+    () => () => {
+      setValues(EMPTY);
+      setErrors(EMPTY);
+      setResult(null);
+    },
+    [],
+  );
 
   const field = (f: keyof PasswordValues) => ({
     name: f,

@@ -50,6 +50,12 @@ export type ClubSummary = Pick<
   "slug" | "name" | "short" | "initials" | "tint" | "category" | "members" | "summary" | "membership"
 >;
 
+/** Kişinin bir topluluktaki başvurusu ya da üyeliği (Hesabım) */
+export type MyMembership = Pick<Club, "slug" | "short" | "initials" | "tint" | "membership" | "appliedAt"> & {
+  /** Pasif topluluğun sayfası açılmaz; bağlantı verilmez */
+  inactive?: boolean;
+};
+
 export type ApplicationQuestion = { id: string; text: string };
 
 export type Event = {
@@ -93,6 +99,8 @@ export type Notification = {
 };
 
 export type CurrentUser = {
+  /** Platform paneli yalnızca ona gösterilir */
+  platformAdmin?: boolean;
   name: string;
   initials: string;
   email: string;

@@ -1,6 +1,7 @@
-import { Guard } from "@/components/admin/frame";
+import { Guard, NotConnected } from "@/components/admin/frame";
 import { EventEditor } from "@/components/admin/events";
 import { managedCommunities } from "@/mocks/admin";
+import { PREVIEW } from "@/config/preview";
 
 export const metadata = { title: "Etkinlik" };
 // Giriş yapılmadan içerik çizilmez; Next bunun için geçiş denetimi yapmasın.
@@ -16,7 +17,7 @@ export default async function Page({ params }: PageProps<"/yonetim/[slug]/etkinl
   const { id } = await params;
   return (
     <Guard needs="EVENTS">
-      <EventEditor id={id} />
+      {PREVIEW ? <EventEditor id={id} /> : <NotConnected title="Etkinlik" />}
     </Guard>
   );
 }
