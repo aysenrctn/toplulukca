@@ -3,14 +3,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MEMBER_LIST, shortDate } from "@/lib/admin";
-import type { AdminEvent, Application, Permission } from "@/lib/admin-types";
+import type { Application, PanelEvent, Permission } from "@/lib/admin-types";
 import { dayOf, formatDate, timeOf } from "@/lib/format";
 import { applicationsPath, loadApplications } from "@/lib/manage";
 import { useLoad } from "@/lib/use-load";
-import { TODAY } from "@/mocks/today";
 import { cx, type IconName } from "../ui";
 import { registeredText } from "./events";
-import { useCommunity, useOverview, usePanel, useSlug } from "./store";
+import { samplePanelEvent, useCommunity, useOverview, usePanel, useSlug } from "./store";
 import { Avatar, LoadFailed, PageHead, Panel, Ring, Skeletons, Split, Table, Tile, btn, rowLink, td } from "./ui";
 
 /*
@@ -23,11 +22,12 @@ export function Overview() {
     .filter((a) => a.status === "PENDING")
     .sort((a, b) => a.appliedAt.localeCompare(b.appliedAt));
   const upcoming = community.events
-    .filter((e) => e.date >= TODAY && e.status !== "CANCELLED")
+    .map(samplePanelEvent)
+    .filter((e) => e.phase !== "PAST" && e.status !== "CANCELLED")
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 5);
   const next = upcoming.find((e) => e.status === "PUBLISHED");
-  const today = upcoming.find((e) => e.status === "PUBLISHED" && e.date === TODAY);
+  const today = upcoming.find((e) => e.status === "PUBLISHED" && e.phase === "TODAY");
   const lastNews = community.announcements
     .filter((a) => a.status === "PUBLISHED")
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
@@ -92,7 +92,7 @@ export function Overview() {
                   value={next.title}
                   small
                   note={`${shortDate(next.date)} ${next.start}, ${registeredText(next)} kayıtlı`}
-                  aside={next.capacity ? <Ring part={next.registrations.length} whole={next.capacity} /> : undefined}
+                  aside={next.capacity ? <Ring part={next.registered} whole={next.capacity} /> : undefined}
                   wide={can("MEMBERS")}
                 />
               )}
@@ -120,15 +120,7 @@ export function Overview() {
 
           {can("EVENTS") && (
             <section>
-              <div className="mb-3 flex items-center justify-between gap-4">
-                <h2 className="text-lg font-semibold tracking-normal">Yaklaşan etkinlikler</h2>
-                <Link
-                  href={`${base}/etkinlikler`}
-                  className="text-sm text-ink-2 underline underline-offset-4 hover:text-ink"
-                >
-                  Hepsi
-                </Link>
-              </div>
+              <UpcomingHead base={base} />
               {upcoming.length ? (
                 <Table label="Yaklaşan etkinlikler" head={["Etkinlik", "Tarih", "Kayıtlı"]}>
                   {upcoming.map((e) => (
@@ -160,7 +152,7 @@ export function Overview() {
 
 /*
   Gerçek panelin özeti. Yanıtta yalnızca izin olan bölümler dolu gelir.
-  Etkinliklerin sayfası bağlanana kadar (KAN-37) satırlar bağlantı değildir.
+  Yaklaşan etkinliklerin yanıtında kimlik olmadığı için satırlar bağlantı değildir; "Hepsi" listeye götürür.
 */
 export function LiveOverview() {
   const { base, can } = usePanel();
@@ -202,7 +194,7 @@ export function LiveOverview() {
             )}
             {data.upcomingEvents && (
               <section>
-                <h2 className="mb-3 text-lg font-semibold tracking-normal">Yaklaşan etkinlikler</h2>
+                <UpcomingHead base={base} />
                 {data.upcomingEvents.length ? (
                   <Table label="Yaklaşan etkinlikler" head={["Etkinlik", "Tarih"]}>
                     {data.upcomingEvents.map((e) => (
@@ -232,6 +224,17 @@ export function LiveOverview() {
   );
 }
 
+function UpcomingHead({ base }: { base: string }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-4">
+      <h2 className="text-lg font-semibold tracking-normal">Yaklaşan etkinlikler</h2>
+      <Link href={`${base}/etkinlikler`} className="text-sm text-ink-2 underline underline-offset-4 hover:text-ink">
+        Hepsi
+      </Link>
+    </div>
+  );
+}
+
 function PendingPanel({ list, base }: { list: Application[]; base: string }) {
   return (
     <Panel
@@ -258,7 +261,7 @@ function PendingPanel({ list, base }: { list: Application[]; base: string }) {
   );
 }
 
-function Today({ event, base }: { event: AdminEvent; base: string }) {
+function Today({ event, base }: { event: PanelEvent; base: string }) {
   return (
     <Panel title="Bugün">
       <p className="font-medium">{event.title}</p>

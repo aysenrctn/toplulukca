@@ -1,5 +1,5 @@
-import { Guard, NotConnected } from "@/components/admin/frame";
-import { EventEditor } from "@/components/admin/events";
+import { Guard } from "@/components/admin/frame";
+import { EventEditor, LiveEventEditor } from "@/components/admin/events";
 import { managedCommunities } from "@/mocks/admin";
 import { PREVIEW } from "@/config/preview";
 
@@ -17,7 +17,7 @@ export default async function Page({ params }: PageProps<"/yonetim/[slug]/etkinl
   const { id } = await params;
   return (
     <Guard needs="EVENTS">
-      {PREVIEW ? <EventEditor id={id} /> : <NotConnected title="Etkinlik" />}
+      {PREVIEW ? <EventEditor id={id} /> : <LiveEventEditor id={id} />}
     </Guard>
   );
 }

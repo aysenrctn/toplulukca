@@ -17,7 +17,7 @@ Saf yardımcılar (tarih biçimleri, API yanıtlarının çevrilmesi, yönetim k
 
 ## Örnek veri
 
-Topluluk listesi, topluluk sayfası, oradaki başvuru işlemleri, etkinlik sayfası (kayıt, iptal ve takvim dosyası dahil), Hesabım, yönetim panelinin özeti, başvuruları, üyeleri (CSV dosyalarıyla), yöneticileri ve topluluk sayfası formu ile platform paneli backend'den okunur (`src/lib/communities.ts`, `src/lib/event-api.ts`, `src/lib/platform.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
+Topluluk listesi, topluluk sayfası, oradaki başvuru işlemleri, etkinlik sayfası (kayıt, iptal ve takvim dosyası dahil), Hesabım, yönetim panelinin özeti, başvuruları, üyeleri, etkinlikleri (kayıtlar ve yoklama dahil), CSV dosyaları, yöneticileri ve topluluk sayfası formu ile platform paneli backend'den okunur (`src/lib/communities.ts`, `src/lib/event-api.ts`, `src/lib/manage-events.ts`, `src/lib/platform.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
 Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştır (ör. "Deniz A."). Bu dosyaya gerçek kişi bilgisi eklemeyin.
 
 | Klasör | İçerik |

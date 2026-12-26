@@ -5,18 +5,18 @@ import { useSession } from "./session";
 import { errorText, isApiError } from "@/lib/api-errors";
 
 /* Tek düğmelik işlem: sürerken ikinci kez gönderilmez, hata düğmenin altında yazar */
-export function useAction(run: () => Promise<void>) {
+export function useAction<A extends unknown[] = []>(run: (...args: A) => Promise<void>) {
   const { refresh } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // Next önceki sayfayı gizli tutar; dönünce eski hata görünmesin diye sayfadan çıkarken silinir.
   useEffect(() => () => setError(null), []);
-  const start = async () => {
+  const start = async (...args: A) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await run();
+      await run(...args);
     } catch (e) {
       if (isApiError(e, "UNAUTHENTICATED")) return void refresh();
       setError(e);
