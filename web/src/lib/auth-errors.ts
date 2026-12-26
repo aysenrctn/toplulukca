@@ -5,8 +5,14 @@ export type AuthField = "name" | "email" | "password";
 /** Backend'deki alan adı → formdaki alan */
 const FIELD: Record<string, AuthField> = { fullName: "name", email: "email", password: "password" };
 
+/** E-postadaki bağlantı artık işe yaramıyor: süresi dolmuş, kullanılmış ya da token bozuk */
+export const isDeadLink = (error: unknown): boolean =>
+  isApiError(error, "RESET_TOKEN_INVALID") ||
+  isApiError(error, "VERIFICATION_TOKEN_INVALID") ||
+  (isApiError(error, "VALIDATION_ERROR") && error.details.some((d) => d.field === "token"));
+
 /**
- * Giriş ve kayıt hatasını yerine koyar: alana ait olan alanın altında, kalanı formun altında görünür.
+ * Hesap formlarındaki hatayı yerine koyar: alana ait olan alanın altında, kalanı formun altında görünür.
  * Yanlış şifrede hangisinin yanlış olduğu bilinmez; bu yüzden o hata forma aittir.
  */
 export function authErrors(error: unknown): { fields: Partial<Record<AuthField, string>>; form: string } {

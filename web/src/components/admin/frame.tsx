@@ -8,6 +8,7 @@ import { PREVIEW } from "@/config/preview";
 import { MEMBER_LIST } from "@/lib/admin";
 import type { Permission } from "@/lib/admin-types";
 import { clubInitials } from "@/lib/communities";
+import { withReturn } from "@/lib/return-path";
 import { useSession } from "../session";
 import { LogoArt } from "../logo";
 import { Icon, Skeleton, cx, type IconName } from "../ui";
@@ -53,6 +54,7 @@ export function PanelBox({
 
 /* Giriş yapılmadan panelin hiçbir parçası çizilmez */
 export function PanelGate({ children }: { children: ReactNode }) {
+  const path = usePathname();
   const { status, loggedIn, refresh, setPreview } = useSession();
   if (status === "loading") return <PanelLoading />;
   if (status === "error")
@@ -70,7 +72,7 @@ export function PanelGate({ children }: { children: ReactNode }) {
   if (!loggedIn)
     return (
       <PanelBox title="Panel için giriş yap" text="Bu sayfaları yalnızca yetkili kişiler görebilir.">
-        <Link href="/giris" className={btn("main")}>
+        <Link href={withReturn("/giris", path)} className={btn("main")}>
           Giriş yap
         </Link>
         {PREVIEW && (

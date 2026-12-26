@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { CheckInbox, VerifyEmail } from "@/components/email-verification";
 import { Skeleton } from "@/components/ui";
+import { RETURN_PARAM, safeReturnPath } from "@/lib/return-path";
 
 export const metadata: Metadata = { title: "E-postanı doğrula", referrer: "no-referrer" };
 
@@ -24,8 +25,8 @@ export default function VerifyEmailPage({ searchParams }: PageProps<"/eposta-dog
 }
 
 async function Content({ searchParams }: Pick<PageProps<"/eposta-dogrula">, "searchParams">) {
-  const { token } = await searchParams;
-  return typeof token === "string" && token ? <VerifyEmail token={token} /> : <CheckInbox />;
+  const { token, [RETURN_PARAM]: from } = await searchParams;
+  return typeof token === "string" && token ? <VerifyEmail key={token} token={token} /> : <CheckInbox returnTo={safeReturnPath(from)} />;
 }
 
 function VerifySkeleton() {
