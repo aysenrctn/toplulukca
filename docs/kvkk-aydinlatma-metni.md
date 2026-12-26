@@ -75,7 +75,7 @@ Sorumlu yöneticiler üye, başvuru ve katılım listelerini dosya olarak indire
 - **Üyelik kaydın:** üyeliğin sürdükçe, ayrıldıktan sonra 1 yıl.
 - **Etkinlik kaydı ve katılım bilgin:** etkinlikten sonra 1 yıl. Sonra seninle bağı koparılır, yalnızca sayılar kalır.
 - **Bildirimlerin:** 1 yıl.
-- **Bize yazdığın e-postalar:** [konu kapandıktan sonra 1 yıl].
+- **Bize yazdığın e-postalar:** konu kapandıktan sonra 1 yıl.
 - **Yedekler:** [30 gün].
 
 #### Çerezler
@@ -115,13 +115,13 @@ Başvurunu toplulukca.iletisim@gmail.com adresine yazabilirsin. En kısa sürede
 | 2 | Kulüp üyeliği özel nitelikli veri sayılır mı | Madde 6 "dernek üyeliği", din ve siyasi düşünceyi sayıyor. Öğrenci kulübü dernek olmasa da dinî ya da siyasi bir kulübe üyelik görüşü belli edebilir; o durumda madde 5 yetmez | Hukukçuya ilk sorulacak soru. Sonuca kadar pilota böyle bir kulüp alınmasın |
 | 3 | Sunucu ve e-posta servisi hangi ülkede (KAN-42) | Yurt dışıysa madde 9 uygulanır; standart sözleşme imzadan sonra 5 iş günü içinde Kurum'a bildirilir | Mümkünse ikisi de Türkiye'de. İletişim adresi Gmail olduğu için madde 9 yalnızca bu adrese yazılanlar için zaten gündemde; hukukçuya sorulsun |
 | 4 | Yedekler ne kadar saklanacak (KAN-42) | Silinen veri yedekte bu süre boyunca durur | 30 gün. Diğer süreler kararlaştırıldı, aşağıda |
-| 5 | Gelen e-postaları kimin yanıtlayacağı ve ne kadar saklanacağı | 30 günlük yasal süre var. Adres belli: toplulukca.iletisim@gmail.com | Bir asıl, bir yedek sorumlu; konu kapandıktan sonra 1 yıl |
-| 6 | 18 yaşından küçükler kayıt olabilir mi | Metin yetişkin öğrenciye göre yazıldı | Hukukçuya sorulsun |
-| 7 | Veri Sorumluları Siciline (VERBİS) kayıt gerekiyor mu | Veri sorumlusuna göre değişir | 1. kararla birlikte sorulsun |
+| 5 | 18 yaşından küçükler kayıt olabilir mi | Metin yetişkin öğrenciye göre yazıldı | Hukukçuya sorulsun |
+| 6 | Veri Sorumluları Siciline (VERBİS) kayıt gerekiyor mu | Veri sorumlusuna göre değişir | 1. kararla birlikte sorulsun |
 
 ### Verilen kararlar (26 Aralık 2026)
 
 - **Saklama süreleri:** başvuru cevapları karardan 6 ay sonra; sonuçlanmayan başvuru, başvuru tarihinden 6 ay sonra cevaplarıyla birlikte; reddedilen başvurunun kaydı karardan 6 ay sonra silinir. Biten üyelik ve bildirimler 1 yıl saklanır. Etkinlik kaydının kişiyle bağı etkinlikten 1 yıl sonra koparılır.
+- **Gelen e-postalar:** toplulukca.iletisim@gmail.com adresine yazılanları Ayşe ve Nazlı birlikte yanıtlar, ikisi de sorumludur. Yasal süre 30 gündür. E-postalar konu kapandıktan 1 yıl sonra silinir; Gmail bunu kendiliğinden yapmadığı için elle silinir (KAN-45).
 - **Telefon ve şehir toplanmaz.** Kullanıcıdaki iki alan backend'den ayrı bir PR ile kaldırılacak.
 
 ### Metnin doğru olması için kodda gerekenler
