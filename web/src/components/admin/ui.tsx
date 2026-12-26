@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { errorText } from "@/lib/api-errors";
 import { Icon, Skeleton, cx, type IconName } from "../ui";
 import { ActionError, useAction } from "../use-action";
@@ -140,6 +140,8 @@ export function PageHead({
 /* İşlem sonucu: sayfanın üstünde düz bir satır, ekran okuyucuya da söylenir */
 export function useNotice() {
   const [text, setText] = useState<ReactNode>("");
+  // Next önceki sayfayı gizli tutar; dönünce eski sonuç görünmesin diye sayfadan çıkarken silinir.
+  useEffect(() => () => setText(""), []);
   const view = (
     <p role="status" className={text ? "mb-6 rounded-xl border-l-4 border-berry bg-surface px-4 py-3" : undefined}>
       {text}
