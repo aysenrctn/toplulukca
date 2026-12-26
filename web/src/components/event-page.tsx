@@ -8,7 +8,7 @@ import { LoadError } from "./load-state";
 import { PreviewSwitch } from "./preview-switch";
 import { useSession } from "./session";
 import { ApiError, isApiError } from "@/lib/api-errors";
-import { cancelRegistration, loadEvent, registerToEvent, type BlockedReason } from "@/lib/event-api";
+import { cancelRegistration, isOutdated, loadEvent, registerToEvent, type BlockedReason } from "@/lib/event-api";
 import { eventPhase } from "@/lib/events";
 import type { Event, EventClub } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
@@ -19,7 +19,21 @@ import { TODAY } from "@/mocks/today";
   kişiye özel yer ve bağlantı statik HTML'e girmez.
 */
 export function LiveEventPage({ slug }: { slug: string }) {
-  const { loggedIn } = useSession();
+  const { status, user } = useSession();
+  // Hesap değişince (çıkış ya da başka kişinin girişi) sayfa baştan okunur: önceki kişinin kaydı ve bağlantısı bellekte
+  // de kalmaz. Oturum okunurken ya da okunamadığında kim olduğu bilinmez, eldeki sayfa korunur.
+  const [owner, setOwner] = useState<string | null>(null);
+  const [visit, setVisit] = useState(0);
+  const current = user?.email ?? (status === "visitor" ? null : owner);
+  if (current !== owner) {
+    setOwner(current);
+    if (owner) setVisit(visit + 1);
+  }
+  return <LiveEvent key={visit} slug={slug} />;
+}
+
+function LiveEvent({ slug }: { slug: string }) {
+  const { user } = useSession();
   const { data: page, error, retry, reload, update } = useLoad(slug, loadEvent);
 
   // Sayfa statik olduğu için etkinliğin adı sekmeye veri gelince yazılır.
@@ -28,8 +42,8 @@ export function LiveEventPage({ slug }: { slug: string }) {
     if (title) document.title = `${title} · Toplulukça`;
   }, [title]);
 
-  // Sayfa açıkken giriş yapıldıysa kişinin durumu yeniden sorulur.
-  const stale = loggedIn && page?.blocked === "LOGIN_REQUIRED";
+  // Sayfa açıkken giriş yapıldıysa ya da e-posta başka sekmede doğrulandıysa kişinin durumu yeniden sorulur.
+  const stale = page !== undefined && isOutdated(page.blocked, user);
   useEffect(() => {
     if (stale) reload().catch(() => {});
   }, [stale, reload]);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asVisitor, cancelRegistration, toEventPage, toMyRegistration, type EventResponse } from "./event-api";
+import { asVisitor, cancelRegistration, isOutdated, toEventPage, toMyRegistration, type EventResponse } from "./event-api";
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 
@@ -85,6 +85,20 @@ describe("asVisitor", () => {
   it("etkinliğin kendi durumu değişmez", () => {
     for (const blocked of ["EVENT_CANCELLED", "EVENT_PAST", "REGISTRATION_CLOSED"] as const)
       expect(asVisitor({ ...registered, blocked }).blocked).toBe(blocked);
+  });
+});
+
+describe("isOutdated", () => {
+  it("giriş yapılınca ya da e-posta doğrulanınca eski yanıt yeniden okunur", () => {
+    expect(isOutdated("LOGIN_REQUIRED", { emailVerified: false })).toBe(true);
+    expect(isOutdated("EMAIL_NOT_VERIFIED", { emailVerified: true })).toBe(true);
+  });
+
+  it("engel sürüyorsa yeniden okunmaz", () => {
+    expect(isOutdated("LOGIN_REQUIRED", null)).toBe(false);
+    expect(isOutdated("EMAIL_NOT_VERIFIED", { emailVerified: false })).toBe(false);
+    expect(isOutdated("EVENT_FULL", { emailVerified: true })).toBe(false);
+    expect(isOutdated(null, { emailVerified: true })).toBe(false);
   });
 });
 

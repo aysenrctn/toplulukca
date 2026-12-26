@@ -93,6 +93,10 @@ export function toEventPage(e: EventResponse, now = new Date()): EventPage {
   };
 }
 
+/** Oturum, engelin kalktığını söylüyor: yanıt giriş ya da e-posta doğrulamasından önce alınmış */
+export const isOutdated = (blocked: BlockedReason | null, user: { emailVerified: boolean } | null): boolean =>
+  (blocked === "LOGIN_REQUIRED" && user !== null) || (blocked === "EMAIL_NOT_VERIFIED" && user?.emailVerified === true);
+
 /** Kişiye bağlı nedenler; diğerleri etkinliğin kendi durumudur ve ziyaretçi için de geçerlidir */
 const PERSONAL: (BlockedReason | null)[] = [null, "ALREADY_REGISTERED", "EMAIL_NOT_VERIFIED", "MEMBERS_ONLY", "EVENT_FULL"];
 
