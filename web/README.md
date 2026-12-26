@@ -27,6 +27,7 @@ Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmışt
 | `src/mocks/data.ts` | Örnek veri |
 | `src/mocks/stats.ts` | Ana sayfadaki örnek sayılar; yayından önce gerçek toplamlarla değişecek |
 | `src/config/institution.ts` | Kuruma özel metinler (kurum adı, site başlığı, alt bilgideki bağımsızlık ibaresi). Başka bir yerde kurum adı yazılmaz. |
+| `src/config/pilot.ts` | Pilotta kapalı olan bölümler |
 | `src/config/preview.ts` | Tasarım incelemesi ayarı (`NEXT_PUBLIC_PREVIEW`) |
 | `src/config/site.ts` | Sitenin adresi (`NEXT_PUBLIC_APP_URL`, örnek `.env.example`) |
 
@@ -47,9 +48,9 @@ Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince
 | `/` | Ziyaretçi: topluluk panosu (arama + kategori filtresi). Giriş yapmış: haftalık ajanda |
 | `/bu-hafta` | Kampüste bu hafta (haftalık ajanda) |
 | `/topluluklar` | Topluluk panosu |
-| `/topluluk-ac` | Topluluk açma tanıtımı; talep formu aynı sayfada pencere olarak açılır (henüz sunucuya bağlı değil) |
+| `/topluluk-ac` | Topluluk açma tanıtımı ve iletişim adresi (`institution.contactEmail`). Talep formu pilotta kapalı (`src/config/pilot.ts`) |
 | `/yonetim/[slug]` | Topluluk yöneticisi paneli: özet, başvurular, üyeler, etkinlikler ve yoklama, duyurular, belgeler (CSV), topluluk sayfası, yöneticiler (örnek: `robotik` bütün izinler, `satranc` iki izin) |
-| `/platform` | Platform yöneticisi paneli: topluluklar, açılma talepleri, topluluk açma |
+| `/platform` | Platform yöneticisi paneli: topluluklar ve topluluk açma (açılma talepleri pilotta kapalı) |
 | `/k/[slug]` | Topluluk sayfası, başvuru, geri çekme ve ayrılma, ör. `/k/yazilim-bilisim` (etkinlik ve duyuru sekmeleri henüz bağlı değil) |
 | `/e/[slug]` | Etkinlik sayfası, ör. `/e/git-github-atolyesi` |
 | `/giris`, `/kayit` | Giriş yap, hesap aç |
