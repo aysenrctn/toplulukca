@@ -13,23 +13,22 @@ npm test         # Vitest: src/lib altındaki *.test.ts dosyaları
 
 ## Testler
 
-Saf yardımcılar (tarih biçimleri, takvim dosyası, yönetim kuralları) Vitest ile test edilir; test dosyası test ettiği dosyanın yanında durur (`admin.ts` → `admin.test.ts`). CI'da `web.yml` her PR'da `npm test` çalıştırır.
+Saf yardımcılar (tarih biçimleri, API yanıtlarının çevrilmesi, yönetim kuralları) Vitest ile test edilir; test dosyası test ettiği dosyanın yanında durur (`admin.ts` → `admin.test.ts`). CI'da `web.yml` her PR'da `npm test` çalıştırır.
 
 ## Örnek veri
 
-Topluluk listesi, topluluk sayfası, oradaki başvuru işlemleri ve Hesabım'daki üyelikler ile başvurular ve yönetim panelinin özeti, başvuruları, üyeleri (CSV dosyalarıyla), yöneticileri ve topluluk sayfası formu ile platform paneli backend'den okunur (`src/lib/communities.ts`, `src/lib/platform.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
+Topluluk listesi, topluluk sayfası, oradaki başvuru işlemleri, etkinlik sayfası (kayıt, iptal ve takvim dosyası dahil), Hesabım, yönetim panelinin özeti, başvuruları, üyeleri (CSV dosyalarıyla), yöneticileri ve topluluk sayfası formu ile platform paneli backend'den okunur (`src/lib/communities.ts`, `src/lib/event-api.ts`, `src/lib/platform.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
 Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştır (ör. "Deniz A."). Bu dosyaya gerçek kişi bilgisi eklemeyin.
 
 | Klasör | İçerik |
 |---|---|
 | `src/lib/types.ts` | Alan türleri (Club, Event, …). API sözleşmesi netleşince güncellenir. |
-| `src/lib/format.ts` | Tarih ve kapasite yardımcıları |
+| `src/lib/format.ts` | Tarih yardımcıları |
 | `src/mocks/data.ts` | Örnek veri |
 | `src/mocks/stats.ts` | Ana sayfadaki örnek sayılar; yayından önce gerçek toplamlarla değişecek |
 | `src/config/institution.ts` | Kuruma özel metinler (kurum adı, site başlığı, alt bilgideki bağımsızlık ibaresi). Başka bir yerde kurum adı yazılmaz. |
 | `src/config/pilot.ts` | Pilotta kapalı olan bölümler |
 | `src/config/preview.ts` | Tasarım incelemesi ayarı (`NEXT_PUBLIC_PREVIEW`) |
-| `src/config/site.ts` | Sitenin adresi (`NEXT_PUBLIC_APP_URL`, örnek `.env.example`) |
 
 **Üyelere özel içerik:** Üyelere özel duyurunun gövdesi (`body`) ve üyelere özel etkinliğin yeri (`place`) üye olmayana gönderilmez. Bu süzme sunucu bileşenlerinde yapılır (`src/mocks/viewer.ts`, backend'in yapacağı işi taklit eder); istemci bileşenleri `@/mocks/data`'yı import etmez, yalnızca `@/mocks/today`'i kullanır. Süzme örnek oturumdaki üyeliklere bakar, sağ alttaki “Ziyaretçi” önizlemesine bakmaz; bu yüzden ziyaretçi önizlemesinde de üye olunan topluluğun bilgileri tarayıcıya gider (yalnızca örnek veri için). API bağlanınca süzmeyi NestJS oturuma göre yapar; istemcideki `loggedIn` / üyelik kontrolleri yalnızca görünüm içindir.
 
@@ -52,9 +51,10 @@ Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince
 | `/yonetim/[slug]` | Topluluk yöneticisi paneli: özet, başvurular, üyeler, etkinlikler ve yoklama, duyurular, belgeler (CSV), topluluk sayfası, yöneticiler (örnek: `robotik` bütün izinler, `satranc` iki izin) |
 | `/platform` | Platform yöneticisi paneli: topluluklar, topluluk açma, yönetici atama (açılma talepleri pilotta kapalı). Yalnızca platform yöneticisine açılır |
 | `/k/[slug]` | Topluluk sayfası, başvuru, geri çekme ve ayrılma, ör. `/k/yazilim-bilisim` (etkinlik ve duyuru sekmeleri henüz bağlı değil) |
-| `/e/[slug]` | Etkinlik sayfası, ör. `/e/git-github-atolyesi` |
+| `/e/[slug]` | Etkinlik sayfası, kayıt ve kayıt iptali. Örnek veride `/e/git-github-atolyesi` |
 | `/giris`, `/kayit` | Giriş yap, hesap aç |
-| `/sifre-sifirla` | Şifre sıfırlama isteği (henüz sunucuya bağlı değil) |
 | `/hesap-bilgileri` | Ad ve şifre değiştirme (`PATCH /me`, `PATCH /me/password`) |
+| `/sifre-sifirla` | Şifre sıfırlama isteği; e-postadaki bağlantıyla (`?token=`) yeni şifre formu |
+| `/eposta-dogrula` | Kayıttan sonra “gelen kutuna bak”; e-postadaki bağlantıyla (`?token=`) doğrulama |
 
 Renkler `src/app/globals.css` içindeki `@theme` bloğunda; ortak parçalar `src/components/ui.tsx`.

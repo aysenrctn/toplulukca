@@ -1,20 +1,31 @@
 import { notFound } from "next/navigation";
-import { EventView } from "@/components/event-view";
+import { LiveEventPage, SampleEventPage } from "@/components/event-page";
+import { PREVIEW } from "@/config/preview";
 import { events, getClub, getEvent } from "@/mocks/data";
 import { eventForViewer } from "@/mocks/viewer";
 
+// Next en az bir örnek adres ister; diğer etkinlikler ilk açılışta oluşur.
 export function generateStaticParams() {
   return events.map((e) => ({ slug: e.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/e/[slug]">) {
   const { slug } = await params;
-  return { title: getEvent(slug)?.title ?? "Etkinlik" };
+  return { title: (PREVIEW && getEvent(slug)?.title) || "Etkinlik" };
 }
 
 export default async function EventPage({ params }: PageProps<"/e/[slug]">) {
   const { slug } = await params;
+  if (!PREVIEW) return <LiveEventPage slug={slug} />;
+
   const event = getEvent(slug);
   if (!event) notFound();
-  return <EventView event={eventForViewer(event)} club={getClub(event.club)!} />;
+  const { name, short, initials, tint, membership, slug: clubSlug } = getClub(event.club)!;
+  return (
+    <SampleEventPage
+      event={eventForViewer(event)}
+      club={{ slug: clubSlug, name, short, initials, tint }}
+      isMember={membership === "member" || membership === "admin"}
+    />
+  );
 }
