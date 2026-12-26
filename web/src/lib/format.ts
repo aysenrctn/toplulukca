@@ -60,3 +60,10 @@ export function fullDate(iso: string): string {
   const { day, month } = formatDate(iso);
   return `${day} ${month} ${iso.slice(0, 4)}`;
 }
+
+/* "Bugün" ya da "3 Aralık tarihinde"; ek uyumuyla uğraşmamak için "tarihinde" denir. */
+export function sentOn(iso: string, today: string) {
+  if (iso === today) return "Bugün";
+  const d = formatDate(iso);
+  return `${d.day} ${d.month} tarihinde`;
+}
