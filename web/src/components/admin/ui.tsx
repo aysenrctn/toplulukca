@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
-import { Icon, cx, type IconName } from "../ui";
+import { errorText } from "@/lib/api-errors";
+import { Icon, Skeleton, cx, type IconName } from "../ui";
+import { ActionError, useAction } from "../use-action";
 
 /*
   Panelin ortak parçaları. Kurallar (MASTER.md "Yönetim panelleri"): koyu antrasit, tek vurgu pembe;
@@ -234,6 +236,40 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="rounded-2xl bg-surface px-6 py-10 text-ink-2">{children}</p>;
 }
 
+/* Liste okunurken ve okunamayınca onun yerinde durur */
+export function Skeletons({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="mt-6">
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton key={i} className="mt-3 h-11 w-full" />
+      ))}
+    </div>
+  );
+}
+
+export function LoadFailed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div role="alert" className="rounded-2xl bg-surface px-6 py-8">
+      <p className="text-ink-2">{errorText(error)}</p>
+      <button type="button" onClick={onRetry} className={cx(btn(), "mt-4")}>
+        Tekrar dene
+      </button>
+    </div>
+  );
+}
+
+export function MoreButton({ onMore, children }: { onMore: () => Promise<void>; children: ReactNode }) {
+  const { busy, error, start } = useAction(onMore);
+  return (
+    <>
+      <button type="button" onClick={start} aria-disabled={busy} aria-busy={busy} className={btn()}>
+        {busy ? "Yükleniyor…" : children}
+      </button>
+      <ActionError error={error} />
+    </>
+  );
+}
+
 /*
   Formlar. Alanın `name`i verilir, kimliği useId üretir: Next önceki sayfayı gizli tutar,
   sabit kimlik olsaydı etiket gizli sayfadaki aynı adlı alana gidebilirdi.
@@ -401,6 +437,7 @@ export function Confirm({
   question,
   detail,
   yes,
+  busy,
   onYes,
   onNo,
   children,
@@ -408,6 +445,8 @@ export function Confirm({
   question: string;
   detail?: string;
   yes: string;
+  /** İstek sürüyor */
+  busy?: boolean;
   onYes: () => void;
   onNo: () => void;
   children?: ReactNode;
@@ -418,8 +457,8 @@ export function Confirm({
       {detail && <p className="mt-1 text-sm text-ink-2">{detail}</p>}
       {children}
       <div className="mt-3 flex gap-3">
-        <button type="button" onClick={onYes} className={btn("main")}>
-          {yes}
+        <button type="button" onClick={onYes} aria-disabled={busy} aria-busy={busy} className={btn("main")}>
+          {busy ? "Gönderiliyor…" : yes}
         </button>
         <button type="button" autoFocus={!children} onClick={onNo} className={btn()}>
           Vazgeç

@@ -33,6 +33,10 @@ export const dayOf = (at: string | Date) =>
     new Date(at),
   );
 
+/** Aynı anın Türkiye'deki saati: SS:DD */
+export const timeOf = (at: string | Date) =>
+  new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+
 export function weekOf(iso: string) {
   const p = parts(iso);
   const monday = new Date(Date.UTC(p.y, p.m - 1, p.d - ((p.wd + 6) % 7)));

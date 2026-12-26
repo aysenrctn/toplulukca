@@ -99,6 +99,8 @@ export type Notification = {
 };
 
 export type CurrentUser = {
+  /** Platform paneli yalnızca ona gösterilir */
+  platformAdmin?: boolean;
   name: string;
   initials: string;
   email: string;
