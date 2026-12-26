@@ -14,6 +14,7 @@ import type {
   OpeningRequest,
   PlatformCommunity,
 } from "@/lib/admin-types";
+import { PERMISSIONS } from "@/lib/admin";
 import { addDays } from "@/lib/format";
 import { institution } from "@/config/institution";
 import { clubs, currentUser, getClub } from "./data";
@@ -238,6 +239,9 @@ const satranc: ManagedCommunity = {
 
 export const managedCommunities: ManagedCommunity[] = [robotik, satranc];
 
+/* Platformun atadığı yönetici bütün izinlerle başlar */
+const allFromPlatform = PERMISSIONS.map(({ key }) => ({ permission: key, source: "PLATFORM" as const }));
+
 export const platformCommunities: PlatformCommunity[] = clubs.map((c, i) => {
   const managed = managedCommunities.find((m) => m.slug === c.slug);
   return {
@@ -249,8 +253,24 @@ export const platformCommunities: PlatformCommunity[] = clubs.map((c, i) => {
     shortDescription: c.summary,
     isActive: c.slug !== "cevre",
     admins: managed
-      ? managed.admins.map(({ id, fullName }) => ({ id, fullName }))
-      : people(1 + (i % 3), i * 4 + 1).map((fullName, k) => ({ id: `top-${i + 1}-y${k + 1}`, fullName })),
+      ? managed.admins.map(({ id, fullName, grants }) => ({
+          id,
+          fullName,
+          permissions: grants.map((g) => ({
+            permission: g.permission,
+            source:
+              g.grantedBy === null
+                ? ("PLATFORM" as const)
+                : managed.admins.some((a) => a.id === g.grantedBy)
+                  ? ("ADMIN" as const)
+                  : ("FORMER_ADMIN" as const),
+          })),
+        }))
+      : people(1 + (i % 3), i * 4 + 1).map((fullName, k) => ({
+          id: `top-${i + 1}-y${k + 1}`,
+          fullName,
+          permissions: allFromPlatform,
+        })),
   };
 });
 
