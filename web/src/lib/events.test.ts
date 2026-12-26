@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelWarning, eventPhase, splitByDate, timeRange } from "./events";
+import { cancelWarning, duration, eventPhase, placeText, splitByDate, timeRange } from "./events";
 
 const TODAY = "2026-12-10";
 
@@ -48,5 +48,23 @@ describe("timeRange", () => {
   it("başka gün biten etkinlikte bitiş günü de yazılır", () => {
     expect(timeRange({ start: "15:30", end: "17:30" })).toBe("15:30-17:30");
     expect(timeRange({ start: "22:00", end: "02:00", endDate: "2026-12-11" })).toBe("22:00-11 Aralık 02:00");
+  });
+});
+
+describe("duration", () => {
+  it("saat ve dakikayı yazar, sıfır olanı atlar", () => {
+    const date = "2026-12-10";
+    expect(duration({ date, start: "15:30", end: "18:00" })).toBe("2 sa 30 dk");
+    expect(duration({ date, start: "15:30", end: "17:30" })).toBe("2 sa");
+    expect(duration({ date, start: "22:30", end: "01:15", endDate: "2026-12-11" })).toBe("2 sa 45 dk");
+    expect(duration({ date, start: "10:00", end: "10:00", endDate: "2026-12-12" })).toBe("48 sa");
+  });
+});
+
+describe("placeText", () => {
+  it("çevrim içi etkinliği gizli konumdan ayırır", () => {
+    expect(placeText({ online: true })).toBe("Çevrim içi");
+    expect(placeText({})).toBe("Konum üyelere açık");
+    expect(placeText({ place: "Z-12" })).toBe("Z-12");
   });
 });

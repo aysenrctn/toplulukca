@@ -7,8 +7,10 @@
 */
 
 import "server-only";
-import type { Announcement, Event } from "@/lib/types";
-import { getClub } from "./data";
+import { PREVIEW } from "@/config/preview";
+import { eventPhase } from "@/lib/events";
+import type { Announcement, Club, Event, ListedEvent } from "@/lib/types";
+import { TODAY, announcements, clubs, events, getClub } from "./data";
 
 function isMemberOf(slug: string) {
   const m = getClub(slug)?.membership;
@@ -25,5 +27,20 @@ export function announcementForViewer(a: Announcement): Announcement {
   return { ...a, body: undefined };
 }
 
+/** Liste yanıtının örneği, tarih sırasıyla */
+export const listedForViewer = (list: Event[]): ListedEvent[] =>
+  eventsForViewer(list)
+    .map(({ slug, title, date, start, end, place, left, membersOnly, registration, ...e }) => {
+      const { name, short, initials, tint } = getClub(e.club)!;
+      const phase = eventPhase({ date, cancelled: e.cancelled, registrationDeadline: e.registrationDeadline }, TODAY);
+      return { slug, title, date, start, end, place, left, membersOnly, registration, phase, club: { slug: e.club, name, short, initials, tint } };
+    })
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+
 export const eventsForViewer = (list: Event[]) => list.map(eventForViewer);
 export const announcementsForViewer = (list: Announcement[]) => list.map(announcementForViewer);
+
+/** Ana sayfa, ajanda ve topluluk panosunun örnek verisi. Canlıda boştur: örnek kayıtlar tarayıcıya gitmez. */
+export const sampleAgenda: { clubs: Club[]; events: ListedEvent[]; announcements: Announcement[] } = PREVIEW
+  ? { clubs, events: listedForViewer(events), announcements: announcementsForViewer(announcements) }
+  : { clubs: [], events: [], announcements: [] };
