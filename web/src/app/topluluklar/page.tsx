@@ -1,16 +1,17 @@
 import { Suspense } from "react";
 import { ClubBoard, SearchedClubBoard } from "@/components/club-board";
-import { weekOf } from "@/lib/format";
-import { TODAY, clubs, events } from "@/mocks/data";
-import { eventsForViewer } from "@/mocks/viewer";
+import { PerAccount } from "@/components/per-account";
+import { sampleAgenda } from "@/mocks/viewer";
 
 export const metadata = { title: "Topluluklar" };
 
 export default function ClubsPage() {
-  const props = { clubs, events: eventsForViewer(events), days: weekOf(TODAY) };
+  const { clubs, events } = sampleAgenda;
   return (
-    <Suspense fallback={<ClubBoard {...props} />}>
-      <SearchedClubBoard {...props} />
-    </Suspense>
+    <PerAccount>
+      <Suspense fallback={<ClubBoard clubs={clubs} events={events} />}>
+        <SearchedClubBoard clubs={clubs} events={events} />
+      </Suspense>
+    </PerAccount>
   );
 }

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { LiveEventPage, SampleEventPage } from "@/components/event-page";
+import { PerAccount } from "@/components/per-account";
 import { PREVIEW } from "@/config/preview";
 import { events, getClub, getEvent } from "@/mocks/data";
 import { eventForViewer } from "@/mocks/viewer";
@@ -16,7 +17,12 @@ export async function generateMetadata({ params }: PageProps<"/e/[slug]">) {
 
 export default async function EventPage({ params }: PageProps<"/e/[slug]">) {
   const { slug } = await params;
-  if (!PREVIEW) return <LiveEventPage slug={slug} />;
+  if (!PREVIEW)
+    return (
+      <PerAccount>
+        <LiveEventPage slug={slug} />
+      </PerAccount>
+    );
 
   const event = getEvent(slug);
   if (!event) notFound();
