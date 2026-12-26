@@ -84,7 +84,8 @@ const pageOf = (slug: string): ManagedCommunity["page"] => {
     description: c.about.join("\n\n"),
     category: c.category,
     brandColor: c.tint,
-    joinCondition: c.requirement ?? "",
+    audience: c.requirement ?? "",
+    joinCondition: "",
     meetingFrequency: c.frequency ?? "",
   };
 };

@@ -1,5 +1,5 @@
-import { Guard, NotConnected } from "@/components/admin/frame";
-import { CommunityPageForm } from "@/components/admin/community-page";
+import { Guard } from "@/components/admin/frame";
+import { CommunityPageForm, LiveCommunityPage } from "@/components/admin/community-page";
 import { PREVIEW } from "@/config/preview";
 
 export const metadata = { title: "Topluluk sayfası" };
@@ -9,7 +9,7 @@ export const instant = false;
 export default function Page() {
   return (
     <Guard needs="COMMUNITY">
-      {PREVIEW ? <CommunityPageForm /> : <NotConnected title="Topluluk sayfası" />}
+      {PREVIEW ? <CommunityPageForm /> : <LiveCommunityPage />}
     </Guard>
   );
 }

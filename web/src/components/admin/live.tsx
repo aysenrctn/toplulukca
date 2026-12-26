@@ -9,7 +9,7 @@ import { useLoad } from "@/lib/use-load";
 import { useSession } from "../session";
 import { cx } from "../ui";
 import { ManageFrame, PanelBox, PanelGate, PanelLoading } from "./frame";
-import { ManagedContext, useManaged, useSlug } from "./store";
+import { ManagedContext, ReloadManagedContext, useManaged, useSlug } from "./store";
 import { btn } from "./ui";
 
 /* Gerçek panel: kişinin yönettiği topluluklar tarayıcıda oturumla okunur, statik HTML'e girmez. */
@@ -23,8 +23,8 @@ export function LiveManageProvider({ children }: { children: ReactNode }) {
 
 function Managed({ children }: { children: ReactNode }) {
   const { user } = useSession();
-  const { data, error, retry } = useLoad(user?.email ?? null, loadManaged);
-  if (error)
+  const { data, error, retry, reload } = useLoad(user?.email ?? null, loadManaged, { keep: true });
+  if (error && !data)
     return (
       <PanelBox alert title="Panel şu anda açılamıyor" text={errorText(error)}>
         <button type="button" onClick={retry} className={btn("main")}>
@@ -41,7 +41,11 @@ function Managed({ children }: { children: ReactNode }) {
         </Link>
       </PanelBox>
     );
-  return <ManagedContext value={data}>{children}</ManagedContext>;
+  return (
+    <ReloadManagedContext value={reload}>
+      <ManagedContext value={data}>{children}</ManagedContext>
+    </ReloadManagedContext>
+  );
 }
 
 /* Yönetmediği topluluk: backend de 404 döner, topluluğun var olduğu bile söylenmez. */

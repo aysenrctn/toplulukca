@@ -9,6 +9,10 @@ import { useLoad, type Load } from "@/lib/use-load";
 export const ManagedContext = createContext<PanelCommunity[]>([]);
 export const useManaged = () => useContext(ManagedContext);
 
+/* Kişinin kendi izinleri değişince panelin menüsü de değişsin diye listeyi yeniden okur (gerçek panel) */
+export const ReloadManagedContext = createContext<() => Promise<unknown>>(async () => {});
+export const useReloadManaged = () => useContext(ReloadManagedContext);
+
 /*
   Örnek panelin durumu (config/preview.ts): işlemler yalnızca burada değişir, sayfa yenilenince başa döner.
   Gerçek panelde boştur; bağlanan bölüm kendi isteğini atar.

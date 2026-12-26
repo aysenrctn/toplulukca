@@ -27,10 +27,11 @@ export function useAction(run: () => Promise<void>) {
   return { busy, error, start, clearError: () => setError(null) };
 }
 
-export function ActionError({ error }: { error: unknown }) {
+/* `text`: hata kodunun genel metni bu işleme uymuyorsa onun yerine */
+export function ActionError({ error, text }: { error: unknown; text?: string }) {
   return (
     <p role="alert" className="mt-2 text-sm font-medium text-no empty:hidden">
-      {error ? errorText(error) : null}
+      {error ? (text ?? errorText(error)) : null}
     </p>
   );
 }
