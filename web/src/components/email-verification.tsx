@@ -45,14 +45,12 @@ export function CheckInbox({ returnTo }: { returnTo: string | null }) {
 
   if (user.emailVerified)
     return (
-      <>
-        <StateMark icon="check" tone="ok" />
-        <h1 className="mt-6 text-3xl leading-tight font-semibold">E-posta adresin doğrulanmış</h1>
+      <AuthResult icon="check" tone="ok" title="E-posta adresin doğrulanmış">
         <p className="mt-2 text-ink-2">Topluluklara başvurabilir ve etkinliklere kayıt olabilirsin.</p>
         <ButtonLink href={returnTo ?? "/topluluklar"} variant="primary" size="lg" className="mt-8 w-full">
           {returnTo ? "Kaldığın sayfaya dön" : "Topluluklara göz at"}
         </ButtonLink>
-      </>
+      </AuthResult>
     );
 
   return (
@@ -81,6 +79,7 @@ export function CheckInbox({ returnTo }: { returnTo: string | null }) {
 const RESEND_WAIT_SECONDS = 30;
 
 function ResendLink() {
+  const { refresh } = useSession();
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useState(0);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -100,6 +99,8 @@ function ResendLink() {
     setResult(null);
     try {
       await api("/auth/resend-verification", { method: "POST" });
+      // Adres bu arada başka cihazda doğrulandıysa backend e-posta göndermez; oturum yenilenince sayfa bunu gösterir.
+      await refresh();
       setResult({ ok: true, text: "Yeni bağlantıyı gönderdik. Birkaç dakika içinde gelmezse istenmeyen klasörüne bak." });
       setWait(RESEND_WAIT_SECONDS);
     } catch (error) {

@@ -9,7 +9,7 @@ import { SESSION_PATH, api, onSessionLost } from "@/lib/api";
 import { isApiError } from "@/lib/api-errors";
 import { withReturn } from "@/lib/return-path";
 import type { Club, CurrentUser } from "@/lib/types";
-import { toCurrentUser, type UserResponse } from "@/lib/user";
+import { afterRefresh, toCurrentUser, type UserResponse } from "@/lib/user";
 
 /*
   Oturum tarayıcıda GET /auth/me ile okunur; sayfalar statik üretildiği için kişinin bilgisi HTML'e girmez.
@@ -26,7 +26,7 @@ type SessionState =
 
 type Session = SessionState & {
   loggedIn: boolean;
-  /** Oturumu sunucudan yeniden okur */
+  /** Oturumu sunucudan yeniden okur; ulaşılamazsa açık oturum ekranda kalır */
   refresh: () => Promise<void>;
   /** Giriş ya da kayıt yanıtındaki kişiyle oturumu başlatır; cookie yanıtla gelmiştir */
   signIn: (user: UserResponse) => void;
@@ -61,7 +61,8 @@ export function SessionProvider({ previewUser, children }: { previewUser?: Curre
     if (PREVIEW) return;
     // Giriş yapmış kişinin ekranı yenilenirken iskelete dönmesin.
     setState((s) => (s.status === "member" ? s : LOADING));
-    setState(await readSession());
+    const next = await readSession();
+    setState((s) => afterRefresh(s, next));
   }, []);
 
   const setUser = useCallback(

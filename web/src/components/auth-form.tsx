@@ -95,8 +95,15 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
     if (token && window.location.search) window.history.replaceState(null, "", window.location.pathname);
   }, [token]);
 
-  // Next ayrılınan sayfayı gizli tutar: form gönderilmeden çıkılsa da geri dönünce şifre alanda kalmasın.
-  useEffect(() => () => setValues((s) => ({ ...s, password: "", confirm: "" })), []);
+  // Next ayrılınan sayfayı gizli tutar: geri dönünce yazılan şifre ve eski hatalar kalmasın.
+  useEffect(
+    () => () => {
+      setValues((s) => ({ ...s, password: "", confirm: "" }));
+      setErrors({});
+      setFormError("");
+    },
+    [],
+  );
 
   const check = (f: FieldName) => setErrors((e) => ({ ...e, [f]: validate(f, values[f], mode, values.password) }));
 
