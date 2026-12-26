@@ -17,7 +17,7 @@ Saf yardımcılar (tarih biçimleri, takvim dosyası, yönetim kuralları) Vites
 
 ## Örnek veri
 
-Topluluk listesi, topluluk sayfası, oradaki başvuru işlemleri ve Hesabım'daki üyelikler ile başvurular ve yönetim panelinin özeti, başvuruları, üyeleri (CSV dosyalarıyla), yöneticileri ve topluluk sayfası formu backend'den okunur (`src/lib/communities.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
+Topluluk listesi, topluluk sayfası, oradaki başvuru işlemleri ve Hesabım'daki üyelikler ile başvurular ve yönetim panelinin özeti, başvuruları, üyeleri (CSV dosyalarıyla), yöneticileri ve topluluk sayfası formu ile platform paneli backend'den okunur (`src/lib/communities.ts`, `src/lib/platform.ts`, `src/lib/use-load.ts`). Diğer sayfalar bağlanana kadar `src/mocks/data.ts` içindeki **örnek veriyle** çalışır.
 Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmıştır (ör. "Deniz A."). Bu dosyaya gerçek kişi bilgisi eklemeyin.
 
 | Klasör | İçerik |
@@ -50,7 +50,7 @@ Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince
 | `/topluluklar` | Topluluk panosu |
 | `/topluluk-ac` | Topluluk açma tanıtımı ve iletişim adresi (`institution.contactEmail`). Talep formu pilotta kapalı (`src/config/pilot.ts`) |
 | `/yonetim/[slug]` | Topluluk yöneticisi paneli: özet, başvurular, üyeler, etkinlikler ve yoklama, duyurular, belgeler (CSV), topluluk sayfası, yöneticiler (örnek: `robotik` bütün izinler, `satranc` iki izin) |
-| `/platform` | Platform yöneticisi paneli: topluluklar ve topluluk açma (açılma talepleri pilotta kapalı) |
+| `/platform` | Platform yöneticisi paneli: topluluklar, topluluk açma, yönetici atama (açılma talepleri pilotta kapalı). Yalnızca platform yöneticisine açılır |
 | `/k/[slug]` | Topluluk sayfası, başvuru, geri çekme ve ayrılma, ör. `/k/yazilim-bilisim` (etkinlik ve duyuru sekmeleri henüz bağlı değil) |
 | `/e/[slug]` | Etkinlik sayfası, ör. `/e/git-github-atolyesi` |
 | `/giris`, `/kayit` | Giriş yap, hesap aç |

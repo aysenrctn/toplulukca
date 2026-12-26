@@ -78,6 +78,7 @@ export function OverviewProvider({ children }: { children: (pending: number | un
   return <OverviewContext value={overview}>{children(pending)}</OverviewContext>;
 }
 
+/* Örnek platform paneli; gerçek panelde kullanılmaz (platform.tsx, Live…) */
 type PlatformState = {
   communities: PlatformCommunity[];
   setCommunities: React.Dispatch<React.SetStateAction<PlatformCommunity[]>>;

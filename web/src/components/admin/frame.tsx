@@ -287,35 +287,50 @@ function Manage({ pending, children }: { pending: number | undefined; children: 
   );
 }
 
-export function PlatformFrame({ children }: { children: ReactNode }) {
-  const { requests } = usePlatform();
+/* Yalnızca platform yöneticisine açılır; başkasına içerik çizilmez, istek de atılmaz. Asıl denetim sunucudadır. */
+function PlatformGate({ children }: { children: ReactNode }) {
+  const { user } = useSession();
+  // Örnek oturum platform yöneticisidir de
+  if (PREVIEW || user?.platformAdmin) return children;
+  return (
+    <PanelBox title="Bu sayfa sana açık değil" text="Platform yönetimini yalnızca platform yöneticileri görebilir.">
+      <Link href="/" className={btn("main")}>
+        Ana sayfaya dön
+      </Link>
+    </PanelBox>
+  );
+}
+
+/* `pending`: bekleyen açılma talebi; talepler pilotta kapalı (config/pilot.ts) */
+export function PlatformFrame({ pending, children }: { pending?: number; children: ReactNode }) {
   return (
     <PanelGate>
-      <Frame
-        sample
-        title="Platform yönetimi"
-        subtitle="Bütün topluluklar"
-        label="Platform bölümleri"
-        rail={[{ href: "/yonetim", label: "Topluluk yönetimi", icon: "users" }, platformItem(true)]}
-        nav={[
-          { href: "/platform", label: "Topluluklar", icon: "grid" },
-          ...(COMMUNITY_REQUESTS
-            ? [
-                {
-                  href: "/platform/talepler",
-                  label: "Açılma talepleri",
-                  icon: "inbox" as const,
-                  count: requests.filter((r) => r.status === "PENDING").length,
-                },
-              ]
-            : []),
-          { href: "/platform/yeni", label: "Topluluk aç", icon: "plus" },
-        ]}
-      >
-        {children}
-      </Frame>
+      <PlatformGate>
+        <Frame
+          sample={PREVIEW}
+          title="Platform yönetimi"
+          subtitle="Bütün topluluklar"
+          label="Platform bölümleri"
+          rail={[{ href: "/yonetim", label: "Topluluk yönetimi", icon: "users" }, platformItem(true)]}
+          nav={[
+            { href: "/platform", label: "Topluluklar", icon: "grid" },
+            ...(COMMUNITY_REQUESTS
+              ? [{ href: "/platform/talepler", label: "Açılma talepleri", icon: "inbox" as const, count: pending }]
+              : []),
+            { href: "/platform/yeni", label: "Topluluk aç", icon: "plus" },
+          ]}
+        >
+          {children}
+        </Frame>
+      </PlatformGate>
     </PanelGate>
   );
+}
+
+/* Tasarım incelemesi: örnek veri */
+export function SamplePlatformFrame({ children }: { children: ReactNode }) {
+  const pending = usePlatform().requests.filter((r) => r.status === "PENDING").length;
+  return <PlatformFrame pending={pending}>{children}</PlatformFrame>;
 }
 
 /* Adresi elle yazan ama izni olmayan yönetici: bölüm menüde de yoktur. `needs` içinden biri yeter. */

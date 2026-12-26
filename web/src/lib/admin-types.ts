@@ -94,6 +94,15 @@ export type ManagedCommunity = PanelCommunity & {
   announcements: AdminAnnouncement[];
 };
 
+/** İzni kim verdi: platform, topluluğun yöneticisi ya da artık yönetici olmayan biri (plan 3.4) */
+export type PermissionSource = "PLATFORM" | "ADMIN" | "FORMER_ADMIN";
+/** `id` kullanıcı kimliğidir (üyelik kimliği değil). */
+export type PlatformAdmin = {
+  id: string;
+  fullName: string;
+  permissions: { permission: Permission; source: PermissionSource }[];
+};
+
 /* Platform yöneticisi: topluluğun özel verisi (cevaplar, üyeler, kayıtlar) burada hiç yoktur. */
 export type PlatformCommunity = {
   id: string;
@@ -103,7 +112,7 @@ export type PlatformCommunity = {
   category: Category;
   shortDescription: string;
   isActive: boolean;
-  admins: { id: string; fullName: string }[];
+  admins: PlatformAdmin[];
 };
 
 export type OpeningRequest = {
