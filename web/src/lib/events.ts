@@ -1,9 +1,10 @@
+import { formatDate } from "./format";
 import type { Event } from "./types";
 
 /*
   Etkinliğin kendi durumu, kişiden bağımsız. Sıra backend'deki blockedReason sırasıdır (plan 14.1):
   EVENT_CANCELLED, EVENT_PAST, REGISTRATION_CLOSED.
-  Örnek veride "şimdi" yalnızca bir gündür; API gelince saat de hesaba katılacak (blockedReason yanıttan okunur).
+  Örnek veride "şimdi" yalnızca bir gündür. Etkinlik sayfası bunu kullanmaz: durum yanıttaki blockedReason'dan okunur (event-api.ts).
 */
 export type EventPhase = "cancelled" | "past" | "closed" | "open";
 
@@ -14,9 +15,9 @@ export function eventPhase(e: Pick<Event, "cancelled" | "date" | "registrationDe
   return "open";
 }
 
-/* Kayıt iptalinin sonucu: son kayıt günü geçtiyse kontenjan boş olsa da geri dönülemez. */
-export function cancelWarning(e: Parameters<typeof eventPhase>[0], today: string): string {
-  return eventPhase(e, today) === "closed"
+/* Kayıt iptalinin sonucu: kayıtlar kapandıysa kontenjan boş olsa da geri dönülemez. */
+export function cancelWarning(closed: boolean): string {
+  return closed
     ? "Kayıtlar kapandı; iptal edersen yeniden kayıt olamazsın."
     : "Yerin başka birine açılır. Kontenjan dolarsa yeniden kayıt olamazsın.";
 }
@@ -28,4 +29,11 @@ export function splitByDate<T extends Pick<Event, "date" | "start">>(events: T[]
     upcoming: sorted.filter((e) => e.date >= today),
     past: sorted.filter((e) => e.date < today).reverse(),
   };
+}
+
+/* "15:30-17:30"; başka gün bitiyorsa "22:00-11 Aralık 02:00" */
+export function timeRange({ start, end, endDate }: Pick<Event, "start" | "end" | "endDate">): string {
+  if (!endDate) return `${start}-${end}`;
+  const { day, month } = formatDate(endDate);
+  return `${start}-${day} ${month} ${end}`;
 }

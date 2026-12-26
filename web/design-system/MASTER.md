@@ -115,7 +115,7 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - **Boş:** Açıklama + bir çıkış yolu ("Filtreleri temizle").
 - **Hata (form):** Alan terk edilince kontrol; hata alanın altında, neden ve nasıl düzeltileceğiyle ("Şifre en az 8 karakter olmalı."). `aria-invalid` + `aria-describedby`.
 - **Gönderiliyor:** Düğme pasif, metni "Gönderiliyor…".
-- **Etkinlik kapanınca:** iptal, “Sona erdi”, “Kayıt kapandı” bu sırayla bakılır (`eventPhase`, `src/lib/events.ts`). Geçmiş ve iptal edilen etkinlikte kayıt düğmesi, kalan yer ve “Takvimime ekle” gösterilmez; yerine topluluğun sayfasına bağlantı konur.
+- **Etkinlik kapanınca:** iptal, “Sona erdi”, “Kayıt kapandı” bu sırayla bakılır; etkinlik sayfasında sıra sunucunun `blockedReason` yanıtından gelir (`src/lib/event-api.ts`). Başlamış ama bitmemiş etkinlik “Başladı” yazar. Geçmiş ve iptal edilen etkinlikte kayıt düğmesi, kalan yer ve “Takvimime ekle” gösterilmez; yerine topluluğun sayfasına bağlantı konur.
 - **Giriş gerekli:** Yalnızca hesabı olanın görebileceği sayfada ziyaretçi `LoginFirst` kutusunu görür.
 - **404:** Markalı sayfa (`app/not-found.tsx`), topluluklara ve haftaya dönüş.
 

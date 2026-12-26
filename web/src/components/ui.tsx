@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import type { Category, Club, Event, Membership, Tint } from "@/lib/types";
-import { formatDate, spotsLeft } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 
 export const tintBg: Record<Tint, string> = {
   pink: "bg-pink",
@@ -115,13 +115,16 @@ export function MembershipPill({ status }: { status: Membership }) {
   return m ? <Pill tone={m.tone}>{m.text}</Pill> : null;
 }
 
+/** Bu kadar ya da daha az yer kaldıysa rozetle uyarılır */
+export const FEW_LEFT = 5;
+
 /* Etkinliğin kapasite / kayıt durumu, tek rozet */
 export function EventPill({ event }: { event: Event }) {
   if (event.cancelled) return <Pill tone="no">İptal edildi</Pill>;
   if (event.registration === "registered") return <Pill tone="ok">Kayıtlısın</Pill>;
-  const left = spotsLeft(event);
+  const { left } = event;
   if (left === 0) return <Pill>Doldu</Pill>;
-  if (left !== undefined && left <= 5) return <Pill tone="left">{left} yer kaldı</Pill>;
+  if (left !== undefined && left <= FEW_LEFT) return <Pill tone="left">{left} yer kaldı</Pill>;
   if (event.membersOnly) return <Pill>Üyelere özel</Pill>;
   return null;
 }

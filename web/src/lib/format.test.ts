@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatDate, formatRange, spotsLeft, weekOf } from "./format";
-import type { Event } from "./types";
+import { addDays, formatDate, formatRange, weekOf } from "./format";
 
 describe("formatDate", () => {
   it("günü, ayı ve haftanın gününü Türkçe verir", () => {
@@ -58,18 +57,5 @@ describe("formatRange", () => {
 
   it("ay değişince iki ay da yazılır", () => {
     expect(formatRange("2026-11-30", "2026-12-06")).toBe("30 Kasım-6 Aralık");
-  });
-});
-
-describe("spotsLeft", () => {
-  const event = (capacity: number | undefined, registered: number) => ({ capacity, registered }) as Event;
-
-  it("kalan yeri verir, eksiye düşmez", () => {
-    expect(spotsLeft(event(30, 27))).toBe(3);
-    expect(spotsLeft(event(30, 31))).toBe(0);
-  });
-
-  it("kontenjansız etkinlikte sayı yok", () => {
-    expect(spotsLeft(event(undefined, 12))).toBeUndefined();
   });
 });

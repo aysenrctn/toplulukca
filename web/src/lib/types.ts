@@ -58,22 +58,31 @@ export type MyMembership = Pick<Club, "slug" | "short" | "initials" | "tint" | "
 
 export type ApplicationQuestion = { id: string; text: string };
 
+/** Etkinlik sayfasında ve listelerde topluluğun görünen kısmı */
+export type EventClub = Pick<Club, "slug" | "name" | "short" | "initials" | "tint">;
+
 export type Event = {
-  id: string;
   slug: string;
   title: string;
   club: string;
   date: string; // YYYY-MM-DD
   start: string;
   end: string;
+  /** Etkinlik başka bir gün bitiyorsa o gün */
+  endDate?: string; // YYYY-MM-DD
   // Üyelere özel etkinlikte üye olmayana gönderilmez.
   place?: string;
-  capacity?: number;
-  registered: number;
+  online?: boolean;
+  /** Çevrim içi etkinliğin bağlantısı; yalnızca kayıtlı kişiye ve yöneticiye gelir */
+  onlineUrl?: string;
+  /** Kalan yer; sınırsızsa yok. Kontenjan ve kayıt sayısı herkese açık yanıtta dönmez (karar #23). */
+  left?: number;
   /** Son kayıt günü (o gün dahil); yoksa etkinlik başlayana kadar açık */
   registrationDeadline?: string; // YYYY-MM-DD
+  registrationDeadlineTime?: string;
   membersOnly?: boolean;
   cancelled?: boolean;
+  cancelReason?: string;
   description: string[];
   program?: { time: string; text: string }[];
   bring?: string;
@@ -106,4 +115,15 @@ export type CurrentUser = {
   email: string;
   /** Doğrulanmamış kullanıcı başvuru ve kayıt yapamaz (karar #11) */
   emailVerified: boolean;
+};
+
+/** Hesabım'daki etkinlik kaydı */
+export type MyRegistration = Pick<Event, "slug" | "title" | "date" | "start" | "end" | "endDate" | "place" | "online" | "cancelled"> & {
+  club: Pick<EventClub, "short">;
+  /** Topluluk kapatılmış: etkinliğin sayfası açılmaz */
+  inactive?: boolean;
+  /** Başlamış: kayıt artık iptal edilemez */
+  started?: boolean;
+  /** Son kayıt anı geçmiş: iptal edilirse geri dönülemez */
+  closed?: boolean;
 };
