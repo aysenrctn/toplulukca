@@ -19,20 +19,6 @@ import { TODAY } from "@/mocks/today";
   kişiye özel yer ve bağlantı statik HTML'e girmez.
 */
 export function LiveEventPage({ slug }: { slug: string }) {
-  const { status, user } = useSession();
-  // Hesap değişince (çıkış ya da başka kişinin girişi) sayfa baştan okunur: önceki kişinin kaydı ve bağlantısı bellekte
-  // de kalmaz. Oturum okunurken ya da okunamadığında kim olduğu bilinmez, eldeki sayfa korunur.
-  const [owner, setOwner] = useState<string | null>(null);
-  const [visit, setVisit] = useState(0);
-  const current = user?.email ?? (status === "visitor" ? null : owner);
-  if (current !== owner) {
-    setOwner(current);
-    if (owner) setVisit(visit + 1);
-  }
-  return <LiveEvent key={visit} slug={slug} />;
-}
-
-function LiveEvent({ slug }: { slug: string }) {
   const { user } = useSession();
   const { data: page, error, retry, reload, update } = useLoad(slug, loadEvent);
 

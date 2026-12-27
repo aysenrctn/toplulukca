@@ -2,19 +2,20 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { LoadError } from "./load-state";
 import { useSession } from "./session";
 import { ClubMark, MembershipPill, Skeleton, buttonClass } from "./ui";
 import { useClubs, type Clubs } from "./use-clubs";
+import { useNextRegistration, useToday, useWeekEvents } from "./use-events";
 import { WaveHero } from "./wave";
-import { WeekPlanner } from "./week-planner";
+import { WeekPlanner, WeekSkeleton } from "./week-planner";
 import { ClubBoard } from "./club-board";
-import type { Announcement, Club, Event } from "@/lib/types";
+import type { Announcement, Club, ListedEvent } from "@/lib/types";
 import { addDays, formatDate, formatRange, weekOf } from "@/lib/format";
-import { TODAY } from "@/mocks/today";
 
+/** Yalnızca tasarım incelemesinin örnek verisi; canlıda hepsi boştur */
 type Props = {
-  days: string[];
-  events: Event[];
+  events: ListedEvent[];
   clubs: Club[];
   announcements: Announcement[];
 };
@@ -22,29 +23,19 @@ type Props = {
 /* Ana sayfa: ziyaretçi önce toplulukları görür, giriş yapmış öğrenci kendi haftasını. */
 export function HomeView(props: Props) {
   const { loggedIn } = useSession();
-  if (!loggedIn) {
-    return <ClubBoard landing clubs={props.clubs} events={props.events} days={props.days} />;
-  }
+  if (!loggedIn) return <ClubBoard landing clubs={props.clubs} events={props.events} />;
   return <AgendaView {...props} />;
 }
 
-export function AgendaView({
-  days,
-  events,
-  clubs,
-  announcements,
-}: {
-  days: string[];
-  events: Event[];
-  clubs: Club[];
-  announcements: Announcement[];
-}) {
+/* Haftanın etkinlikleri ve yan sütundaki topluluklar backend'den gelir; duyurular bağlanana kadar canlıda gösterilmez. */
+export function AgendaView({ events: sample, clubs, announcements }: Props) {
   const { loggedIn } = useSession();
-  // Yan sütundaki topluluklar backend'den gelir; etkinlik ve duyurular KAN-37'ye kadar örnek veridir.
   const live = useClubs(clubs);
+  const today = useToday();
   const [offset, setOffset] = useState(0);
-  const week = offset === 0 ? days : weekOf(addDays(TODAY, offset * 7));
-  const weekEvents = events.filter((e) => week.includes(e.date));
+  const week = today && weekOf(addDays(today, offset * 7));
+  const { list, error, retry } = useWeekEvents(week || null, sample);
+  const range = week && formatRange(week[0], week[6]);
   const title =
     offset === 0
       ? "Kampüste bu hafta"
@@ -52,10 +43,8 @@ export function AgendaView({
         ? "Kampüste gelecek hafta"
         : offset === -1
           ? "Kampüste geçen hafta"
-          : `Kampüste ${formatRange(week[0], week[6])}`;
-
-  // Ziyaretçi kişisel durum görmez: kayıt rozetleri kalkar.
-  const shown = loggedIn ? weekEvents : weekEvents.map((e) => ({ ...e, registration: "none" as const }));
+          : `Kampüste ${range}`;
+  const count = list?.filter((e) => e.phase !== "cancelled").length;
 
   return (
     <main>
@@ -64,8 +53,14 @@ export function AgendaView({
           <div>
             <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">{title}</h1>
             <p className="mt-3 max-w-xl text-lg text-ink-2">
-              {formatRange(week[0], week[6])} arasında {weekEvents.filter((e) => !e.cancelled).length} topluluk etkinliği
-              var.{!loggedIn && " Göz atmak için hesap gerekmez."}
+              {!range
+                ? "Topluluk etkinlikleri gün gün burada."
+                : count === undefined
+                  ? `${range} arasındaki topluluk etkinlikleri.`
+                  : count === 0
+                    ? `${range} arasında topluluk etkinliği yok.`
+                    : `${range} arasında ${count} topluluk etkinliği var.`}
+              {!loggedIn && " Göz atmak için hesap gerekmez."}
             </p>
           </div>
           <div className="flex gap-2">
@@ -90,11 +85,17 @@ export function AgendaView({
 
       <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-20 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0">
-          <WeekPlanner key={week[0]} days={week} events={shown} clubs={clubs} today={TODAY} />
+          {error ? (
+            <LoadError title="Etkinlikler yüklenemedi" error={error} onRetry={retry} />
+          ) : week && today && list ? (
+            <WeekPlanner key={week[0]} days={week} events={list} today={today} />
+          ) : (
+            <WeekSkeleton />
+          )}
         </div>
         <aside className="flex min-w-0 flex-col gap-6">
           {loggedIn ? (
-            <MemberAside live={live} events={events} clubs={clubs} announcements={announcements} />
+            <MemberAside live={live} today={today} events={sample} clubs={clubs} announcements={announcements} />
           ) : (
             <VisitorAside live={live} clubs={clubs} announcements={announcements} />
           )}
@@ -161,18 +162,18 @@ function VisitorAside({ live, clubs, announcements }: { live: Clubs; clubs: Club
 
 function MemberAside({
   live,
+  today,
   events,
   clubs,
   announcements,
 }: {
   live: Clubs;
-  events: Event[];
+  today: string | null;
+  events: ListedEvent[];
   clubs: Club[];
   announcements: Announcement[];
 }) {
-  const next = events
-    .filter((e) => e.registration === "registered" && e.date >= TODAY && !e.cancelled)
-    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  const next = useNextRegistration(events);
   const known = live.list ?? [];
   const mine = known.filter((c) => c.membership !== "none");
   const discover = known.filter((c) => c.membership === "none").slice(0, 4);
@@ -185,8 +186,8 @@ function MemberAside({
         <Link href={`/e/${next.slug}`} className="group block rounded-2xl bg-pink p-5">
           <p className="font-display text-2xl leading-tight font-semibold">{next.title}</p>
           <p className="mt-2 text-sm text-ink-2">
-            Sıradaki kaydın: {next.date === TODAY ? "bugün" : formatDate(next.date).weekday} {next.start}
-            {next.place && `, ${next.place}`}.
+            Sıradaki kaydın: {next.date === today ? "bugün" : formatDate(next.date).long} {next.start}
+            {(next.online || next.place) && `, ${next.online ? "çevrim içi" : next.place}`}.
           </p>
           <p className="mt-4 text-sm font-medium underline decoration-berry/40 decoration-2 underline-offset-2 transition-colors group-hover:decoration-berry">
             Ayrıntılar

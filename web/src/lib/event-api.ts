@@ -1,9 +1,9 @@
 import { api } from "./api";
 import { isApiError } from "./api-errors";
 import { clubInitials, shortNameOf } from "./communities";
-import { dayOf, timeOf } from "./format";
+import { addDays, dayOf, dayStart, timeOf } from "./format";
 import { loadAll } from "./pages";
-import type { Event, EventClub, MyRegistration, Tint } from "./types";
+import type { Event, EventClub, EventPhase, ListedEvent, MyRegistration, Tint } from "./types";
 
 /* Etkinlik ve kayıt uçları (plan 7.7, 7.8, 14.2). Yanıt türleri backend'deki DTO'larla aynıdır. */
 
@@ -149,6 +149,69 @@ export async function cancelRegistration(slug: string, reload: () => Promise<unk
 /** Takvim dosyası; tarayıcı doğrudan indirir */
 export const calendarUrl = (slug: string) => `/api/v1${path(slug)}/calendar.ics`;
 
+/** Listelerin ortak öğesi (plan 7.7) */
+export type EventListItemResponse = Pick<
+  EventResponse,
+  | "slug"
+  | "title"
+  | "startsAt"
+  | "endsAt"
+  | "locationType"
+  | "locationText"
+  | "registrationRule"
+  | "status"
+  | "remainingSpots"
+  | "community"
+> & { viewer: { registrationStatus: "NONE" | "REGISTERED" } | null };
+
+/* Son kayıt tarihi liste yanıtında yoktur: "Kayıt kapandı" yalnızca etkinlik sayfasında görünür. */
+function phaseOf(e: EventListItemResponse, now: Date): EventPhase {
+  if (e.status === "CANCELLED") return "cancelled";
+  if (isOngoing(e, now)) return "ongoing";
+  return new Date(e.startsAt) <= now ? "past" : "open";
+}
+
+export const toListedEvent = (e: EventListItemResponse, now = new Date()): ListedEvent => ({
+  slug: e.slug,
+  title: e.title,
+  club: toEventClub(e.community),
+  ...toWhen(e),
+  place: e.locationText ?? undefined,
+  online: e.locationType === "ONLINE",
+  left: e.remainingSpots ?? undefined,
+  membersOnly: e.registrationRule === "MEMBERS_ONLY",
+  registration: e.viewer?.registrationStatus === "REGISTERED" ? "registered" : "none",
+  phase: phaseOf(e, now),
+});
+
+/** Ziyaretçinin gördüğü: kendi kaydı ve üyelere özel yer yok */
+export const forVisitor = (e: ListedEvent): ListedEvent => ({
+  ...e,
+  registration: "none",
+  place: e.membersOnly ? undefined : e.place,
+});
+
+const loadEvents = async (path: string, signal?: AbortSignal) =>
+  (await loadAll<EventListItemResponse>(path, (e) => e.slug, signal)).map((e) => toListedEvent(e));
+
+/** `monday`: haftanın ilk günü. Haftanın sınırı Türkiye saatine göredir. */
+export const loadWeekEvents = (monday: string, signal?: AbortSignal) =>
+  loadEvents(`/events?from=${dayStart(monday)}&to=${dayStart(addDays(monday, 7))}`, signal);
+
+export const loadUpcomingEvents = (_key: string, signal?: AbortSignal) => loadEvents("/events", signal);
+
+export type EventLists = { upcoming: ListedEvent[]; past: ListedEvent[] };
+
+/** Topluluğun etkinlikleri. Sunucu başlangıca göre ayırır; süren etkinlik burada yaklaşanların başına alınır. */
+export async function loadClubEvents(slug: string, signal?: AbortSignal): Promise<EventLists> {
+  const list = (when: "upcoming" | "past") => loadEvents(`/communities/${encodeURIComponent(slug)}/events?when=${when}`, signal);
+  const [upcoming, started] = await Promise.all([list("upcoming"), list("past")]);
+  return {
+    upcoming: [...started.filter((e) => e.phase === "ongoing").reverse(), ...upcoming],
+    past: started.filter((e) => e.phase !== "ongoing"),
+  };
+}
+
 /** GET /me/registrations öğesi */
 export type MyRegistrationResponse = Pick<
   EventResponse,
@@ -170,12 +233,17 @@ export function toMyRegistration(r: MyRegistrationResponse, now = new Date()): M
   };
 }
 
+const loadRegistrations = async (when: "upcoming" | "past", signal?: AbortSignal) =>
+  (await loadAll<MyRegistrationResponse>(`/me/registrations?when=${when}`, (r) => r.slug, signal)).map((r) => toMyRegistration(r));
+
+/** Sıradaki kayıt: başlamamış, iptal edilmemiş, sayfası açık ilk etkinlik */
+export const loadNextRegistration = async (_key: string, signal?: AbortSignal): Promise<MyRegistration | null> =>
+  (await loadRegistrations("upcoming", signal)).find((r) => !r.started && !r.cancelled && !r.inactive) ?? null;
+
 export type MyRegistrations = { upcoming: MyRegistration[]; past: MyRegistration[] };
 
 /** Kişinin bütün etkin kayıtları. Ayrımı sunucu bitişe göre yapar: süren etkinlik yaklaşanlarda kalır. */
 export async function loadMyRegistrations(_key: string, signal?: AbortSignal): Promise<MyRegistrations> {
-  const list = async (when: "upcoming" | "past") =>
-    (await loadAll<MyRegistrationResponse>(`/me/registrations?when=${when}`, (r) => r.slug, signal)).map((r) => toMyRegistration(r));
-  const [upcoming, past] = await Promise.all([list("upcoming"), list("past")]);
+  const [upcoming, past] = await Promise.all([loadRegistrations("upcoming", signal), loadRegistrations("past", signal)]);
   return { upcoming, past };
 }

@@ -1,5 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { asVisitor, cancelRegistration, isOutdated, toEventPage, toMyRegistration, type EventResponse } from "./event-api";
+import {
+  asVisitor,
+  cancelRegistration,
+  forVisitor,
+  isOutdated,
+  loadClubEvents,
+  loadWeekEvents,
+  toEventPage,
+  toListedEvent,
+  toMyRegistration,
+  type EventListItemResponse,
+  type EventResponse,
+} from "./event-api";
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 
@@ -146,5 +158,54 @@ describe("cancelRegistration", () => {
     expect(await cancelRegistration("a", async () => {}, fallback)).toBe("unchanged");
     await expect(cancelRegistration("a", offline, fallback)).rejects.toMatchObject({ code: "REGISTRATION_CLOSED" });
     expect(fallback).not.toHaveBeenCalled();
+  });
+});
+
+const listItem: EventListItemResponse = { ...response, viewer: { registrationStatus: "REGISTERED" } };
+
+describe("toListedEvent", () => {
+  it("durumu başlangıç ve bitişe göre belirler, iptal önce gelir", () => {
+    const phase = (now: string, status: EventListItemResponse["status"] = "PUBLISHED") =>
+      toListedEvent({ ...listItem, status }, new Date(now)).phase;
+    expect(phase("2026-12-16T12:29:59Z")).toBe("open");
+    expect(phase("2026-12-16T12:30:00Z")).toBe("ongoing");
+    expect(phase("2026-12-16T14:30:00Z")).toBe("past");
+    expect(phase("2026-12-16T14:30:00Z", "CANCELLED")).toBe("cancelled");
+  });
+
+  it("oturum yoksa kayıt yoktur; ziyaretçi üyelere özel yeri görmez", () => {
+    expect(toListedEvent({ ...listItem, viewer: null }, NOW).registration).toBe("none");
+    expect(forVisitor(toListedEvent(listItem, NOW))).toMatchObject({ registration: "none", place: undefined });
+  });
+});
+
+describe("liste istekleri", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  const serve = (itemsOf: (url: string) => EventListItemResponse[]) => {
+    const urls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      urls.push(url);
+      const items = itemsOf(url);
+      return new Response(JSON.stringify({ items, meta: { total: items.length } }));
+    });
+    return urls;
+  };
+
+  it("hafta, Türkiye'de pazartesi gece yarısından sonraki pazartesiye kadardır", async () => {
+    const urls = serve(() => []);
+    await loadWeekEvents("2026-12-28");
+    expect(urls[0]).toContain("from=2026-12-27T21:00:00.000Z&to=2027-01-03T21:00:00.000Z");
+  });
+
+  it("süren etkinlik topluluğun geçmişlerinde değil yaklaşanlarında, başta görünür", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-16T13:00:00Z"), toFake: ["Date"] });
+    const at = (slug: string, day: string) => ({ ...listItem, slug, startsAt: `${day}T12:30:00Z`, endsAt: `${day}T14:30:00Z` });
+    serve((url) => (url.includes("when=past") ? [at("suren", "2026-12-16"), at("eski", "2026-12-02")] : [at("yeni", "2026-12-20")]));
+    const { upcoming, past } = await loadClubEvents("yazilim-bilisim");
+    expect(upcoming.map((e) => e.slug)).toEqual(["suren", "yeni"]);
+    expect(past.map((e) => e.slug)).toEqual(["eski"]);
   });
 });
