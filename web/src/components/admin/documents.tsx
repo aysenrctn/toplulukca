@@ -2,18 +2,20 @@
 
 import { useState, type ReactNode } from "react";
 import { toSlug } from "@/lib/admin";
-import type { AdminEvent, Application, Member } from "@/lib/admin-types";
+import type { Application, EventRegistration, Member, PanelEvent } from "@/lib/admin-types";
 import { applicationRows } from "@/lib/applications";
 import { downloadCsv } from "@/lib/csv";
 import { dayOf, fullDate } from "@/lib/format";
 import { loadAllApplications, loadAllMembers } from "@/lib/manage";
+import { eventPath, loadEvents, loadRegistrations } from "@/lib/manage-events";
+import { useLoad } from "@/lib/use-load";
 import { TODAY } from "@/mocks/today";
 import { Icon, cx, type IconName } from "../ui";
 import { ActionError, useAction } from "../use-action";
-import { useCommunity, usePanel } from "./store";
-import { PageHead, Panel, Split, Tile, btn } from "./ui";
+import { samplePanelEvent, useCommunity, usePanel } from "./store";
+import { LoadFailed, PageHead, Panel, Skeletons, Split, Tile, btn } from "./ui";
 
-/* Listeler ekrandaki veriden, tarayıcıda oluşturulur. API gelince sunucunun CSV ucu kullanılacak (plan 7.8, P1). */
+/* Dosyalar tarayıcıda oluşturulur; sunucunun CSV ucu P1 (plan 7.8). */
 export function downloadMembers(slug: string, members: Member[], today: string) {
   downloadCsv(`${slug}-uyeler-${today}`, [
     ["Ad", "Rol", "Katılma tarihi"],
@@ -27,16 +29,20 @@ function downloadApplications(slug: string, applications: Application[], today: 
   downloadCsv(`${slug}-basvurular-${today}`, applicationRows(applications));
 }
 
-export function downloadRegistrations(slug: string, e: AdminEvent) {
+export function downloadRegistrations(
+  slug: string,
+  e: Pick<PanelEvent, "title" | "date">,
+  registrations: EventRegistration[],
+) {
   downloadCsv(`${slug}-${toSlug(e.title)}-${e.date}`, [
     ["Ad", "Katılım"],
-    ...[...e.registrations]
+    ...[...registrations]
       .sort((a, b) => a.fullName.localeCompare(b.fullName, "tr"))
       .map((r) => [r.fullName, r.attended === null ? "İşaretlenmedi" : r.attended ? "Geldi" : "Gelmedi"]),
   ]);
 }
 
-/* Gerçek panel: liste, "İndir"e basınca sunucudan baştan sona okunur. Katılım listeleri KAN-37 ile bağlanacak. */
+/* Gerçek panel: liste, "İndir"e basınca sunucudan baştan sona okunur. */
 export function LiveDocuments() {
   const { community, can } = usePanel();
   const { slug } = community;
@@ -61,12 +67,54 @@ export function LiveDocuments() {
           </ul>
         </Panel>
       )}
-      {can("EVENTS") && (
-        <Panel title="Etkinlik katılım listeleri">
-          <p className="text-ink-2">Önizleme: bu bölüm henüz sunucuya bağlanmadı.</p>
-        </Panel>
-      )}
+      {can("EVENTS") && <LiveEventLists slug={slug} />}
     </DocumentsPage>
+  );
+}
+
+function LiveEventLists({ slug }: { slug: string }) {
+  const { data, error, retry } = useLoad(slug, loadEvents);
+  return (
+    <EventLists
+      events={data}
+      failed={error ? <LoadFailed error={error} onRetry={retry} /> : undefined}
+      onDownload={async (e) => downloadRegistrations(slug, e, await loadRegistrations(eventPath(slug, e.id)))}
+    />
+  );
+}
+
+function EventLists({
+  events,
+  failed,
+  onDownload,
+}: {
+  /** Okunana kadar boş */
+  events?: PanelEvent[];
+  failed?: ReactNode;
+  onDownload: (e: PanelEvent) => Promise<void>;
+}) {
+  const list = events?.filter((e) => e.registered > 0).sort((a, b) => b.date.localeCompare(a.date));
+  return (
+    <Panel title="Etkinlik katılım listeleri">
+      {failed ??
+        (!list ? (
+          <Skeletons label="Etkinlikler yükleniyor" />
+        ) : list.length ? (
+          <ul className="divide-y divide-line-2">
+            {list.map((e) => (
+              <Row
+                key={e.id}
+                icon="calendar"
+                name={e.title}
+                detail={`${fullDate(e.date)}, ${e.registered} kayıtlı${e.status === "CANCELLED" ? ", iptal edildi" : ""}`}
+                onDownload={() => onDownload(e)}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-ink-2">Kaydı olan etkinlik yok.</p>
+        ))}
+    </Panel>
   );
 }
 
@@ -96,9 +144,6 @@ function DocumentsPage({ children }: { children: ReactNode }) {
 export function Documents() {
   const { community, can } = useCommunity();
   const { slug, members, applications } = community;
-  const events = community.events
-    .filter((e) => e.registrations.length > 0)
-    .sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <DocumentsPage>
@@ -121,23 +166,12 @@ export function Documents() {
         </Panel>
       )}
       {can("EVENTS") && (
-        <Panel title="Etkinlik katılım listeleri">
-          {events.length ? (
-            <ul className="divide-y divide-line-2">
-              {events.map((e) => (
-                <Row
-                  key={e.id}
-                  icon="calendar"
-                  name={e.title}
-                  detail={`${fullDate(e.date)}, ${e.registrations.length} kayıtlı`}
-                  onDownload={async () => downloadRegistrations(slug, e)}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-ink-2">Kaydı olan etkinlik yok.</p>
-          )}
-        </Panel>
+        <EventLists
+          events={community.events.map(samplePanelEvent)}
+          onDownload={async (e) =>
+            downloadRegistrations(slug, e, community.events.find(({ id }) => id === e.id)!.registrations)
+          }
+        />
       )}
     </DocumentsPage>
   );

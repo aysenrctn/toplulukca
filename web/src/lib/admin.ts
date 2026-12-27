@@ -1,4 +1,4 @@
-import type { Admin, AdminEvent, Permission, ProgramStep } from "./admin-types";
+import type { Admin, PanelEvent, Permission, ProgramStep } from "./admin-types";
 import { formatDate } from "./format";
 
 export const PERMISSIONS: { key: Permission; label: string; does: string }[] = [
@@ -68,7 +68,8 @@ export const toSlug = (name: string) =>
 
 /* Formdaki program satırı: `key` yalnızca satırı silerken doğru kutunun gitmesi içindir, kaydedilmez */
 export type DraftStep = ProgramStep & { key: string };
-export type EventDraft = Omit<AdminEvent, "id" | "status" | "registrations" | "cancelReason" | "program"> & {
+export type EventDraft = Omit<PanelEvent, "id" | "status" | "registered" | "phase" | "cancelReason" | "program" | "endDate"> & {
+  endDate: string;
   program: DraftStep[];
 };
 
@@ -84,8 +85,8 @@ export const STEP_MAX_LENGTH = 120;
 const isBlankStep = (s: DraftStep, steps: DraftStep[], start: string) =>
   !s.text.trim() && (!s.time || (steps.length === 1 && s.time === start));
 
-/* Boş satır kaydedilmez; formda da kaldırılır */
-export const dropBlankSteps = (steps: DraftStep[], start: string) => steps.filter((s) => !isBlankStep(s, steps, start));
+/* Boş satır kaydedilmez */
+const dropBlankSteps = (steps: DraftStep[], start: string) => steps.filter((s) => !isBlankStep(s, steps, start));
 
 /* Backend'e giden biçim */
 export const cleanProgram = (steps: DraftStep[], start: string): ProgramStep[] =>
@@ -108,24 +109,42 @@ export function validateProgram(steps: DraftStep[], start: string) {
   return errors;
 }
 
-/* Backend'in kuralları (plan 7.7); sunucu da aynısını denetler. `today` örnek verinin bugünüdür. */
-export function validateEvent(e: EventDraft, registered: number, today: string) {
+/* Boş satırlar ve baştaki, sondaki boşluklar sayılmadan iki form aynı mı? */
+const essence = ({ program, ...rest }: EventDraft) =>
+  JSON.stringify([
+    cleanProgram(program, rest.start),
+    ...Object.entries(rest)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, v]) => (typeof v === "string" ? v.trim() : v)),
+  ]);
+export const sameEvent = (a: EventDraft, b: EventDraft) => essence(a) === essence(b);
+
+export type Now = { date: string; time: string };
+
+/* Backend'in kuralları (plan 7.7); sunucu da aynısını kendi saatiyle denetler. `now` Türkiye saatidir. */
+export function validateEvent(e: EventDraft, registered: number, now: Now, publishing: boolean) {
   const errors: Partial<Record<keyof EventDraft, string>> = {};
   if (!e.title.trim()) errors.title = "Etkinliğin adını yaz.";
   if (!e.description.trim()) errors.description = "Etkinliği bir iki cümleyle anlat.";
   if (!e.date) errors.date = "Tarih seç.";
-  // Bugünse başlangıç saatinin geçip geçmediğine sunucu kendi saatiyle bakar.
-  else if (e.date < today) errors.date = "Geçmiş bir tarih seçilemez.";
+  else if (e.date < now.date) errors.date = "Geçmiş bir tarih seçilemez.";
   if (!e.start) errors.start = "Başlangıç saatini yaz.";
+  else if (e.date === now.date && e.start <= now.time) errors.start = "Bu saat geçti.";
+  const endDate = e.endDate || e.date;
+  if (endDate < e.date) errors.endDate = "Bitiş, başlangıçtan önce olamaz.";
   if (!e.end) errors.end = "Bitiş saatini yaz.";
-  else if (e.start && e.end <= e.start) errors.end = "Bitiş, başlangıçtan sonra olmalı.";
+  else if (e.start && endDate === e.date && e.end <= e.start)
+    errors.end = "Bitiş, başlangıçtan sonra olmalı. Ertesi gün bitiyorsa bitiş tarihini değiştir.";
   if (!e.location.trim()) errors.location = e.locationType === "ONLINE" ? "Katılım bağlantısını yaz." : "Yeri yaz.";
-  else if (e.locationType === "ONLINE" && !/^https?:\/\/\S+$/.test(e.location.trim()))
+  else if (e.locationType === "ONLINE" && !/^https:\/\/\S+$/.test(e.location.trim()))
     errors.location = "Bağlantı https:// ile başlamalı.";
   if (e.capacity !== null && (!Number.isInteger(e.capacity) || e.capacity < 1)) errors.capacity = "Kontenjanı rakamla yaz ya da boş bırak.";
   else if (e.capacity !== null && e.capacity < registered)
     errors.capacity = `${registered} kişi kayıtlı; kontenjan bunun altına inemez.`;
   if (e.registrationDeadline && e.date && e.registrationDeadline > e.date)
     errors.registrationDeadline = "Son kayıt günü etkinlikten sonra olamaz.";
+  // Yayındaki etkinliğin kaydı kapanmış olabilir; kaydı baştan kapalı etkinlik yayımlanamaz.
+  else if (publishing && e.registrationDeadline && e.registrationDeadline < now.date)
+    errors.registrationDeadline = "Bu gün geçti. Yayımlamadan önce düzelt ya da boş bırak.";
   return errors;
 }

@@ -30,6 +30,8 @@ export type AdminEvent = {
   description: string;
   date: string;
   start: string;
+  /** Bitiş günü; boşsa aynı gün */
+  endDate?: string;
   end: string;
   locationType: "IN_PERSON" | "ONLINE";
   /** Yüz yüze ise yer, çevrim içi ise bağlantı */
@@ -45,6 +47,11 @@ export type AdminEvent = {
   cancelReason?: string;
   registrations: EventRegistration[];
 };
+
+/** Bugüne göre: gelecek gün, bugün ama başlamadı, sürüyor, bitti */
+export type EventPhase = "UPCOMING" | "TODAY" | "ONGOING" | "PAST";
+/** Listede ve formda görünen etkinlik; kayıtlı kişiler yalnızca kayıt sayfasında okunur */
+export type PanelEvent = Omit<AdminEvent, "registrations"> & { registered: number; phase: EventPhase };
 
 export type AdminAnnouncement = {
   id: string;
