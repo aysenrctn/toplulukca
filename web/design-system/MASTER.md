@@ -9,7 +9,7 @@ Kaynaklar: [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-ski
 
 - **Sade, sıcak, öğrenci işi.** Kurumsal değil, "AI şablonu" gibi değil.
 - **Stil:** Yumuşatılmış "renk blokları" (Vibrant & Block-based) + gölgesiz, ince kenarlıklı kartlar + kategori kutularında Bento ızgara.
-- **Desen:** Topluluk kanıtı önde (kaç öğrenci, kaç topluluk), tek ana aksiyon, durum her yerde görünür.
+- **Desen:** Önce ne olduğu ve nasıl katılındığı, sonra gerçek topluluklar ve etkinlikler; tek ana aksiyon, durum her yerde görünür.
 
 ### unslop yönü (beş satır)
 
@@ -92,7 +92,7 @@ Durum rozetleri (`Pill`): üye/kayıtlı yeşil, bekliyor sarı, olumsuz/iptal g
 - Köşe: kart ve açılır panel `rounded-2xl` (16 px), büyük renk bloğu ve pencere `rounded-3xl`, düğme ve çip `rounded-full`. İç içe köşe: iç köşe dış köşeden aradaki boşluk kadar küçük olur, en az 4 px; küçük köşe yuvarlanıp bir üst adıma çıkabilir (16 px kart + 12 px boşluk içindeki satır `rounded-lg`, 8 px).
 - Gölge: yalnızca iki seviye. `shadow-soft` (arama kutusu), `shadow-lift` (açılır panel). Kartlarda gölge yok. Rastgele gölge yok.
 - Kenarlık: kart ve ayraçlarda `border-line` (#ece2de). Çerçeveli düğmenin kenarı `field` (beyazda 3.6:1), üzerine gelince `ink-2`.
-- İkon: tek set, 1.6 çizgi kalınlığı (`Icon`), metin içinde 16 px (`size-4`); üst menüde, arama kutusunda ve kendi kutusunda tek başına duran ikonlarda 20 px (`size-5`). Rengi metninin rengi. Emoji ikon yok.
+- İkon: tek set, 1.6 çizgi kalınlığı (`Icon`), metin içinde 16 px (`size-4`); üst menüde, arama kutusunda ve kendi kutusunda tek başına duran ikonlarda 20 px (`size-5`). Rengi metninin rengi; “Toplulukça nedir?” kutularının (`AboutIntro`) başlık ikonları istisnadır, ahududu kalır. Emoji ikon yok.
 - Kategori rengi kartın başlık bandına değil, başlığın yanındaki küçük kareye konur; pastel renk topluluk işaretlerinde ve renkli anlarda kalır.
 - Ahududu: ana aksiyon, seçili sekme çizgisi, takvim yaprağındaki ay adı, etkinlik listelerindeki gün ve saat. Liste satırlarındaki düğmeler `outline`; ekranda tek ahududu düğme.
 - Üst menü düz beyaz (`bg-surface`), dalgalı sayfaların en üstünde saydam; bulanıklık (backdrop-blur) yok.
