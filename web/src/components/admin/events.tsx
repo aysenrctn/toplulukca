@@ -528,7 +528,8 @@ function EventForm({
                 <TextField
                   label={v.locationType === "ONLINE" ? "Katılım bağlantısı" : "Yer"}
                   hint={v.locationType === "ONLINE" ? "https:// ile başlar. Yalnızca kayıtlı kişiler görür." : undefined}
-                  maxLength={300}
+                  // Backend'in sınırları: bağlantı 500, yer 300
+                  maxLength={v.locationType === "ONLINE" ? 500 : 300}
                   type={v.locationType === "ONLINE" ? "url" : "text"}
                   {...bind("location")}
                 />
@@ -860,6 +861,19 @@ export function LiveRegistrations({ id }: { id: string }) {
             registrations: d.registrations.map((x) => (x.id === r.id ? { ...x, attended: saved } : x)),
           }));
         } catch (e) {
+          // Sayfa açıkken etkinlik iptal edilmiş ya da günü değişmiş: düğmeler kalkar, nedeni yazar.
+          if (isApiError(e, "ATTENDANCE_NOT_OPEN")) {
+            const fresh = await reload();
+            if (rollOpen(fresh.event)) throw e;
+            setNotice(
+              fresh.event.status === "CANCELLED"
+                ? "Etkinlik bu sırada iptal edilmiş, yoklama alınmaz."
+                : "Etkinliğin tarihi değişmiş. Yoklama etkinlik günü açılır.",
+            );
+            // Listenin altındayken düğmeler nedensiz kaybolmuş gibi görünmesin.
+            window.scrollTo({ top: 0, behavior: "instant" });
+            return;
+          }
           // Sayfa açıkken kişi kaydını iptal etmiş.
           if (!isApiError(e, "REGISTRATION_NOT_ACTIVE") && !isApiError(e, "NOT_FOUND")) throw e;
           await reload();
