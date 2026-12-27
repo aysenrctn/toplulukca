@@ -69,7 +69,7 @@ export function OpenCommunityView() {
         <div className="mt-8 flex flex-wrap gap-2.5">
           {!COMMUNITY_REQUESTS && (
             <a href="#iletisim" className={buttonClass("primary")}>
-              Topluluğunu açtır
+              Bizimle iletişime geç
             </a>
           )}
           {COMMUNITY_REQUESTS && !sent && (

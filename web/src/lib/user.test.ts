@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterRefresh, initialsOf } from "./user";
+import { afterRefresh, initialsOf, toCurrentUser } from "./user";
 
 describe("initialsOf", () => {
   it("ilk ve son kelimenin baş harfini alır", () => {
@@ -10,6 +10,15 @@ describe("initialsOf", () => {
 
   it("Türkçe büyük harf kullanır", () => {
     expect(initialsOf("ilker ışık")).toBe("İI");
+  });
+});
+
+describe("toCurrentUser", () => {
+  const response = { id: "1", email: "ada@ornek.com", emailVerified: true, fullName: "Ada Kaya", isPlatformAdmin: false };
+
+  it("e-posta bildirimi tercihini hesaptan alır", () => {
+    expect(toCurrentUser({ ...response, emailNotificationsEnabled: false }).emailNotifications).toBe(false);
+    expect(toCurrentUser({ ...response, emailNotificationsEnabled: true }).emailNotifications).toBe(true);
   });
 });
 

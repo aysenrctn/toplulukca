@@ -115,6 +115,8 @@ export type CurrentUser = {
   email: string;
   /** Doğrulanmamış kullanıcı başvuru ve kayıt yapamaz (karar #11) */
   emailVerified: boolean;
+  /** Bildirimler e-postayla da gelsin mi; site içi bildirimler her zaman açıktır */
+  emailNotifications: boolean;
 };
 
 /** Hesabım'daki etkinlik kaydı */

@@ -7,6 +7,7 @@ export type UserResponse = {
   emailVerified: boolean;
   fullName: string;
   isPlatformAdmin: boolean;
+  emailNotificationsEnabled: boolean;
 };
 
 /** Ad soyadın baş harfleri: ilk ve son kelime, Türkçe büyük harfle */
@@ -22,6 +23,7 @@ export const toCurrentUser = (u: UserResponse): CurrentUser => ({
   email: u.email,
   emailVerified: u.emailVerified,
   platformAdmin: u.isPlatformAdmin,
+  emailNotifications: u.emailNotificationsEnabled,
 });
 
 /** Yeniden okuma sonucu. Sunucuya ulaşılamadıysa açık oturum korunur: kısa bir kesintide sayfa ve yazılanlar kaybolmaz. */
