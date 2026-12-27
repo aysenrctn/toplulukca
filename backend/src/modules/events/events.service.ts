@@ -62,6 +62,7 @@ interface EventListRow {
   location_type: EventLocationType;
   location_text: string | null;
   registration_rule: EventRegistrationRule;
+  registration_deadline: Date | null;
   status: EventStatus.Published | EventStatus.Cancelled;
   capacity: number | null;
   registered_count: number;
@@ -78,7 +79,8 @@ const REGISTERED_COUNT_SQL = `(
 
 const LIST_COLUMNS = `
   e.id, e.community_id, e.slug, e.title, e.starts_at, e.ends_at, e.location_type,
-  e.location_text, e.registration_rule, e.status, e.capacity,
+  e.location_text, e.registration_rule, e.registration_deadline, e.status,
+  e.capacity,
   ${REGISTERED_COUNT_SQL} AS registered_count,
   c.name AS community_name, c.slug AS community_slug,
   c.brand_color AS community_brand_color`;
@@ -364,6 +366,7 @@ export class EventsService {
           registered.has(row.id),
         ),
         registrationRule: row.registration_rule,
+        registrationDeadline: row.registration_deadline,
         status: row.status,
         remainingSpots: remainingSpots(row.capacity, row.registered_count),
         community: {

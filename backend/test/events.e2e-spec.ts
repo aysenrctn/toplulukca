@@ -794,6 +794,7 @@ describe('Etkinlikler (US-02, US-07)', () => {
         locationType: EventLocationType.InPerson,
         locationText: 'Test salonu',
         registrationRule: EventRegistrationRule.Open,
+        registrationDeadline: null,
         status: EventStatus.Published,
         remainingSpots: null,
         community: {
@@ -803,6 +804,39 @@ describe('Etkinlikler (US-02, US-07)', () => {
         },
         viewer: null,
       });
+    });
+
+    it('son kayıt tarihi keşifte, ajandada ve topluluğun listesinde döner; yoksa null (KAN-49)', async () => {
+      const community = await createCommunity(ds());
+      const registrationDeadline = hours(-1);
+      const closed = await createEvent(ds(), community.id, {
+        startsAt: hours(2),
+        endsAt: hours(3),
+        registrationDeadline,
+      });
+      const open = await createEvent(ds(), community.id, {
+        startsAt: hours(4),
+        endsAt: hours(5),
+      });
+
+      const agenda = new URLSearchParams({
+        from: hours(0).toISOString(),
+        to: hours(24).toISOString(),
+      });
+      for (const path of [
+        '/events',
+        `/events?${agenda}`,
+        `/communities/${community.slug}/events`,
+      ]) {
+        const response = await http().get(`/api/v1${path}`).expect(200);
+        const { items } = response.body as Paginated<EventListItemResponse>;
+        expect(
+          items.map((item) => [item.slug, item.registrationDeadline]),
+        ).toEqual([
+          [closed.slug, registrationDeadline.toISOString()],
+          [open.slug, null],
+        ]);
+      }
     });
 
     it('arama başlıkta Türkçe karakter fark etmeden; şehir topluluğun şehrine bakar', async () => {

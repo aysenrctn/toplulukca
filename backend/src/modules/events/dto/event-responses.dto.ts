@@ -45,6 +45,8 @@ export interface EventListItemResponse {
   /** `MEMBERS_ONLY` etkinlikte yalnızca topluluğun onaylı üyelerine dolu döner. */
   locationText: string | null;
   registrationRule: EventRegistrationRule;
+  /** Bu an geçtiyse listede "Kayıt kapandı" gösterilir; yoksa `null`. */
+  registrationDeadline: Date | null;
   status: EventStatus.Published | EventStatus.Cancelled;
   /** Sınırsız etkinlikte `null`. */
   remainingSpots: number | null;
@@ -70,7 +72,6 @@ export interface EventResponse extends Omit<EventListItemResponse, 'viewer'> {
   program: EventProgramStep[] | null;
   /** Yalnızca kayıtlı kullanıcıya ve topluluğun yöneticisine dolu döner. */
   onlineUrl: string | null;
-  registrationDeadline: Date | null;
   cancelledAt: Date | null;
   cancelReason: string | null;
   viewer: EventViewerResponse;

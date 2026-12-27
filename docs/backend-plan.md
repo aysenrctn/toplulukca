@@ -751,6 +751,7 @@ Tarih aralığıyla listeleme (ajanda):
 
 Liste öğeleri (keşif, ajanda ve topluluğun etkinlikleri için ortak):
 - Her öğede etkinlik alanlarının yanında `community: { name, slug, brandColor }` ve oturum varsa `viewer: { membershipStatus, registrationStatus }` bulunur.
+- Her öğe `registrationDeadline` taşır (yoksa `null`): son kayıt anı geçmiş etkinlik listede de "Kayıt kapandı" görünebilsin (KAN-49).
 - Topluluk bilgisi ve `viewer`, sayfadaki tüm etkinlikler için **tek toplu sorguyla** getirilir; öğe başına ayrı sorgu atılmaz (bkz. 14.3).
 - `q` araması `search_text` üzerinden, 7.4'teki normalizasyonla yapılır.
 
