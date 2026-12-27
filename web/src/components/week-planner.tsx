@@ -2,23 +2,20 @@
 
 import { useState } from "react";
 import { EventRow } from "./event-row";
-import { buttonClass, cx } from "./ui";
-import type { Club, Event } from "@/lib/types";
+import { Skeleton, buttonClass, cx } from "./ui";
+import type { ListedEvent } from "@/lib/types";
 import { formatDate } from "@/lib/format";
 
 /* Haftanın bütün etkinlikleri gün gün; üstteki günlerden birine basınca yalnızca o gün kalır. */
 export function WeekPlanner({
   days,
   events,
-  clubs,
   today,
 }: {
   days: string[];
-  events: Event[];
-  clubs: Club[];
+  events: ListedEvent[];
   today: string;
 }) {
-  const clubOf = (slug: string) => clubs.find((c) => c.slug === slug)!;
   const [selected, setSelected] = useState<string | null>(null);
   const byDay = (d: string) => events.filter((e) => e.date === d).sort((a, b) => a.start.localeCompare(b.start));
   const busy = days.filter((d) => byDay(d).length > 0);
@@ -67,7 +64,7 @@ export function WeekPlanner({
                 {dayEvents.slice(0, 3).map((e) => (
                   <span
                     key={e.slug}
-                    className={cx("size-2 rounded-full", e.cancelled ? "bg-line" : isSel ? "bg-pink" : "bg-berry")}
+                    className={cx("size-2 rounded-full", e.phase === "cancelled" ? "bg-line" : isSel ? "bg-pink" : "bg-berry")}
                   />
                 ))}
               </span>
@@ -96,7 +93,7 @@ export function WeekPlanner({
             </div>
             <div className="mt-4 flex flex-col gap-3">
               {list.map((e) => (
-                <EventRow key={e.slug} event={e} club={clubOf(e.club)} />
+                <EventRow key={e.slug} event={e} />
               ))}
               {!list.length && <Empty title="Bu gün kampüste topluluk etkinliği yok" />}
             </div>
@@ -108,6 +105,17 @@ export function WeekPlanner({
           <Empty title="Bu hafta kampüste topluluk etkinliği yok" />
         </div>
       )}
+    </div>
+  );
+}
+
+export function WeekSkeleton() {
+  return (
+    <div role="status" aria-label="Etkinlikler yükleniyor">
+      <Skeleton className="h-24 w-full rounded-2xl" />
+      <Skeleton className="mt-8 h-7 w-44" />
+      <Skeleton className="mt-4 h-28 w-full rounded-2xl" />
+      <Skeleton className="mt-3 h-28 w-full rounded-2xl" />
     </div>
   );
 }

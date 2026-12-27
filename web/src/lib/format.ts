@@ -46,6 +46,11 @@ export function addDays(iso: string, n: number) {
   return new Date(Date.UTC(p.y, p.m - 1, p.d + n)).toISOString().slice(0, 10);
 }
 
+export const daysBetween = (fromIso: string, toIso: string) => (Date.parse(toIso) - Date.parse(fromIso)) / 86_400_000;
+
+/** Günün Türkiye'de başladığı an, backend'in beklediği biçimde (ISO, UTC). Türkiye sabit UTC+3. */
+export const dayStart = (iso: string) => new Date(`${iso}T00:00:00+03:00`).toISOString();
+
 /* "7-13 Aralık" ya da ay değişiyorsa "30 Kasım-6 Aralık" */
 export function formatRange(fromIso: string, toIso: string) {
   const a = formatDate(fromIso);

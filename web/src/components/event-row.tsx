@@ -1,32 +1,17 @@
-"use client";
-
 import Link from "next/link";
-import { useSession } from "./session";
 import { ClubMark, EventPill, FEW_LEFT, Icon, Pill, buttonClass, cx } from "./ui";
-import type { Club, Event } from "@/lib/types";
-import { eventPhase } from "@/lib/events";
-import { TODAY } from "@/mocks/today";
+import type { ListedEvent } from "@/lib/types";
+import { duration, placeText } from "@/lib/events";
 
-function duration(e: Event) {
-  const [sh, sm] = e.start.split(":").map(Number);
-  const [eh, em] = e.end.split(":").map(Number);
-  const min = eh * 60 + em - (sh * 60 + sm);
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return [h && `${h} sa`, m && `${m} dk`].filter(Boolean).join(" ");
-}
-
-export function EventRow({ event, club }: { event: Event; club: Club }) {
-  const { loggedIn } = useSession();
-  // Konum üye olmayana sunucudan hiç gelmez (place yok); ziyaretçi önizlemesinde de gizlenir.
-  const placeVisible =
-    event.place !== undefined && (!event.membersOnly || (loggedIn && (club.membership === "member" || club.membership === "admin")));
-  const phase = eventPhase(event, TODAY);
-  const past = event.date < TODAY;
-  const canRegister = phase === "open" && event.registration === "none" && event.left !== 0;
+export function EventRow({ event }: { event: ListedEvent }) {
+  const { club, phase, left } = event;
+  const cancelled = phase === "cancelled";
+  const canRegister = phase === "open" && event.registration === "none" && left !== 0;
   const pill =
     phase === "past" ? (
       <Pill>Sona erdi</Pill>
+    ) : phase === "ongoing" ? (
+      <Pill tone={event.registration === "registered" ? "ok" : "plain"}>Şu an sürüyor</Pill>
     ) : phase === "closed" && event.registration === "none" ? (
       <Pill>Kayıt kapandı</Pill>
     ) : (
@@ -44,11 +29,11 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
     <article
       className={cx(
         "group flex gap-4 rounded-2xl border border-line bg-surface p-4 sm:gap-5 sm:p-5",
-        event.cancelled && "bg-soft",
+        cancelled && "bg-soft",
       )}
     >
       <div className="w-14 shrink-0 pt-0.5 sm:w-16">
-        <p className={cx("font-display text-xl font-semibold tabular-nums", event.cancelled ? "text-muted line-through" : past ? "text-muted" : "text-berry")}>
+        <p className={cx("font-display text-xl font-semibold tabular-nums", cancelled ? "text-muted line-through" : phase === "past" ? "text-muted" : "text-berry")}>
           {event.start}
         </p>
         <p className="text-sm text-muted">{duration(event)}</p>
@@ -62,21 +47,21 @@ export function EventRow({ event, club }: { event: Event; club: Club }) {
         <h3 className="mt-2 text-lg leading-snug font-semibold">
           <Link
             href={`/e/${event.slug}`}
-            className={cx("transition-colors hover:text-berry", event.cancelled && "text-muted line-through")}
+            className={cx("transition-colors hover:text-berry", cancelled && "text-muted line-through")}
           >
             {event.title}
           </Link>
         </h3>
-        <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+        <p className="mt-1 flex flex-wrap items-center break-words gap-x-4 gap-y-1 text-sm text-muted">
           <span className="inline-flex items-center gap-1.5">
             <Icon name="pin" />
-            {placeVisible ? event.place : "Konum üyelere açık"}
+            {placeText(event)}
           </span>
           {/* Az yer kaldıysa rozet söyler */}
-          {canRegister && event.left !== undefined && event.left > FEW_LEFT && (
+          {canRegister && left !== undefined && left > FEW_LEFT && (
             <span className="inline-flex items-center gap-1.5 tabular-nums">
               <Icon name="users" />
-              {event.left} yer kaldı
+              {left} yer kaldı
             </span>
           )}
         </p>

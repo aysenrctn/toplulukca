@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EventRow } from "./event-row";
+import { LoadError } from "./load-state";
 import { PreviewSwitch } from "./preview-switch";
 import { AuthPrompt, useDialogFocus, useEscape, useNeedsVerification, useSession } from "./session";
 import { VerifyFirst } from "./verify-notice";
-import { ClubMark, Icon, Pill, buttonClass, cx } from "./ui";
+import { ClubMark, Icon, Pill, Skeleton, buttonClass, cx } from "./ui";
 import { ActionError, useAction } from "./use-action";
 import { WaveHero } from "./wave";
-import type { Announcement, ApplicationQuestion, Club, Event, Membership } from "@/lib/types";
+import type { EventLists } from "@/lib/event-api";
+import type { Announcement, ApplicationQuestion, Club, Membership } from "@/lib/types";
 import { ANSWER_MAX_LENGTH, validateAnswer, validateAnswers } from "@/lib/applications";
 import { LAST_ADMIN_TEXT, type LastAdminBlock } from "@/lib/admin";
 import { errorText, isApiError } from "@/lib/api-errors";
@@ -44,8 +46,8 @@ export function ClubView({
   today: string;
   /** Ayrılmayı engellediği baştan bilinen son yönetici kuralı; bilinmiyorsa backend'in yanıtından anlaşılır */
   lastAdmin?: LastAdminBlock | null;
+  events: { lists?: EventLists; error?: unknown; retry: () => void };
   /** Yoksa bölüm henüz sunucuya bağlı değildir */
-  events?: Event[];
   news?: Announcement[];
   onPreview?: (status: Membership) => void;
 }) {
@@ -53,16 +55,14 @@ export function ClubView({
   const [prompt, setPrompt] = useState(false);
   // Ziyaretçi için kişisel durum yok.
   const status: Membership = loggedIn ? club.membership : "none";
-  const shown = (events ?? []).map((e) => (loggedIn ? e : { ...e, registration: "none" as const }));
   const [tab, setTab] = useState<Tab>("events");
   const [applying, setApplying] = useState(false);
 
   const isMember = status === "member" || status === "admin";
-  const upcoming = shown.filter((e) => e.date >= today);
-  const past = shown.filter((e) => e.date < today);
+  const { upcoming, past } = events.lists ?? { upcoming: [], past: [] };
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: "events", label: "Etkinlikler", count: events && upcoming.length },
+    { id: "events", label: "Etkinlikler", count: events.lists && upcoming.length },
     { id: "news", label: "Duyurular", count: news?.length },
     { id: "about", label: "Hakkında" },
   ];
@@ -157,21 +157,27 @@ export function ClubView({
             <div role="tabpanel" id={`bolum-${tab}`} aria-labelledby={`sekme-${tab}`} tabIndex={0}>
             {tab === "events" && (
               <div className="mt-6">
-                <div className="flex flex-col gap-3">
-                  {upcoming.map((e) => (
-                    <div key={e.slug}>
-                      <p className="mb-2 text-sm font-semibold text-ink-2">{formatDate(e.date).long}</p>
-                      <EventRow event={e} club={club} />
-                    </div>
-                  ))}
-                  {!upcoming.length && (
-                    <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-muted">
-                      {events
-                        ? "Yaklaşan etkinlik yok. Yeni etkinlikler eklendiğinde burada görünecek."
-                        : "Önizleme: etkinlikler henüz bu sayfaya bağlanmadı."}
-                    </p>
-                  )}
-                </div>
+                {events.error ? (
+                  <LoadError title="Etkinlikler yüklenemedi" error={events.error} onRetry={events.retry} />
+                ) : !events.lists ? (
+                  <div role="status" aria-label="Etkinlikler yükleniyor">
+                    <Skeleton className="h-28 w-full rounded-2xl" />
+                    <Skeleton className="mt-3 h-28 w-full rounded-2xl" />
+                  </div>
+                ) : upcoming.length ? (
+                  <div className="flex flex-col gap-3">
+                    {upcoming.map((e) => (
+                      <div key={e.slug}>
+                        <p className="mb-2 text-sm font-semibold text-ink-2">{formatDate(e.date).long}</p>
+                        <EventRow event={e} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-muted">
+                    Yaklaşan etkinlik yok. Yeni etkinlikler eklendiğinde burada görünecek.
+                  </p>
+                )}
                 {past.length > 0 && (
                   <>
                     <h2 className="mt-10 font-display text-lg font-semibold">Geçmiş etkinlikler</h2>
@@ -181,12 +187,12 @@ export function ClubView({
                           <span className="w-24 text-muted">
                             {formatDate(e.date).day} {formatDate(e.date).month}
                           </span>
-                          <span className={cx("flex-1 font-medium", e.cancelled && "text-muted line-through")}>
+                          <span className={cx("flex-1 font-medium", e.phase === "cancelled" && "text-muted line-through")}>
                             <Link href={`/e/${e.slug}`} className="transition-colors hover:text-berry">
                               {e.title}
                             </Link>
                           </span>
-                          {e.cancelled ? <Pill tone="no">İptal edildi</Pill> : <Pill>Sona erdi</Pill>}
+                          {e.phase === "cancelled" ? <Pill tone="no">İptal edildi</Pill> : <Pill>Sona erdi</Pill>}
                         </li>
                       ))}
                     </ul>

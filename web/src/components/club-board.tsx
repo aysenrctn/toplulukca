@@ -4,16 +4,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { institution } from "@/config/institution";
-import { formatDate } from "@/lib/format";
-import type { Category, Club, ClubSummary, Event } from "@/lib/types";
-import { PREVIEW } from "@/config/preview";
-import { TODAY } from "@/mocks/today";
+import { placeText } from "@/lib/events";
+import { formatDate, weekOf } from "@/lib/format";
+import type { Category, Club, ClubSummary, ListedEvent } from "@/lib/types";
 import { AboutIntro, OpenCommunityBand, StepsBand } from "./landing-sections";
 import { Ribbon } from "./ribbon";
 import { LoadError } from "./load-state";
 import { useSession } from "./session";
 import { ClubMark, Icon, MembershipPill, Skeleton, buttonClass, categoryTint, cx, tintBg } from "./ui";
 import { useClubs } from "./use-clubs";
+import { useToday, useUpcomingEvents } from "./use-events";
 import { WaveHero } from "./wave";
 
 // Kategori çiplerindeki çizgi ikonlar; sıra çiplerin sırasıdır.
@@ -41,18 +41,16 @@ function featuredFirst(clubs: ClubSummary[]) {
   Topluluk panosu: dalgalı başlık, ilgi alanına göre topluluk kartları, haftanın etkinlikleri.
   Ziyaretçinin ana sayfası (`landing`) sırayla şunu anlatır: burası ne, nasıl katılırım, hangi topluluklar var, bu hafta ne var;
   /topluluklar kısa başlıkla ve bütün topluluklarla açılır.
-  Topluluklar backend'den okunur. `clubs` örnek veridir: tasarım incelemesinde ve henüz bağlanmamış etkinliklerde (KAN-37) kullanılır.
+  Topluluklar ve etkinlikler backend'den okunur; `clubs` ve `events` yalnızca tasarım incelemesinin örnek verisidir.
 */
 export function ClubBoard({
   clubs,
   events,
-  days,
   landing,
   initialQuery = "",
 }: {
   clubs: Club[];
-  events: Event[];
-  days: string[];
+  events: ListedEvent[];
   landing?: boolean;
   initialQuery?: string;
 }) {
@@ -62,14 +60,9 @@ export function ClubBoard({
   const [cat, setCat] = useState<Category | null>(null);
   const [showAll, setShowAll] = useState(false);
 
-  const upcoming = useMemo(
-    () =>
-      events
-        .filter((e) => e.date >= TODAY && !e.cancelled)
-        .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)),
-    [events],
-  );
-  const week = upcoming.filter((e) => days.includes(e.date));
+  const upcoming = useUpcomingEvents(events);
+  const today = useToday();
+  const days = today ? weekOf(today) : [];
 
   const results = useMemo(() => {
     const needle = q.trim().toLocaleLowerCase("tr");
@@ -182,7 +175,7 @@ export function ClubBoard({
               <li key={c.slug} className="min-w-0">
                 <ClubCard
                   club={c}
-                  next={PREVIEW ? (upcoming.find((e) => e.club === c.slug) ?? null) : undefined}
+                  next={upcoming.list && (upcoming.list.find((e) => e.club.slug === c.slug) ?? null)}
                   loggedIn={loggedIn}
                 />
               </li>
@@ -231,7 +224,13 @@ export function ClubBoard({
 
       {landing && (
         <>
-          <WeekList events={week} clubs={clubs} className="pt-10" />
+          <WeekList
+            events={today && upcoming.list ? upcoming.list.filter((e) => days.includes(e.date)) : undefined}
+            error={upcoming.error}
+            onRetry={upcoming.retry}
+            clubs={list ?? []}
+            className="pt-10"
+          />
           <div className="mt-16">
             <OpenCommunityBand />
           </div>
@@ -253,9 +252,9 @@ function CardSkeletons() {
 
 /*
   Mobilde tek satırlık sıkı görünüm (işaret solda, tanıtım yazısı yok), sm ve üstünde kart.
-  `next` null ise yaklaşan etkinlik yoktur; verilmemişse bilinmiyordur ve satır hiç yazılmaz (KAN-37).
+  `next` null ise yaklaşan etkinlik yoktur; verilmemişse henüz bilinmiyordur ve satır yazılmaz.
 */
-function ClubCard({ club, next, loggedIn }: { club: ClubSummary; next?: Event | null; loggedIn: boolean }) {
+function ClubCard({ club, next, loggedIn }: { club: ClubSummary; next?: ListedEvent | null; loggedIn: boolean }) {
   const date = next && formatDate(next.date);
   return (
     <article className="relative flex h-full gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-berry sm:flex-col sm:gap-0 sm:p-5">
@@ -297,7 +296,20 @@ function ClubCard({ club, next, loggedIn }: { club: ClubSummary; next?: Event | 
   );
 }
 
-function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]; className?: string }) {
+function WeekList({
+  events,
+  error,
+  onRetry,
+  clubs,
+  className,
+}: {
+  /** Okunana kadar boş */
+  events?: ListedEvent[];
+  error?: unknown;
+  onRetry: () => void;
+  clubs: ClubSummary[];
+  className?: string;
+}) {
   return (
     <section className={cx("mx-auto max-w-6xl px-5", className)}>
       <div className="flex flex-wrap items-center justify-between gap-4 pb-5">
@@ -311,10 +323,17 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
           Tüm etkinlikler
         </Link>
       </div>
-      {events.length > 0 ? (
+      {error ? (
+        <LoadError title="Etkinlikler yüklenemedi" error={error} onRetry={onRetry} />
+      ) : !events ? (
+        <div role="status" aria-label="Etkinlikler yükleniyor">
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="mt-3 h-24 w-full rounded-2xl" />
+        </div>
+      ) : events.length > 0 ? (
         <ul className="divide-y divide-line border-y border-line">
           {events.map((e) => {
-            const club = clubs.find((c) => c.slug === e.club)!;
+            const category = clubs.find((c) => c.slug === e.club.slug)?.category;
             const d = formatDate(e.date);
             return (
               <li key={e.slug} className="group relative flex items-center gap-4 py-5 sm:gap-6">
@@ -334,20 +353,22 @@ function WeekList({ events, clubs, className }: { events: Event[]; clubs: Club[]
                     </Link>
                   </h3>
                   <p className="mt-1.5 flex flex-wrap gap-x-4.5 gap-y-1 text-base text-ink-2">
-                    <Fact icon="users">{club.short}</Fact>
+                    <Fact icon="users">{e.club.short}</Fact>
                     {/* Üyelere özel etkinliğin yeri bu listede hiç yazmaz; üye etkinlik sayfasında görür */}
-                    <Fact icon="pin">{e.membersOnly || !e.place ? "Konum üyelere açık" : e.place}</Fact>
+                    <Fact icon="pin">{placeText(e.membersOnly ? { online: e.online } : e)}</Fact>
                     <Fact icon="clock">{e.start}</Fact>
                   </p>
                 </div>
-                <span
-                  className={cx(
-                    "shrink-0 rounded-full px-3 py-1 text-sm font-semibold max-md:hidden",
-                    tintBg[categoryTint[club.category]],
-                  )}
-                >
-                  {club.category}
-                </span>
+                {category && (
+                  <span
+                    className={cx(
+                      "shrink-0 rounded-full px-3 py-1 text-sm font-semibold max-md:hidden",
+                      tintBg[categoryTint[category]],
+                    )}
+                  >
+                    {category}
+                  </span>
+                )}
               </li>
             );
           })}
@@ -409,7 +430,7 @@ function Chip({
 }
 
 /* /topluluklar?q=...: üst menüdeki aramadan gelen sözcükle açılır */
-export function SearchedClubBoard(props: { clubs: Club[]; events: Event[]; days: string[] }) {
+export function SearchedClubBoard(props: { clubs: Club[]; events: ListedEvent[] }) {
   const q = useSearchParams().get("q") ?? "";
   return <ClubBoard key={q} {...props} initialQuery={q} />;
 }

@@ -127,3 +127,11 @@ export type MyRegistration = Pick<Event, "slug" | "title" | "date" | "start" | "
   /** Son kayıt anı geçmiş: iptal edilirse geri dönülemez */
   closed?: boolean;
 };
+
+export type EventPhase = "cancelled" | "past" | "ongoing" | "closed" | "open";
+
+/** Listelerdeki etkinlik. Açıklama ve program yalnızca etkinlik sayfasında gelir. */
+export type ListedEvent = Pick<
+  Event,
+  "slug" | "title" | "date" | "start" | "end" | "endDate" | "place" | "online" | "left" | "membersOnly" | "registration"
+> & { club: EventClub; phase: EventPhase };
