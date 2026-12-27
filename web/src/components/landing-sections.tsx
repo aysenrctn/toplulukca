@@ -1,6 +1,4 @@
 import Link from "next/link";
-import { SAMPLE_STATS } from "@/mocks/stats";
-import { CountUp } from "./count-up";
 import { Icon, buttonClass, cx } from "./ui";
 import { WaveBand } from "./wave";
 
@@ -15,57 +13,43 @@ const AUDIENCES = [
   {
     icon: "user",
     title: "Öğrenciysen",
-    text: "Toplulukları ilgi alanına göre bul, sorularını cevaplayıp başvur. Sonucu hesabından izle, etkinliğe kaydol, takvimine ekle.",
+    text: "İlgini çeken toplulukları bulup kolayca başvurabilirsin. Başvurunun sonucunu hesabından görebilir, kaydolduğun etkinlikleri takvimine ekleyebilirsin.",
   },
   {
     icon: "users",
     title: "Topluluk yönetiyorsan",
-    text: "Başvuruları tek listede karara bağla. Duyurunu herkese ya da yalnızca üyelerine yayımla, etkinlik aç, yoklama al.",
+    text: "Gelen başvuruları tek listede değerlendirebilir, duyurularını herkesle ya da yalnızca üyelerinle paylaşabilirsin. Etkinlik açmak ve yoklama almak da aynı yerde.",
   },
 ] as const;
 
 /* Ziyaretçi ana sayfasında başlığın hemen altı: sitenin ne olduğu ve kimin ne yapabildiği */
 export function AboutIntro() {
   return (
-    <section className="mx-auto grid max-w-6xl gap-9 px-5 pt-2 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-16">
+    <section className="mx-auto grid max-w-6xl gap-8 px-5 pt-2 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-16">
       <div>
         <h2 className="text-3xl leading-tight font-semibold sm:text-4xl">Toplulukça nedir?</h2>
         <div className="mt-3 grid max-w-[58ch] gap-3 text-lg text-ink-2">
           <p>
-            Toplulukça, öğrenci topluluklarının üyelik başvurularını, duyurularını ve etkinliklerini tek yerde toplayan
-            açık kaynak bir platform. Hangi toplulukların olduğunu, ne yaptıklarını ve bu hafta kampüste neler olduğunu
-            buradan görürsün.
+            Toplulukça, kampüsteki öğrenci topluluklarını bir araya getiren açık kaynak bir proje. Hangi toplulukların
+            olduğunu, neler yaptıklarını ve bu hafta kampüste neler olduğunu buradan görebilirsin.
           </p>
           <p>
-            Başvuru formları, mesaj grupları ve tablolar arasında dolaşmak gerekmez. Öğrenci neye başvurduğunu,
-            topluluk da kimin başvurduğunu ve etkinliğe kimin geldiğini aynı yerden takip eder.
+            Başvuru formları, mesaj grupları ve tablolar arasında kaybolmak yorucu olabiliyor. Burada sen başvurularını ve
+            kayıtlarını, topluluklar da üyelerini ve etkinliklerini aynı yerden takip edebiliyor.
           </p>
         </div>
-        <dl className="mt-6 grid gap-5 sm:grid-cols-2 sm:gap-8">
-          {AUDIENCES.map((a) => (
-            <div key={a.title}>
-              <dt className="flex items-center gap-2 text-lg font-semibold">
-                <Icon name={a.icon} className="size-5 shrink-0" />
-                {a.title}
-              </dt>
-              <dd className="mt-1 text-ink-2">{a.text}</dd>
-            </div>
-          ))}
-        </dl>
       </div>
-      <div>
-        <dl className="grid grid-cols-3 gap-3 sm:gap-4">
-          {SAMPLE_STATS.map((stat) => (
-            <div key={stat.label} className="flex flex-col-reverse justify-end gap-2 rounded-2xl bg-blush px-2 py-5 text-center">
-              <dt className="text-sm font-semibold">{stat.label}</dt>
-              <dd className="font-display text-3xl leading-none font-semibold text-berry tabular-nums sm:text-4xl">
-                <CountUp value={stat.value} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-4 text-center text-sm text-muted">Örnek sayılar, yayında gerçekleriyle değişecek.</p>
-      </div>
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+        {AUDIENCES.map((a) => (
+          <div key={a.title} className="rounded-2xl bg-blush p-5 sm:p-6">
+            <dt className="flex items-center gap-2 text-lg font-semibold">
+              <Icon name={a.icon} className="size-5 shrink-0 text-berry" />
+              {a.title}
+            </dt>
+            <dd className="mt-1 text-ink-2">{a.text}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

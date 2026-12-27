@@ -25,7 +25,6 @@ Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmışt
 | `src/lib/types.ts` | Alan türleri (Club, Event, …). API sözleşmesi netleşince güncellenir. |
 | `src/lib/format.ts` | Tarih yardımcıları |
 | `src/mocks/data.ts` | Örnek veri |
-| `src/mocks/stats.ts` | Ana sayfadaki örnek sayılar; yayından önce gerçek toplamlarla değişecek |
 | `src/config/institution.ts` | Kuruma özel metinler (kurum adı, site başlığı, alt bilgideki bağımsızlık ibaresi). Başka bir yerde kurum adı yazılmaz. |
 | `src/config/pilot.ts` | Pilotta kapalı olan bölümler |
 | `src/config/preview.ts` | Tasarım incelemesi ayarı (`NEXT_PUBLIC_PREVIEW`) |

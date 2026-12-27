@@ -3,13 +3,19 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 import { MembersArea } from "./login-first";
+import { useSession } from "./session";
 import { Icon, cx } from "./ui";
 import { WaveHero } from "./wave";
+import { PREVIEW } from "@/config/preview";
+import { api } from "@/lib/api";
+import { errorText } from "@/lib/api-errors";
+import type { CurrentUser } from "@/lib/types";
+import { toCurrentUser, type UserResponse } from "@/lib/user";
 
 /*
   Bildirim ayarları. Site içi bildirimler her zaman açıktır; kullanıcı yalnızca e-posta kanalını
   kapatabilir (users.email_notifications_enabled, PATCH /me { emailNotificationsEnabled }).
-  Tasarım örneği: değişiklik henüz sunucuya kaydedilmez.
+  Tasarım incelemesinde (config/preview.ts) istek atılmaz.
 */
 
 // Bildirim e-postası giden durumlar (plan 7.9; yönetici izinleri kararı 16 Aralık 2026)
@@ -26,7 +32,7 @@ export function NotificationSettings() {
       <WaveHero compact>
         <h1 className="text-4xl leading-[1.06] font-semibold sm:text-5xl">Bildirim ayarları</h1>
         <p className="mt-3 max-w-xl text-lg text-ink-2">
-          Site içi bildirimler her zaman açık. Hangi durumlarda e-posta da gelsin, buradan seçersin.
+          Site içi bildirimler her zaman açık. E-posta da gelsin mi, buradan seçersin.
         </p>
       </WaveHero>
 
@@ -34,7 +40,7 @@ export function NotificationSettings() {
       <div className="mx-auto grid max-w-6xl gap-6 px-5 pb-24 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
         <div className="min-w-0">
           <MembersArea title="Bildirim ayarların için giriş yap" text="Ayarlar hesabına kayıtlı; giriş yapınca burada görünür.">
-            {(user) => <EmailSetting email={user.email} verified={user.emailVerified} />}
+            {(user) => <EmailSetting user={user} />}
           </MembersArea>
         </div>
         <SettingsNote />
@@ -61,24 +67,33 @@ function SettingsNote() {
   );
 }
 
-function EmailSetting({ email, verified }: { email: string; verified: boolean }) {
-  const [enabled, setEnabled] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [notSaved, setNotSaved] = useState(false);
+function EmailSetting({ user }: { user: CurrentUser }) {
+  const { setUser } = useSession();
+  // Kaydedilirken seçilen değer; yanıt gelince hesaptaki değer geçerli olur, hatada anahtar kendiliğinden geri döner.
+  const [next, setNext] = useState<boolean | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const saving = next !== null;
+  const enabled = next ?? user.emailNotifications;
   const labelId = useId();
   const descId = useId();
 
-  const toggle = () => {
-    const previous = enabled;
-    setEnabled(!previous);
-    setSaving(true);
-    // Örnek gecikme: gerçek istek (PATCH /me) gelince kaldırılacak. Kayıt yapılamadığı için anahtar
-    // eski hâline döner; seçim kaydedilmiş gibi görünmesin. API'de de hata olursa aynısı yapılır.
-    setTimeout(() => {
-      setEnabled(previous);
-      setSaving(false);
-      setNotSaved(true);
-    }, 600);
+  const toggle = async () => {
+    const wanted = !user.emailNotifications;
+    setNext(wanted);
+    setResult(null);
+    try {
+      setUser(
+        PREVIEW
+          ? { ...user, emailNotifications: wanted }
+          : toCurrentUser(await api<UserResponse>("/me", { method: "PATCH", body: { emailNotificationsEnabled: wanted } })),
+      );
+      const done = wanted ? "E-posta bildirimleri açıldı." : "E-posta bildirimleri kapatıldı.";
+      setResult({ ok: true, text: PREVIEW ? `${done} Önizleme: sunucuya gönderilmedi.` : done });
+    } catch (error) {
+      setResult({ ok: false, text: `Kaydedilmedi. ${errorText(error)}` });
+    } finally {
+      setNext(null);
+    }
   };
 
   return (
@@ -92,13 +107,13 @@ function EmailSetting({ email, verified }: { email: string; verified: boolean })
             E-posta bildirimleri
           </h2>
           <p id={descId} className="mt-1 text-sm text-ink-2">
-            <span className="break-all">{email}</span> adresine gönderilir.
+            <span className="break-all">{user.email}</span> adresine {enabled ? "gönderilir" : "gönderilmez"}.
           </p>
         </div>
-        <Switch checked={enabled} disabled={saving} onChange={toggle} labelledBy={labelId} describedBy={descId} />
+        <Switch checked={enabled} disabled={saving} onChange={() => void toggle()} labelledBy={labelId} describedBy={descId} />
       </div>
 
-      {!verified && (
+      {!user.emailVerified && (
         <div className="mx-6 mb-6 rounded-xl bg-wait-soft px-4 py-3 text-sm sm:mx-8">
           <p className="font-semibold text-ink">Adresin doğrulanmadığı için şu an e-posta gönderemiyoruz.</p>
           <p className="mt-1 text-ink-2">
@@ -124,12 +139,14 @@ function EmailSetting({ email, verified }: { email: string; verified: boolean })
         </ul>
       </div>
 
-      <p role="status" className="border-t border-line-2 px-6 py-4 text-sm text-muted sm:px-8">
-        {saving
-          ? "Kaydediliyor…"
-          : notSaved
-            ? "Kaydedilmedi, anahtar önceki konumuna döndü: bu sayfa henüz sunucuya bağlı değil. Backend hazır olunca seçimin hesabına kaydedilecek."
-            : "Önizleme: bu sayfa henüz sunucuya bağlı değil."}
+      <p
+        role="status"
+        className={cx(
+          "border-t border-line-2 px-6 py-4 text-sm sm:px-8",
+          result && !result.ok ? "font-medium text-no" : "text-ink-2",
+        )}
+      >
+        {saving ? "Kaydediliyor…" : (result?.text ?? "Değiştirdiğinde hemen kaydedilir.")}
       </p>
     </section>
   );
