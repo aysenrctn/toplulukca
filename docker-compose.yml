@@ -1,14 +1,15 @@
 # YALNIZCA YEREL GELİŞTİRME İÇİNDİR; canlıda kullanılmaz (NODE_ENV=development, Swagger açık,
 # JWT_SECRET boşsa her açılışta değişir).
-# İçinde: veritabanı, backend (API) ve Mailpit (sahte posta kutusu).
+# İçinde: veritabanı, backend (API), web (site) ve Mailpit (sahte posta kutusu).
 # Başlatmak için: cp .env.example .env && docker compose up -d --build
 # Backend'i npm run start:dev ile çalıştırıyorsanız yalnızca: docker compose up -d db mailpit
+# Siteyi npm run dev ile çalıştırıyorsanız yalnızca: docker compose up -d --build backend
+#   Site:         http://localhost:3001                 (port: WEB_PORT)
 #   API:          http://localhost:3000/api/v1/health   (port: BACKEND_PORT)
 #   API dokümanı: http://localhost:3000/api/docs
 #   Posta kutusu: http://localhost:8025                 (port: MAILPIT_UI_PORT)
 # Portlar yalnızca bu bilgisayara açıktır. Veritabanı ve Mailpit her zaman öyle kalır; yalnızca
 # API, telefondan denemek için BACKEND_BIND_ADDRESS ile ağa açılabilir (bkz. .env.example).
-# Frontend servisi frontend ekibi tarafından eklenecek.
 services:
   db:
     image: postgres:17-alpine
@@ -70,6 +71,7 @@ services:
       SEED_PLATFORM_ADMIN_PASSWORD: ${SEED_PLATFORM_ADMIN_PASSWORD:-}
       SEED_PLATFORM_ADMIN_NAME: ${SEED_PLATFORM_ADMIN_NAME:-Platform Yöneticisi}
       SEED_SAMPLE_DATA: "true"
+      SEED_SAMPLE_PASSWORD: ${SEED_SAMPLE_PASSWORD:-}
     # Açılışta bekleyen migration'lar çalıştırılır, sonra API başlar.
     command:
       - sh
@@ -80,6 +82,21 @@ services:
         exec node dist/main.js
     ports:
       - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:${BACKEND_PORT:-3000}:3000"
+
+  # Derlenmiş site; kod değişince yeniden derlenir (up -d --build). Tarayıcı API'yi de bu adresten
+  # çağırır, site istekleri backend servisine aktarır.
+  web:
+    build:
+      context: ./web
+      args:
+        API_ORIGIN: http://backend:3000
+    container_name: toplulukca-web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3001}:3001"
 
 volumes:
   db-data:

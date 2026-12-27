@@ -13,6 +13,7 @@ describe('readSeedOptions', () => {
       adminPassword: undefined,
       adminName: 'Platform Yöneticisi',
       sampleData: false,
+      samplePassword: undefined,
     });
   });
 

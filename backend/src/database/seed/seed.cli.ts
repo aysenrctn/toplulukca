@@ -32,6 +32,7 @@ export function readSeedOptions(env: NodeJS.ProcessEnv): SeedOptions {
     adminPassword: env.SEED_PLATFORM_ADMIN_PASSWORD || undefined,
     adminName: env.SEED_PLATFORM_ADMIN_NAME?.trim() || 'Platform Yöneticisi',
     sampleData,
+    samplePassword: env.SEED_SAMPLE_PASSWORD || undefined,
   };
 }
 
@@ -63,7 +64,8 @@ async function main(): Promise<void> {
     if (options.sampleData) {
       console.log(
         `- Örnek topluluklar: oluşturulan [${result.createdCommunities.join(', ')}], ` +
-          `zaten olan [${result.skippedCommunities.join(', ')}]`,
+          `zaten olan [${result.skippedCommunities.join(', ')}]\n` +
+          `- Örnek üye, etkinlik, duyuru ve bildirimler: eklenen [${result.filledCommunities.join(', ')}]`,
       );
     } else {
       console.log('- Örnek topluluklar: istenmedi (SEED_SAMPLE_DATA)');

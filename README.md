@@ -15,13 +15,19 @@ Toplulukların üyelik başvurularını, duyurularını ve etkinliklerini tek ye
 git clone https://github.com/aysenrctn/toplulukca.git
 cd toplulukca
 cp .env.example .env        # değerleri gerekirse düzenleyin
-docker compose up -d        # servisleri başlatır
+docker compose up -d --build --wait   # veritabanı, backend, site ve sahte posta kutusu
 docker compose ps           # durum kontrolü
 docker compose down         # durdurur (veri korunur)
 docker compose down -v      # durdurur ve veritabanı verisini siler
 ```
 
-Şu an yalnızca PostgreSQL veritabanı servisi tanımlıdır. Web ve API servisleri teknoloji seçimiyle birlikte `docker-compose.yml` dosyasına eklenecektir.
+| Servis | Adres |
+|---|---|
+| Site | `http://localhost:3001` |
+| API dokümanı | `http://localhost:3000/api/docs` |
+| Gönderilen e-postalar (Mailpit) | `http://localhost:8025` |
+
+Site ilk açılışta boştur; örnek topluluklar, etkinlikler ve hesaplar için [backend/README.md](backend/README.md#örnek-veri) dosyasındaki seed adımına bakın.
 
 ## Katkı
 

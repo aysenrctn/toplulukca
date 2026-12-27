@@ -16,6 +16,15 @@ import {
 import { grantAllPermissions } from '../../modules/memberships/grant-all-permissions.js';
 import type { CategoryKey, City } from '../../modules/meta/meta.constants.js';
 import { User } from '../../modules/users/entities/user.entity.js';
+import {
+  addSampleContent,
+  hasSampleContent,
+  SAMPLE_USERS,
+  sampleEmail,
+  sampleQuestions,
+  type SampleUserKey,
+  type SampleUsers,
+} from './sample-content.js';
 
 export interface SeedOptions {
   /** İlk platform yöneticisinin e-postası (plan 7.10). */
@@ -23,14 +32,18 @@ export interface SeedOptions {
   /** Yalnızca kullanıcı yoksa gerekir; var olan kullanıcının şifresine dokunulmaz. */
   adminPassword?: string;
   adminName: string;
-  /** Örnek toplulukları da oluştur (geliştirme ortamı için). */
+  /** Örnek toplulukları ve içeriklerini de oluştur (geliştirme ortamı için). */
   sampleData: boolean;
+  /** Örnek kişilerin ortak şifresi; yalnızca bu kişiler oluşturulurken gerekir. */
+  samplePassword?: string;
 }
 
 export interface SeedResult {
   admin: 'created' | 'promoted' | 'unchanged';
   createdCommunities: string[];
   skippedCommunities: string[];
+  /** Örnek üye, etkinlik, duyuru ve bildirimleri bu çalıştırmada eklenen topluluklar. */
+  filledCommunities: string[];
 }
 
 interface SampleCommunity {
@@ -84,6 +97,8 @@ export const SAMPLE_COMMUNITIES: readonly SampleCommunity[] = [
  *   Doğrulanmamış hesap yönetici yapılmaz.
  * - Örnek topluluklar (istenirse): slug'ı boşsa oluşturulur, ilk yöneticisi bütün
  *   izinleriyle platform yöneticisidir. Yöneticisiz topluluk oluşmaz (plan 7.10); ikisi tek transaction içindedir.
+ * - Örnek içerik: örnek topluluklara bir kez eklenir. İçerik gelmeden önce oluşturulmuş örnek
+ *   topluluk da doldurulur; aynı slug'ı taşıyan gerçek bir topluluğa dokunulmaz.
  */
 export async function runSeed(
   dataSource: DataSource,
@@ -118,20 +133,26 @@ export async function runSeed(
       admin,
       createdCommunities: [],
       skippedCommunities: [],
+      filledCommunities: [],
     };
     if (!options.sampleData) {
       return result;
     }
 
+    const toFill: Community[] = [];
     for (const sample of SAMPLE_COMMUNITIES) {
-      const exists = await manager.existsBy(Community, { slug: sample.slug });
-      if (exists) {
+      const existing = await manager.findOneBy(Community, {
+        slug: sample.slug,
+      });
+      if (existing) {
         result.skippedCommunities.push(sample.slug);
+        if (existing.description.includes(SAMPLE_NOTE)) toFill.push(existing);
         continue;
       }
 
       const community = await manager.save(Community, {
         ...sample,
+        applicationQuestions: sampleQuestions(sample.slug),
         description: `${sample.shortDescription}\n\n${SAMPLE_NOTE}`,
         searchText: buildCommunitySearchText(sample),
       });
@@ -146,9 +167,57 @@ export async function runSeed(
       // olmadan /manage/... uçları 403 döner. granted_by boş: platform yöneticisi verdi.
       await grantAllPermissions(manager, membership.id);
       result.createdCommunities.push(sample.slug);
+      toFill.push(community);
+    }
+
+    for (const community of toFill) {
+      if (await hasSampleContent(manager, community.slug)) continue;
+      const users = await ensureSampleUsers(
+        manager,
+        passwords,
+        options.samplePassword,
+      );
+      await addSampleContent(manager, community, users, user.id, new Date());
+      result.filledCommunities.push(community.slug);
     }
     return result;
   });
+}
+
+/** Örnek kişiler; e-postası kayıtlı olanın hesabına dokunulmaz. */
+async function ensureSampleUsers(
+  manager: EntityManager,
+  passwords: PasswordService,
+  password = '',
+): Promise<SampleUsers> {
+  let passwordHash: string | null = null;
+  const users: Partial<SampleUsers> = {};
+  for (const key of Object.keys(SAMPLE_USERS) as SampleUserKey[]) {
+    const email = sampleEmail(key);
+    const existing = await manager.findOneBy(User, { email });
+    if (existing) {
+      users[key] = existing;
+      continue;
+    }
+    if (
+      password.length < PASSWORD_MIN_LENGTH ||
+      password.length > PASSWORD_MAX_LENGTH
+    ) {
+      throw new Error(
+        `Örnek kişilerin ortak şifresi için ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} ` +
+          'karakterlik bir değer verin (SEED_SAMPLE_PASSWORD).',
+      );
+    }
+    passwordHash ??= await passwords.hash(password);
+    const { fullName, verified } = SAMPLE_USERS[key];
+    users[key] = await manager.save(User, {
+      email,
+      passwordHash,
+      fullName,
+      emailVerifiedAt: verified ? new Date() : null,
+    });
+  }
+  return users as SampleUsers;
 }
 
 async function ensurePlatformAdmin(
