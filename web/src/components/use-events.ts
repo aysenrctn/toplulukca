@@ -3,9 +3,10 @@
 import { useSyncExternalStore } from "react";
 import { useSession } from "./session";
 import { PREVIEW } from "@/config/preview";
+import { loadLatestNews } from "@/lib/announcements";
 import { forVisitor, loadNextRegistration, loadUpcomingEvents, loadWeekEvents } from "@/lib/event-api";
 import { dayOf } from "@/lib/format";
-import type { ListedEvent, MyRegistration } from "@/lib/types";
+import type { Announcement, ListedEvent, MyRegistration } from "@/lib/types";
 import { useLoad } from "@/lib/use-load";
 import { TODAY } from "@/mocks/today";
 
@@ -43,4 +44,10 @@ export function useNextRegistration(sample: ListedEvent[]): NextRegistration | u
   const { data } = useLoad(PREVIEW ? null : "next", loadNextRegistration);
   if (!PREVIEW) return data ?? undefined;
   return sample.find((e) => e.registration === "registered" && (e.phase === "open" || e.phase === "closed"));
+}
+
+/** Üye olunan toplulukların en yeni duyuruları. Bu da kısa hatırlatmadır: okunamazsa gösterilmez. */
+export function useLatestNews(slugs: string[], sample: Announcement[]): Announcement[] {
+  const { data } = useLoad(PREVIEW || !slugs.length ? null : slugs.join(","), loadLatestNews);
+  return PREVIEW ? sample.filter((a) => slugs.includes(a.club)) : (data ?? []);
 }

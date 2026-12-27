@@ -6,11 +6,11 @@ import { LoadError } from "./load-state";
 import { useSession } from "./session";
 import { ClubMark, MembershipPill, Skeleton, buttonClass } from "./ui";
 import { useClubs, type Clubs } from "./use-clubs";
-import { useNextRegistration, useToday, useWeekEvents } from "./use-events";
+import { useLatestNews, useNextRegistration, useToday, useWeekEvents } from "./use-events";
 import { WaveHero } from "./wave";
 import { WeekPlanner, WeekSkeleton } from "./week-planner";
 import { ClubBoard } from "./club-board";
-import type { Announcement, Club, ListedEvent } from "@/lib/types";
+import type { Announcement, Club, ClubSummary, ListedEvent } from "@/lib/types";
 import { addDays, formatDate, formatRange, weekOf } from "@/lib/format";
 
 /** Yalnızca tasarım incelemesinin örnek verisi; canlıda hepsi boştur */
@@ -27,7 +27,7 @@ export function HomeView(props: Props) {
   return <AgendaView {...props} />;
 }
 
-/* Haftanın etkinlikleri ve yan sütundaki topluluklar backend'den gelir; duyurular bağlanana kadar canlıda gösterilmez. */
+/* Haftanın etkinlikleri ve yan sütun backend'den gelir. Bütün toplulukların duyurularını veren uç yok: ziyaretçiye duyuru yalnızca örnek veride görünür. */
 export function AgendaView({ events: sample, clubs, announcements }: Props) {
   const { loggedIn } = useSession();
   const live = useClubs(clubs);
@@ -95,7 +95,7 @@ export function AgendaView({ events: sample, clubs, announcements }: Props) {
         </div>
         <aside className="flex min-w-0 flex-col gap-6">
           {loggedIn ? (
-            <MemberAside live={live} today={today} events={sample} clubs={clubs} announcements={announcements} />
+            <MemberAside live={live} today={today} events={sample} announcements={announcements} />
           ) : (
             <VisitorAside live={live} clubs={clubs} announcements={announcements} />
           )}
@@ -164,21 +164,19 @@ function MemberAside({
   live,
   today,
   events,
-  clubs,
   announcements,
 }: {
   live: Clubs;
   today: string | null;
   events: ListedEvent[];
-  clubs: Club[];
   announcements: Announcement[];
 }) {
   const next = useNextRegistration(events);
   const known = live.list ?? [];
   const mine = known.filter((c) => c.membership !== "none");
   const discover = known.filter((c) => c.membership === "none").slice(0, 4);
-  const memberOf = clubs.filter((c) => c.membership === "member" || c.membership === "admin");
-  const news = announcements.filter((a) => memberOf.some((c) => c.slug === a.club));
+  const memberOf = known.filter((c) => c.membership === "member" || c.membership === "admin");
+  const news = useLatestNews(memberOf.map((c) => c.slug), announcements);
 
   return (
     <>
@@ -211,7 +209,7 @@ function MemberAside({
         </ul>
       </section>
 
-      <NewsList title="Topluluklarından duyurular" items={news} clubs={clubs} />
+      <NewsList title="Topluluklarından duyurular" items={news} clubs={memberOf} />
 
       {discover.length > 0 && (
         <section>
@@ -251,7 +249,7 @@ function ClubsStatus({ live, empty, text }: { live: Clubs; empty: boolean; text:
   return empty ? <p className="mt-3 text-sm text-ink-2">{text}</p> : null;
 }
 
-function NewsList({ title, items, clubs }: { title: string; items: Announcement[]; clubs: Club[] }) {
+function NewsList({ title, items, clubs }: { title: string; items: Announcement[]; clubs: ClubSummary[] }) {
   if (!items.length) return null;
   return (
     <section>
@@ -260,12 +258,16 @@ function NewsList({ title, items, clubs }: { title: string; items: Announcement[
         {items.map((a) => {
           const d = formatDate(a.date);
           return (
-            <article key={a.title} className="py-3">
+            <article key={a.id} className="py-3">
               <p className="text-sm text-muted">
                 {clubs.find((c) => c.slug === a.club)!.short}, <time dateTime={a.date}>{d.day} {d.month}</time>
               </p>
-              <p className="mt-0.5 text-sm font-semibold">{a.title}</p>
-              {a.body && <p className="mt-0.5 text-sm text-ink-2">{a.body}</p>}
+              <p className="mt-0.5 text-sm font-semibold wrap-anywhere">
+                <Link href={`/k/${a.club}`} className="transition-colors hover:text-berry">
+                  {a.title}
+                </Link>
+              </p>
+              {a.body && <p className="mt-0.5 line-clamp-3 text-sm wrap-anywhere text-ink-2">{a.body}</p>}
             </article>
           );
         })}

@@ -4,11 +4,12 @@ import Form from "next/form";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AccountMenu, LOGIN_LINK, NotificationsMenu, SIGNUP_LINK } from "./header-menus";
+import { AccountMenu, LOGIN_LINK, NotificationsMenu, SIGNUP_LINK, SampleNotificationsMenu } from "./header-menus";
 import { Logo } from "./logo";
 import { useSession } from "./session";
 import { VerifyNotice } from "./verify-notice";
 import { Icon, Skeleton, buttonClass, cx } from "./ui";
+import { PREVIEW } from "@/config/preview";
 import { institution } from "@/config/institution";
 import { isAdminPath, isAuthPath, isWavePath } from "@/lib/chrome";
 import { withReturn } from "@/lib/return-path";
@@ -26,7 +27,7 @@ const memberNav = [
   { href: "/topluluk-ac", label: "Topluluk aç" },
 ];
 
-export function SiteHeader({ notifications }: { notifications: Notification[] }) {
+export function SiteHeader({ sampleNotifications }: { sampleNotifications: Notification[] }) {
   const path = usePathname();
   const { status, user, loggedIn, refresh } = useSession();
   // Dalgalı sayfalarda menü en üstteyken saydam, kaydırınca düz beyaz.
@@ -102,7 +103,7 @@ export function SiteHeader({ notifications }: { notifications: Notification[] })
           <Skeleton className="h-9 w-24 rounded-full" />
         ) : user ? (
           <div className="flex items-center gap-1">
-            <NotificationsMenu initial={notifications} />
+            {PREVIEW ? <SampleNotificationsMenu initial={sampleNotifications} /> : <NotificationsMenu key={user.email} />}
             <AccountMenu user={user} />
           </div>
         ) : status === "error" ? (

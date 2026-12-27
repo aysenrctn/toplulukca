@@ -33,8 +33,8 @@ export const metadata: Metadata = {
   },
 };
 
-// Bildirimler topluluk bilgisiyle sunucuda birleştirilir; istemciye yalnızca gereken alanlar gider.
-const headerNotifications = notifications.map((n) => {
+// Örnek bildirimler; canlıda boştur, zil backend'den okur.
+const sampleNotifications = (PREVIEW ? notifications : []).map((n) => {
   const { initials, tint } = getClub(n.club)!;
   return { ...n, club: { initials, tint } };
 });
@@ -51,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         {/* Örnek kişi yalnızca tasarım incelemesinde tarayıcıya gider */}
         <SessionProvider previewUser={PREVIEW ? currentUser : undefined}>
-          <SiteHeader notifications={headerNotifications} />
+          <SiteHeader sampleNotifications={sampleNotifications} />
           <div id="icerik" tabIndex={-1} className="flex-1 outline-none">
             {children}
           </div>
