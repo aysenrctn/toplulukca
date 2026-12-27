@@ -36,7 +36,7 @@ export type ApplicationResponse = {
 
 export type MemberCounts = { members: number; admins: number; joinedThisMonth: number };
 
-const base = (slug: string) => `/manage/${encodeURIComponent(slug)}`;
+export const managePath = (slug: string) => `/manage/${encodeURIComponent(slug)}`;
 
 export const toApplication = ({ applicant, appliedAt, decidedAt, ...a }: ApplicationResponse): Application => ({
   ...a,
@@ -59,17 +59,17 @@ export async function loadManaged(_key: string, signal?: AbortSignal): Promise<P
   }));
 }
 
-export const loadOverview = (slug: string, signal?: AbortSignal) => api<OverviewResponse>(`${base(slug)}/overview`, { signal });
+export const loadOverview = (slug: string, signal?: AbortSignal) => api<OverviewResponse>(`${managePath(slug)}/overview`, { signal });
 
 /* Liste adresleri useList'in anahtarıdır: süzgeç değişince adres, adres değişince liste değişir. */
 export const applicationsPath = (slug: string, status: ApplicationStatus, limit = 50) =>
-  `${base(slug)}/applications?${new URLSearchParams({ status, limit: String(limit) })}`;
+  `${managePath(slug)}/applications?${new URLSearchParams({ status, limit: String(limit) })}`;
 
 const QUERY_MAX_LENGTH = 100; // backend daha uzun aramayı reddeder
 
 type MemberQuery = { q?: string; sort?: "name" | "newest"; limit?: number };
 export const membersPath = (slug: string, { q = "", sort = "name", limit = 25 }: MemberQuery) =>
-  `${base(slug)}/members?${new URLSearchParams({ q: q.trim().slice(0, QUERY_MAX_LENGTH), sort, limit: String(limit) })}`;
+  `${managePath(slug)}/members?${new URLSearchParams({ q: q.trim().slice(0, QUERY_MAX_LENGTH), sort, limit: String(limit) })}`;
 
 export async function loadApplications(path: string, signal?: AbortSignal) {
   const { items, meta } = await api<Page<ApplicationResponse>>(path, { signal });
@@ -83,19 +83,19 @@ export async function loadMembers(path: string, signal?: AbortSignal) {
 
 /** Karar bir kez verilir; verilmişse APPLICATION_ALREADY_DECIDED, geri çekilmişse NOT_FOUND gelir. */
 export const decideApplication = (slug: string, id: string, decision: "APPROVED" | "REJECTED") =>
-  api<ApplicationResponse>(`${base(slug)}/applications/${id}/${decision === "APPROVED" ? "approve" : "reject"}`, {
+  api<ApplicationResponse>(`${managePath(slug)}/applications/${id}/${decision === "APPROVED" ? "approve" : "reject"}`, {
     method: "POST",
   });
 
 /* İndirilen dosyalar için listenin tamamı */
 export const loadAllMembers = async (slug: string) =>
-  (await loadAll<Member>(`${base(slug)}/members`, (m) => m.id)).map(toMember);
+  (await loadAll<Member>(`${managePath(slug)}/members`, (m) => m.id)).map(toMember);
 
 export const loadAllApplications = async (slug: string) =>
   (
     await Promise.all(
       (["PENDING", "APPROVED", "REJECTED"] as const).map((status) =>
-        loadAll<ApplicationResponse>(`${base(slug)}/applications?status=${status}`, (a) => a.id),
+        loadAll<ApplicationResponse>(`${managePath(slug)}/applications?status=${status}`, (a) => a.id),
       ),
     )
   )
@@ -119,7 +119,7 @@ const FORMER_ADMIN = "eski-yonetici";
 export type AdminRoster = { admins: Admin[]; /** Oturumdaki kişinin üyelik kimliği */ me: string };
 
 export async function loadAdmins(slug: string, signal?: AbortSignal): Promise<AdminRoster> {
-  const { items } = await api<AdminListResponse>(`${base(slug)}/admins`, { signal });
+  const { items } = await api<AdminListResponse>(`${managePath(slug)}/admins`, { signal });
   return {
     me: items.find((a) => a.isMe)?.id ?? "",
     admins: items.map(({ id, fullName, permissions }) => ({
@@ -135,10 +135,10 @@ export async function loadAdmins(slug: string, signal?: AbortSignal): Promise<Ad
 
 /** Yönetici yapılabilecek üyeler, ada göre */
 export const loadCandidates = async (slug: string, signal?: AbortSignal) =>
-  (await loadAll<Member>(`${base(slug)}/members?role=MEMBER`, (m) => m.id, signal)).map(toMember);
+  (await loadAll<Member>(`${managePath(slug)}/members?role=MEMBER`, (m) => m.id, signal)).map(toMember);
 
 export const makeAdmin = (slug: string, id: string, permissions: Permission[]) =>
-  api<AdminListResponse>(`${base(slug)}/members/${id}/admin`, { method: "POST", body: { permissions } });
+  api<AdminListResponse>(`${managePath(slug)}/members/${id}/admin`, { method: "POST", body: { permissions } });
 
 /**
  * Yöneticinin izinlerini istenen hâle getirir. Her izin ayrı istekle geri alınır; arada hata olursa
@@ -149,7 +149,7 @@ export async function changePermissions(slug: string, admin: Admin, wanted: Perm
   const added = wanted.filter((p) => !before.includes(p));
   // Reddedilebilecek tek izin ADMINS (son yönetici kuralı); önce o denenir ki yarım kalmasın.
   const removed = before.filter((p) => !wanted.includes(p)).sort((a, b) => +(b === "ADMINS") - +(a === "ADMINS"));
-  const path = `${base(slug)}/admins/${admin.id}/permissions`;
+  const path = `${managePath(slug)}/admins/${admin.id}/permissions`;
   if (added.length) await api<AdminListResponse>(path, { method: "POST", body: { permissions: added } });
   for (const p of removed)
     await api(`${path}/${p}`, { method: "DELETE" }).catch((e: unknown) => {
@@ -159,7 +159,7 @@ export async function changePermissions(slug: string, admin: Admin, wanted: Perm
 }
 
 /** Yöneticiliği bırakır, topluluğun üyesi olarak kalır */
-export const stepDown = (slug: string) => api(`${base(slug)}/admins/me`, { method: "DELETE" });
+export const stepDown = (slug: string) => api(`${managePath(slug)}/admins/me`, { method: "DELETE" });
 
 /* Topluluk sayfası (plan 7.4). Ad ve adres burada yoktur, onları platform yöneticisi değiştirir. */
 
@@ -190,7 +190,7 @@ const toPageData = (c: EditableResponse): PageData => ({
 });
 
 export const loadPage = async (slug: string, signal?: AbortSignal) =>
-  toPageData(await api<EditableResponse>(`${base(slug)}/community`, { signal }));
+  toPageData(await api<EditableResponse>(`${managePath(slug)}/community`, { signal }));
 
 /** Yalnızca değişen alanlar: aynı anda başka yöneticinin değiştirdiği alanın üstüne yazılmaz. */
 export function pageChanges(before: PageData, after: PageData) {
@@ -208,7 +208,7 @@ export function pageChanges(before: PageData, after: PageData) {
 }
 
 export const savePage = async (slug: string, before: PageData, after: PageData) =>
-  toPageData(await api<EditableResponse>(`${base(slug)}/community`, { method: "PATCH", body: pageChanges(before, after) }));
+  toPageData(await api<EditableResponse>(`${managePath(slug)}/community`, { method: "PATCH", body: pageChanges(before, after) }));
 
 /** Doğrulama hatasındaki alanı formdaki kutunun adına çevirir; sorularda kutunun adı sorunun kimliğidir */
 export function fieldOf(field: string, questions: ApplicationQuestion[]): string {

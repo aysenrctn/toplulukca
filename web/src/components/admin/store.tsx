@@ -1,9 +1,18 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { ManagedCommunity, OpeningRequest, PanelCommunity, Permission, PlatformCommunity } from "@/lib/admin-types";
+import type {
+  AdminEvent,
+  ManagedCommunity,
+  OpeningRequest,
+  PanelCommunity,
+  PanelEvent,
+  Permission,
+  PlatformCommunity,
+} from "@/lib/admin-types";
 import { loadOverview, type OverviewResponse } from "@/lib/manage";
 import { useLoad, type Load } from "@/lib/use-load";
+import { TODAY } from "@/mocks/today";
 
 /* Kişinin yönettiği topluluklar: gerçek panelde sunucudan (live.tsx), tasarım incelemesinde örnek veriden */
 export const ManagedContext = createContext<PanelCommunity[]>([]);
@@ -63,6 +72,13 @@ export function useCommunity() {
     update: (change: Parameters<typeof update>[1]) => update(slug, change),
   };
 }
+
+/* Örnek etkinliğin listede ve formda görünen hâli; örnek verinin bugünü TODAY'dir */
+export const samplePanelEvent = ({ registrations, ...e }: AdminEvent): PanelEvent => ({
+  ...e,
+  registered: registrations.length,
+  phase: e.date < TODAY ? "PAST" : e.date === TODAY ? "TODAY" : "UPCOMING",
+});
 
 /* Panel özeti (GET /manage/:slug/overview): menüdeki bekleyen sayısı ve Özet sayfası aynı yanıtı kullanır */
 const OverviewContext = createContext<Load<OverviewResponse> | null>(null);
