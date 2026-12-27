@@ -11,7 +11,9 @@ export function EventRow({ event }: { event: ListedEvent }) {
     phase === "past" ? (
       <Pill>Sona erdi</Pill>
     ) : phase === "ongoing" ? (
-      <Pill tone={event.registration === "registered" ? "ok" : "plain"}>Şu an sürüyor</Pill>
+      <Pill tone={event.registration === "registered" ? "ok" : "plain"}>
+        {event.registration === "registered" ? "Kayıtlısın, şu an sürüyor" : "Şu an sürüyor"}
+      </Pill>
     ) : phase === "closed" && event.registration === "none" ? (
       <Pill>Kayıt kapandı</Pill>
     ) : (

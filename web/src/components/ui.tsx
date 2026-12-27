@@ -37,7 +37,7 @@ export function ClubMark({
   size = "md",
   onTint,
 }: {
-  club: Pick<Club, "initials" | "tint">;
+  club: Pick<Club, "initials"> & { tint?: Tint };
   size?: "sm" | "md" | "lg" | "xl";
   onTint?: boolean;
 }) {
@@ -52,7 +52,7 @@ export function ClubMark({
       aria-hidden
       className={cx(
         "inline-grid shrink-0 place-items-center font-display font-semibold text-ink",
-        onTint ? "bg-surface" : tintBg[club.tint],
+        onTint ? "bg-surface" : club.tint ? tintBg[club.tint] : "bg-line-2",
         s,
       )}
     >

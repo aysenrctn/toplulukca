@@ -367,12 +367,14 @@ export const events: Event[] = [
 
 export const announcements: Announcement[] = [
   {
+    id: "d1",
     club: "yazilim-bilisim",
     title: "Hackathon takımları belli oldu",
     body: "Bahar hackathon'u için 9 takım kuruldu. Takımı olmayanlar 20 Aralık'a kadar formu doldurabilir.",
     date: "2026-12-09",
   },
   {
+    id: "d2",
     club: "yazilim-bilisim",
     title: "Topluluk odası anahtar düzeni",
     body: "Yalnızca üyeler görebilir.",
@@ -380,6 +382,7 @@ export const announcements: Announcement[] = [
     membersOnly: true,
   },
   {
+    id: "d3",
     club: "dagcilik",
     title: "Kapıdağ yürüyüşünün kontenjanı doldu",
     body: "20 Aralık'taki Kuş Cenneti yürüyüşüne kayıtlar pazartesi açılıyor.",

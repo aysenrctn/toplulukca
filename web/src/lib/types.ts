@@ -90,6 +90,7 @@ export type Event = {
 };
 
 export type Announcement = {
+  id: string;
   club: string;
   title: string;
   // Üyelere özel duyuruda üye olmayana gönderilmez.
@@ -98,10 +99,18 @@ export type Announcement = {
   membersOnly?: boolean;
 };
 
+/** Topluluk sayfasındaki duyurular */
+export type ClubNews = {
+  items: Announcement[];
+  /** Kişinin göremediği üyelere özel duyuru sayısı */
+  hidden: number;
+};
+
 export type Notification = {
   id: string;
   text: string;
-  club: Pick<Club, "initials" | "tint">;
+  /** Bildirim yanıtında topluluğun rengi yok; bilinmiyorsa işaret nötr olur */
+  club: Pick<Club, "initials"> & { tint?: Tint };
   href: string;
   date: string;
   read: boolean;

@@ -11,7 +11,7 @@ import { ClubMark, Icon, Pill, Skeleton, buttonClass, cx } from "./ui";
 import { ActionError, useAction } from "./use-action";
 import { WaveHero } from "./wave";
 import type { EventLists } from "@/lib/event-api";
-import type { Announcement, ApplicationQuestion, Club, Membership } from "@/lib/types";
+import type { ApplicationQuestion, Club, ClubNews, Membership } from "@/lib/types";
 import { ANSWER_MAX_LENGTH, validateAnswer, validateAnswers } from "@/lib/applications";
 import { LAST_ADMIN_TEXT, type LastAdminBlock } from "@/lib/admin";
 import { errorText, isApiError } from "@/lib/api-errors";
@@ -47,8 +47,7 @@ export function ClubView({
   /** Ayrılmayı engellediği baştan bilinen son yönetici kuralı; bilinmiyorsa backend'in yanıtından anlaşılır */
   lastAdmin?: LastAdminBlock | null;
   events: { lists?: EventLists; error?: unknown; retry: () => void };
-  /** Yoksa bölüm henüz sunucuya bağlı değildir */
-  news?: Announcement[];
+  news: { data?: ClubNews; error?: unknown; retry: () => void };
   onPreview?: (status: Membership) => void;
 }) {
   const { loggedIn } = useSession();
@@ -58,12 +57,11 @@ export function ClubView({
   const [tab, setTab] = useState<Tab>("events");
   const [applying, setApplying] = useState(false);
 
-  const isMember = status === "member" || status === "admin";
   const { upcoming, past } = events.lists ?? { upcoming: [], past: [] };
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "events", label: "Etkinlikler", count: events.lists && upcoming.length },
-    { id: "news", label: "Duyurular", count: news?.length },
+    { id: "news", label: "Duyurular", count: news.data && news.data.items.length + news.data.hidden },
     { id: "about", label: "Hakkında" },
   ];
 
@@ -202,34 +200,16 @@ export function ClubView({
             )}
 
             {tab === "news" && (
-              <div className="mt-6 flex flex-col gap-3">
-                {news?.map((a) =>
-                  a.membersOnly && (!isMember || a.body === undefined) ? (
-                    <div
-                      key={a.title}
-                      className="flex items-center gap-4 rounded-2xl border border-dashed border-line bg-soft p-5"
-                    >
-                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-line-2 text-ink-2">
-                        <Icon name="lock" />
-                      </span>
-                      <div>
-                        <p className="font-semibold">Üyelere özel bir duyuru</p>
-                        <p className="text-sm text-muted">Topluluğa katılınca okuyabilirsin.</p>
-                      </div>
-                    </div>
-                  ) : (
-                    <article key={a.title} className="rounded-2xl border border-line bg-surface p-5">
-                      <p className="flex items-center gap-2 text-sm text-muted">
-                        {formatDate(a.date).day} {formatDate(a.date).month}
-                        {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
-                      </p>
-                      <h3 className="mt-1.5 text-lg font-semibold">{a.title}</h3>
-                      <p className="mt-1 text-ink-2">{a.body}</p>
-                    </article>
-                  ),
-                )}
-                {!news?.length && (
-                  <p className="text-muted">{news ? "Henüz duyuru yok" : "Önizleme: duyurular henüz bu sayfaya bağlanmadı."}</p>
+              <div className="mt-6">
+                {news.error ? (
+                  <LoadError title="Duyurular yüklenemedi" error={news.error} onRetry={news.retry} />
+                ) : !news.data ? (
+                  <div role="status" aria-label="Duyurular yükleniyor">
+                    <Skeleton className="h-28 w-full rounded-2xl" />
+                    <Skeleton className="mt-3 h-28 w-full rounded-2xl" />
+                  </div>
+                ) : (
+                  <NewsTab {...news.data} />
                 )}
               </div>
             )}
@@ -270,6 +250,42 @@ export function ClubView({
       />
       )}
     </>
+  );
+}
+
+function NewsTab({ items, hidden }: ClubNews) {
+  if (!items.length && !hidden)
+    return (
+      <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-muted">
+        Henüz duyuru yok. Yeni duyurular burada görünecek.
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-3">
+      {hidden > 0 && (
+        <div className="flex items-center gap-4 rounded-2xl border border-dashed border-line bg-soft p-5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-line-2 text-ink-2">
+            <Icon name="lock" />
+          </span>
+          <div>
+            <p className="font-semibold">Üyelere özel {hidden} duyuru var</p>
+            <p className="text-sm text-muted">Topluluğun üyesi olunca okuyabilirsin.</p>
+          </div>
+        </div>
+      )}
+      {items.map((a) => (
+        <article key={a.id} className="rounded-2xl border border-line bg-surface p-5">
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <time dateTime={a.date}>
+              {formatDate(a.date).day} {formatDate(a.date).month}
+            </time>
+            {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
+          </p>
+          <h3 className="mt-1.5 text-lg font-semibold wrap-anywhere">{a.title}</h3>
+          <p className="mt-1 max-w-prose wrap-anywhere whitespace-pre-line text-ink-2">{a.body}</p>
+        </article>
+      ))}
+    </div>
   );
 }
 

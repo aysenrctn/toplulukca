@@ -1,15 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { PREVIEW } from "@/config/preview";
 import { errorText } from "@/lib/api-errors";
 import { formatDate } from "@/lib/format";
 import { loadManaged } from "@/lib/manage";
+import {
+  NOTIFICATIONS_LIMIT,
+  NOTIFICATIONS_PATH,
+  loadNotifications,
+  loadUnreadCount,
+  markAllRead,
+  markRead,
+} from "@/lib/notifications";
 import type { CurrentUser, Notification } from "@/lib/types";
+import { useList } from "@/lib/use-list";
 import { useLoad } from "@/lib/use-load";
 import { useEscape, useSession } from "./session";
-import { ClubMark, Icon, cx } from "./ui";
+import { ClubMark, Icon, Skeleton, cx } from "./ui";
+import { ActionError, useAction } from "./use-action";
 
 /* Açılır panel: Esc ve dışarı tıklama ile kapanır, odak tetikleyiciye döner */
 function Popover({
@@ -54,7 +65,7 @@ function Popover({
         {trigger}
       </button>
       {open && (
-        <div className="absolute top-full right-0 z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right animate-rise rounded-2xl border border-line bg-surface p-2 shadow-lift">
+        <div className="absolute top-full right-0 z-40 mt-2 w-80 origin-top-right animate-rise rounded-2xl border border-line bg-surface p-2 shadow-lift max-sm:fixed max-sm:inset-x-4 max-sm:top-16 max-sm:mt-0 max-sm:w-auto">
           {children(close)}
         </div>
       )}
@@ -62,10 +73,92 @@ function Popover({
   );
 }
 
-export function NotificationsMenu({ initial }: { initial: Notification[] }) {
+/* Tasarım incelemesi: örnek bildirimler, istek atılmaz */
+export function SampleNotificationsMenu({ initial }: { initial: Notification[] }) {
   const [items, setItems] = useState(initial);
-  const unread = items.filter((n) => !n.read).length;
+  return (
+    <Bell unread={items.filter((n) => !n.read).length}>
+      {(close) => (
+        <NotificationList
+          items={items}
+          onOpen={(n) => {
+            setItems((all) => all.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+            close();
+          }}
+          onReadAll={async () => setItems((all) => all.map((n) => ({ ...n, read: true })))}
+          canReadAll={items.some((n) => !n.read)}
+          close={close}
+        />
+      )}
+    </Bell>
+  );
+}
 
+/* Sayı üst menü açılınca ve sekmeye dönülünce, liste zile basılınca okunur. */
+export function NotificationsMenu() {
+  const { data: unread = 0, reload, update } = useLoad("unread", loadUnreadCount, { keep: true });
+  // Sayı okunamazsa zil eskisi gibi kalır; hata listede söylenir.
+  const recount = useCallback(() => void reload().catch(() => {}), [reload]);
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && recount();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [recount]);
+  return (
+    <Bell unread={unread}>
+      {(close) => <LiveNotificationList unread={unread} setUnread={(change) => update(change)} recount={recount} close={close} />}
+    </Bell>
+  );
+}
+
+function LiveNotificationList({
+  unread,
+  setUnread,
+  recount,
+  close,
+}: {
+  unread: number;
+  setUnread: (change: (count: number) => number) => void;
+  recount: () => void;
+  close: () => void;
+}) {
+  const path = usePathname();
+  const { data, error, retry, update, more, hasMore } = useList(NOTIFICATIONS_PATH, NOTIFICATIONS_LIMIT, loadNotifications);
+  useEffect(recount, [recount]);
+
+  const open = async (n: Notification, e: MouseEvent) => {
+    // Yeni sekmede açılıyorsa bu sayfa yerinde kalır
+    const here = n.href === path && !(e.ctrlKey || e.metaKey || e.shiftKey);
+    if (here) e.preventDefault();
+    close();
+    if (!n.read) {
+      setUnread((count) => Math.max(0, count - 1));
+      // İşaretlenemezse bildirim okunmamış kalır, sayı düzelir
+      await markRead(n.id).catch(recount);
+    }
+    // Zaten o sayfadaysa bildirimin anlattığı değişiklik ekranda henüz yoktur
+    if (here) window.location.reload();
+  };
+
+  return (
+    <NotificationList
+      items={data?.items}
+      error={error}
+      onRetry={retry}
+      onOpen={open}
+      onMore={hasMore ? more : undefined}
+      canReadAll={unread > 0}
+      onReadAll={async () => {
+        await markAllRead();
+        setUnread(() => 0);
+        update((d) => ({ ...d, items: d.items.map((n) => ({ ...n, read: true })) }));
+      }}
+      close={close}
+    />
+  );
+}
+
+function Bell({ unread, children }: { unread: number; children: (close: () => void) => ReactNode }) {
   return (
     <Popover
       label={unread ? `Bildirimler, ${unread} okunmamış` : "Bildirimler"}
@@ -77,20 +170,69 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
         </>
       }
     >
-      {(close) => (
-        <>
-          <div className="flex items-center justify-between px-3 pt-2 pb-1">
-            <p className="font-display font-semibold">Bildirimler</p>
-            {unread > 0 && (
-              <button
-                type="button"
-                onClick={() => setItems((all) => all.map((n) => ({ ...n, read: true })))}
-                className="rounded-full px-3 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-line-2"
-              >
-                Hepsini okundu say
-              </button>
-            )}
-          </div>
+      {children}
+    </Popover>
+  );
+}
+
+const listButton = "rounded-full px-3 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-line-2";
+
+function NotificationList({
+  items,
+  error,
+  onRetry,
+  onOpen,
+  onMore,
+  canReadAll,
+  onReadAll,
+  close,
+}: {
+  /** Okunana kadar boş */
+  items?: Notification[];
+  error?: unknown;
+  onRetry?: () => void;
+  onOpen: (n: Notification, e: MouseEvent) => void;
+  onMore?: () => Promise<void>;
+  canReadAll: boolean;
+  onReadAll: () => Promise<void>;
+  close: () => void;
+}) {
+  const title = useRef<HTMLParagraphElement>(null);
+  const readAll = useAction(async () => {
+    await onReadAll();
+    // Düğme kalkar; odak panelde kalsın
+    title.current?.focus();
+  });
+  const more = useAction(async () => onMore?.());
+  return (
+    <>
+      <div className="flex items-center justify-between px-3 pt-2 pb-1">
+        <p ref={title} tabIndex={-1} className="font-display font-semibold outline-none">
+          Bildirimler
+        </p>
+        {canReadAll && !!items?.length && (
+          <button type="button" onClick={readAll.start} aria-disabled={readAll.busy} aria-busy={readAll.busy} className={listButton}>
+            Hepsini okundu say
+          </button>
+        )}
+      </div>
+      <div className="px-3">
+        <ActionError error={readAll.error} />
+      </div>
+      {error ? (
+        <div role="alert" className="px-3 py-3 text-sm text-ink-2">
+          <p>Bildirimler yüklenemedi. {errorText(error)}</p>
+          <button type="button" onClick={onRetry} className="mt-2 font-semibold underline underline-offset-2">
+            Tekrar dene
+          </button>
+        </div>
+      ) : !items ? (
+        <div role="status" aria-label="Bildirimler yükleniyor" className="space-y-2 px-3 py-2">
+          <Skeleton className="h-11 w-full" />
+          <Skeleton className="h-11 w-full" />
+        </div>
+      ) : items.length ? (
+        <div className="max-h-[min(24rem,55vh)] overflow-y-auto">
           <ul>
             {items.map((n) => {
               const d = formatDate(n.date);
@@ -98,15 +240,12 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
                 <li key={n.id}>
                   <Link
                     href={n.href}
-                    onClick={() => {
-                      setItems((all) => all.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
-                      close();
-                    }}
+                    onClick={(e) => onOpen(n, e)}
                     className="flex gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-soft"
                   >
                     <ClubMark club={n.club} size="sm" />
                     <span className="min-w-0 flex-1">
-                      <span className={cx("block text-sm", !n.read && "font-semibold")}>{n.text}</span>
+                      <span className={cx("block text-sm wrap-anywhere", !n.read && "font-semibold")}>{n.text}</span>
                       <span className="text-sm text-muted">
                         {d.day} {d.month}
                       </span>
@@ -122,18 +261,30 @@ export function NotificationsMenu({ initial }: { initial: Notification[] }) {
               );
             })}
           </ul>
-          <div className="mt-1 border-t border-line-2 pt-1">
-            <Link
-              href="/bildirim-ayarlari"
-              onClick={close}
-              className="flex rounded-lg px-3 py-2.5 text-sm font-medium text-ink-2 transition-colors hover:bg-soft"
-            >
-              Bildirim ayarları
-            </Link>
+          {onMore && (
+            <button type="button" onClick={more.start} aria-disabled={more.busy} aria-busy={more.busy} className={listButton}>
+              {more.busy ? "Yükleniyor…" : "Daha eskiler"}
+            </button>
+          )}
+          <div className="px-3">
+            <ActionError error={more.error} />
           </div>
-        </>
+        </div>
+      ) : (
+        <p className="px-3 py-3 text-sm text-ink-2">
+          Henüz bildirimin yok. Başvurun sonuçlanınca ya da kayıtlı olduğun etkinlik değişince burada görürsün.
+        </p>
       )}
-    </Popover>
+      <div className="mt-1 border-t border-line-2 pt-1">
+        <Link
+          href="/bildirim-ayarlari"
+          onClick={close}
+          className="flex rounded-lg px-3 py-2.5 text-sm font-medium text-ink-2 transition-colors hover:bg-soft"
+        >
+          Bildirim ayarları
+        </Link>
+      </div>
+    </>
   );
 }
 

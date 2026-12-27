@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { MembersArea } from "./login-first";
 import { useSession } from "./session";
 import { Icon, cx } from "./ui";
@@ -72,6 +72,8 @@ function EmailSetting({ user }: { user: CurrentUser }) {
   // Kaydedilirken seçilen değer; yanıt gelince hesaptaki değer geçerli olur, hatada anahtar kendiliğinden geri döner.
   const [next, setNext] = useState<boolean | null>(null);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // Next ayrılınan sayfayı gizli tutar; dönünce eski sonuç yazısı durmasın.
+  useEffect(() => () => setResult(null), []);
   const saving = next !== null;
   const enabled = next ?? user.emailNotifications;
   const labelId = useId();
