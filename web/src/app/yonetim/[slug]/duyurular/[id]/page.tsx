@@ -1,5 +1,5 @@
-import { Guard, NotConnected } from "@/components/admin/frame";
-import { AnnouncementEditor } from "@/components/admin/announcements";
+import { Guard } from "@/components/admin/frame";
+import { AnnouncementEditor, LiveAnnouncementEditor } from "@/components/admin/announcements";
 import { managedCommunities } from "@/mocks/admin";
 import { PREVIEW } from "@/config/preview";
 
@@ -17,7 +17,7 @@ export default async function Page({ params }: PageProps<"/yonetim/[slug]/duyuru
   const { id } = await params;
   return (
     <Guard needs="ANNOUNCEMENTS">
-      {PREVIEW ? <AnnouncementEditor id={id} /> : <NotConnected title="Duyuru" />}
+      {PREVIEW ? <AnnouncementEditor id={id} /> : <LiveAnnouncementEditor id={id} />}
     </Guard>
   );
 }
