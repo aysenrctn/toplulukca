@@ -1,7 +1,7 @@
 "use client";
 
 import { notFound } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ClubSkeleton } from "./club-skeleton";
 import { ClubView, type ClubActions } from "./club-view";
 import { LoadError } from "./load-state";
@@ -26,12 +26,6 @@ export function LiveClubPage({ slug }: { slug: string }) {
   const { data: club, error, retry, reload, update } = useLoad(slug, loadClub);
   const events = useLoad(slug, loadClubEvents);
   const news = useLoad(slug, loadClubNews);
-
-  // Sayfa statik olduğu için topluluğun adı sekmeye veri gelince yazılır.
-  const name = club?.name;
-  useEffect(() => {
-    if (name) document.title = `${name} · Toplulukça`;
-  }, [name]);
 
   if (isApiError(error, "NOT_FOUND")) notFound();
   if (error)

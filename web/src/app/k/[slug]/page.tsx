@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { LiveClubPage, SampleClubPage } from "@/components/club-page";
 import { PerAccount } from "@/components/per-account";
+import { RequestTimeInfo } from "@/components/request-time";
 import { PREVIEW } from "@/config/preview";
 import { lastAdminBlock } from "@/lib/admin";
+import { loadCommunityInfo } from "@/lib/page-info";
 import { managedCommunities } from "@/mocks/admin";
 import { announcements, clubs, eventsOfClub, getClub } from "@/mocks/data";
 import { announcementsForViewer, listedForViewer } from "@/mocks/viewer";
@@ -12,9 +16,12 @@ export function generateStaticParams() {
   return clubs.map((c) => ({ slug: c.slug }));
 }
 
-export async function generateMetadata({ params }: PageProps<"/k/[slug]">) {
+export async function generateMetadata({ params }: PageProps<"/k/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  return { title: (PREVIEW && getClub(slug)?.name) || "Topluluk" };
+  if (PREVIEW) return { title: getClub(slug)?.name || "Topluluk" };
+  // Derlemede değil istek anında okunur: bağlantı paylaşıldığında ad ve tarih güncel olur.
+  await connection();
+  return loadCommunityInfo(slug);
 }
 
 export default async function ClubPage({ params }: PageProps<"/k/[slug]">) {
@@ -23,6 +30,7 @@ export default async function ClubPage({ params }: PageProps<"/k/[slug]">) {
     return (
       <PerAccount>
         <LiveClubPage slug={slug} />
+        <RequestTimeInfo />
       </PerAccount>
     );
 

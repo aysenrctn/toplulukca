@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { LiveEventPage, SampleEventPage } from "@/components/event-page";
 import { PerAccount } from "@/components/per-account";
+import { RequestTimeInfo } from "@/components/request-time";
 import { PREVIEW } from "@/config/preview";
+import { loadEventInfo } from "@/lib/page-info";
 import { events, getClub, getEvent } from "@/mocks/data";
 import { eventForViewer } from "@/mocks/viewer";
 
@@ -10,9 +14,12 @@ export function generateStaticParams() {
   return events.map((e) => ({ slug: e.slug }));
 }
 
-export async function generateMetadata({ params }: PageProps<"/e/[slug]">) {
+export async function generateMetadata({ params }: PageProps<"/e/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  return { title: (PREVIEW && getEvent(slug)?.title) || "Etkinlik" };
+  if (PREVIEW) return { title: getEvent(slug)?.title || "Etkinlik" };
+  // Derlemede değil istek anında okunur: bağlantı paylaşıldığında ad ve tarih güncel olur.
+  await connection();
+  return loadEventInfo(slug);
 }
 
 export default async function EventPage({ params }: PageProps<"/e/[slug]">) {
@@ -21,6 +28,7 @@ export default async function EventPage({ params }: PageProps<"/e/[slug]">) {
     return (
       <PerAccount>
         <LiveEventPage slug={slug} />
+        <RequestTimeInfo />
       </PerAccount>
     );
 

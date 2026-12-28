@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Sunucu kodu da aynı adresi kullanır (lib/page-info.ts); çalışan imajda ortam değişkeni yoktur.
+  env: { API_ORIGIN: apiOrigin },
   // Eski adres: sayfanın adı "topluluklar" oldu, paylaşılmış bağlantılar kırılmasın.
   async redirects() {
     return [{ source: "/kulupler", destination: "/topluluklar", permanent: false }];

@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { PREVIEW } from "@/config/preview";
 import { siteDescription, siteTitle } from "@/config/institution";
+import { openGraphBase } from "@/lib/page-info";
 import { currentUser, getClub, notifications } from "@/mocks/data";
 import "./globals.css";
 
@@ -25,9 +26,7 @@ export const metadata: Metadata = {
   },
   description: siteDescription,
   openGraph: {
-    type: "website",
-    locale: "tr_TR",
-    siteName: "Toplulukça",
+    ...openGraphBase,
     title: siteTitle,
     description: "Topluluğunu bul, başvur, etkinliklere kayıt ol.",
   },
