@@ -1,5 +1,5 @@
-import { Guard, NotConnected } from "@/components/admin/frame";
-import { AnnouncementList } from "@/components/admin/announcements";
+import { Guard } from "@/components/admin/frame";
+import { AnnouncementList, LiveAnnouncementList } from "@/components/admin/announcements";
 import { PREVIEW } from "@/config/preview";
 
 export const metadata = { title: "Duyurular" };
@@ -9,7 +9,7 @@ export const instant = false;
 export default function Page() {
   return (
     <Guard needs="ANNOUNCEMENTS">
-      {PREVIEW ? <AnnouncementList /> : <NotConnected title="Duyurular" />}
+      {PREVIEW ? <AnnouncementList /> : <LiveAnnouncementList />}
     </Guard>
   );
 }

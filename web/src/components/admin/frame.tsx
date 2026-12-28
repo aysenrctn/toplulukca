@@ -13,7 +13,7 @@ import { useSession } from "../session";
 import { LogoArt } from "../logo";
 import { Icon, Skeleton, cx, type IconName } from "../ui";
 import { OverviewProvider, useManaged, usePanel, usePlatform } from "./store";
-import { Empty, PageHead, btn } from "./ui";
+import { btn } from "./ui";
 
 type NavItem = { href: string; label: string; icon: IconName; count?: number };
 type RailItem = { href: string; label: string; mark?: string; icon?: IconName; on?: boolean };
@@ -350,15 +350,5 @@ export function Guard({ needs, children }: { needs: Permission | Permission[]; c
         sayfasında görürsün.
       </p>
     </div>
-  );
-}
-
-/* Gerçek panelde henüz bağlanmamış bölüm: örnek veri gösterilmez, gerçek sanılırdı */
-export function NotConnected({ title }: { title: string }) {
-  return (
-    <>
-      <PageHead title={title} />
-      <Empty>Önizleme: bu bölüm henüz sunucuya bağlanmadı.</Empty>
-    </>
   );
 }
