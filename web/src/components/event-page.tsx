@@ -22,12 +22,6 @@ export function LiveEventPage({ slug }: { slug: string }) {
   const { user } = useSession();
   const { data: page, error, retry, reload, update } = useLoad(slug, loadEvent);
 
-  // Sayfa statik olduğu için etkinliğin adı sekmeye veri gelince yazılır.
-  const title = page?.event.title;
-  useEffect(() => {
-    if (title) document.title = `${title} · Toplulukça`;
-  }, [title]);
-
   // Sayfa açıkken giriş yapıldıysa ya da e-posta başka sekmede doğrulandıysa kişinin durumu yeniden sorulur.
   const stale = page !== undefined && isOutdated(page.blocked, user);
   useEffect(() => {
