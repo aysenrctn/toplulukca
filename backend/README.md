@@ -22,7 +22,7 @@ cp .env.example .env      # kullanıcı adı/parola kökteki .env ile aynı olma
 node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 npm install
 npm run migration:run     # tabloları oluşturur
-npm run seed              # platform yöneticisi; SEED_SAMPLE_DATA=true ise 2 örnek topluluk (önce .env'de SEED_* satırları)
+npm run seed              # platform yöneticisi; SEED_SAMPLE_DATA=true ise örnek veri (önce .env'de SEED_* satırları)
 npm run start:dev         # http://localhost:3000/api/v1/health
 ```
 
@@ -30,16 +30,18 @@ API dokümanı (Swagger) geliştirmede `http://localhost:3000/api/docs` adresind
 
 ## Docker ile çalıştırma
 
-`docker-compose.yml` **yalnızca yerel geliştirme içindir**; canlıda kullanılmaz (içinde `NODE_ENV=development`, açık Swagger ve her açılışta değişebilen `JWT_SECRET` var). Backend'i bilgisayara Node kurmadan, veritabanı ve Mailpit'le birlikte açmak için repo kökünde:
+`docker-compose.yml` **yalnızca yerel geliştirme içindir**; canlıda kullanılmaz (içinde `NODE_ENV=development`, açık Swagger ve her açılışta değişebilen `JWT_SECRET` var). Site, backend, veritabanı ve Mailpit'i bilgisayara Node kurmadan birlikte açmak için repo kökünde:
 
 ```bash
-cp .env.example .env
+cp .env.example .env      # .env zaten varsa atla
+# örnek veri istiyorsan .env'de SEED_PLATFORM_ADMIN_PASSWORD ve SEED_SAMPLE_PASSWORD satırlarını şimdi doldur
 docker compose up -d --build --wait
-docker compose exec backend node dist/database/seed/seed.cli.js   # isteğe bağlı
+docker compose exec backend node dist/database/seed/seed.cli.js   # isteğe bağlı: yönetici ve örnek veri
 ```
 
 | Servis | Adres |
 |---|---|
+| Site | `http://localhost:3001` (port: `WEB_PORT`; değişirse `APP_URL` de değişir) |
 | API | `http://localhost:3000/api/v1/health` (port: `BACKEND_PORT`) |
 | API dokümanı | `http://localhost:3000/api/docs` |
 | Mailpit (gönderilen e-postalar) | `http://localhost:8025` |
@@ -51,6 +53,23 @@ docker compose exec backend node dist/database/seed/seed.cli.js   # isteğe bağ
 - `JWT_SECRET` kökteki `.env`'de boşsa konteyner her başladığında rastgele üretilir; yeniden başlatınca oturumlar düşer.
 - Backend'i Docker dışında (`npm run start:dev`) çalıştırırken e-postaları Mailpit'te görmek için `backend/.env`'de: `MAIL_TRANSPORT=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=1025`.
 - İmajda (`backend/Dockerfile`) `NODE_ENV=production` vardır ve migration çalıştırılmaz; canlıda migration ayrı bir adımdır.
+- Site imajı (`web/Dockerfile`) derlenmiş siteyi çalıştırır; `web/` altında kod değişince `docker compose up -d --build web`. Siteyi `npm run dev` ile çalıştırıyorsan Docker'da yalnızca `docker compose up -d --build backend` aç, yoksa 3001 portu çakışır.
+
+### Örnek veri
+
+`SEED_SAMPLE_DATA=true` iken seed iki örnek topluluk (`yazilim-bilisim`, `denizcilik`) ve ekranların her durumunu gösterecek içerik ekler: yaklaşan, dolu, son kayıt tarihi geçmiş, üyelere özel, çevrim içi, iptal edilmiş, geçmiş (yoklamalı) ve taslak etkinlik; herkese açık, üyelere özel ve yayından kaldırılmış duyuru; bildirimler. Kişiler uydurmadır. Şifreleri `SEED_SAMPLE_PASSWORD` ile sen belirlersin (ilk seed'de zorunlu, hepsinde aynı):
+
+| E-posta | Ne denenir |
+|---|---|
+| `uye@toplulukca.localhost` | Üye (Yazılım), başvurusu bekliyor (Denizcilik); kayıtları ve bildirimleri var |
+| `basvuran@toplulukca.localhost` | Yazılım'a başvurusu bekliyor |
+| `reddedilen@toplulukca.localhost` | Başvurusu reddedilmiş |
+| `etkinlik-yoneticisi@toplulukca.localhost` | Yazılım yöneticisi; yalnızca etkinlik ve duyuru izni var |
+| `dogrulanmamis@toplulukca.localhost` | E-postası doğrulanmamış |
+| `SEED_PLATFORM_ADMIN_EMAIL` | Platform yöneticisi; iki toplulukta da bütün izinler |
+
+- Tarihler seed'in çalıştığı güne göredir ve sonradan kaymaz. Yaklaşan etkinlikler geçmişte kaldıysa yerel veritabanını sıfırla: `docker compose down -v` (**bütün yerel veriyi siler**), sonra yeniden başlatıp seed'i çalıştır.
+- Tekrar çalıştırmak güvenlidir: içerik bir kez eklenir. Daha önce yalnızca iki topluluğu oluşturduysan kökteki `.env`'ye `SEED_SAMPLE_PASSWORD` satırını ekle, `docker compose up -d --build --wait` ile konteyneri yenile ve seed'i yeniden çalıştır; içerik onlara da eklenir.
 
 ## Komutlar
 

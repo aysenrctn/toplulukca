@@ -207,7 +207,7 @@ toplulukca/
 ├─ (frontend klasörü)           # frontend ekibinin alanı
 ├─ docs/
 │  └─ backend-plan.md           # bu dosya
-├─ docker-compose.yml           # db (var) + backend servisi (eklenecek)
+├─ docker-compose.yml           # db, mailpit, backend ve web servisleri
 └─ ...
 ```
 
