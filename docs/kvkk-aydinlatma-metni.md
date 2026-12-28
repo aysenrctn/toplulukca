@@ -33,7 +33,7 @@ Toplulukça bağımsız bir öğrenci projesidir, üniversitenin resmî hizmeti 
 | Etkinliğe katılıp katılmadığın | Topluluğun katılımı takip edebilmesi | Madde 5/2-f: meşru menfaat |
 | Bildirimlerin, okuma durumları ve e-posta bildirimi tercihin | Başvuru sonucu, etkinlik değişikliği veya iptali ve yönetici izinlerindeki değişiklikleri sana bildirmek | Madde 5/2-c |
 | Yönetici olarak yaptığın işlemler (başvuru kararı, duyuru, katılım işaretleme, izin verme) | İşlemi kimin yaptığını izleyebilmek | Madde 5/2-f |
-| Bize e-posta yazarsan adın, e-posta adresin ve yazdıkların | Soruna, topluluk açma isteğine ya da KVKK başvuruna yanıt vermek | Madde 5/2-c; KVKK başvurularında madde 5/2-ç: hukuki yükümlülük |
+| Bize e-posta yazarsan adın, e-posta adresin ve yazdıkların | Soruna, bildirimine, topluluk açma isteğine ya da KVKK başvuruna yanıt vermek | Madde 5/2-c; KVKK başvurularında madde 5/2-ç: hukuki yükümlülük |
 | IP adresin; giriş ve şifre sıfırlama gibi formlara yazdığın e-posta adresi | Şifre denemelerini ve kötüye kullanımı sınırlamak; bu amaçla yalnızca kısa süre bellekte tutulur, veritabanına yazılmaz | Madde 5/2-f |
 
 Meşru menfaat, sana zarar vermeyen ve hizmetin düzgün, güvenli işlemesi için gerçekten gereken durumlar demektir.

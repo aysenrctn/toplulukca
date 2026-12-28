@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { EventRow } from "./event-row";
 import { LoadError } from "./load-state";
 import { PreviewSwitch } from "./preview-switch";
+import { ReportLink, ReportNote } from "./report-link";
 import { AuthPrompt, useDialogFocus, useEscape, useNeedsVerification, useSession } from "./session";
 import { VerifyFirst } from "./verify-notice";
 import { ClubMark, Icon, Pill, Skeleton, buttonClass, cx } from "./ui";
@@ -209,7 +210,7 @@ export function ClubView({
                     <Skeleton className="mt-3 h-28 w-full rounded-2xl" />
                   </div>
                 ) : (
-                  <NewsTab {...news.data} />
+                  <NewsTab {...news.data} path={`/k/${club.slug}`} />
                 )}
               </div>
             )}
@@ -222,6 +223,7 @@ export function ClubView({
               </div>
             )}
             </div>
+            <ReportNote kind="Topluluk" title={club.name} path={`/k/${club.slug}`} />
           </section>
         </div>
       </main>
@@ -253,7 +255,7 @@ export function ClubView({
   );
 }
 
-function NewsTab({ items, hidden }: ClubNews) {
+function NewsTab({ items, hidden, path }: ClubNews & { path: string }) {
   if (!items.length && !hidden)
     return (
       <p className="rounded-2xl border border-dashed border-line px-6 py-8 text-center text-muted">
@@ -280,6 +282,7 @@ function NewsTab({ items, hidden }: ClubNews) {
               {formatDate(a.date).day} {formatDate(a.date).month}
             </time>
             {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
+            <ReportLink kind="Duyuru" title={a.title} path={path} className="ml-auto" />
           </p>
           <h3 className="mt-1.5 text-lg font-semibold wrap-anywhere">{a.title}</h3>
           <p className="mt-1 max-w-prose wrap-anywhere whitespace-pre-line text-ink-2">{a.body}</p>

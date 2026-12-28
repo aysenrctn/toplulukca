@@ -28,6 +28,7 @@ Topluluklar, etkinlikler ve kişiler uydurmadır; kişi adları kısaltılmışt
 | `src/config/institution.ts` | Kuruma özel metinler (kurum adı, site başlığı, alt bilgideki bağımsızlık ibaresi). Başka bir yerde kurum adı yazılmaz. |
 | `src/config/pilot.ts` | Pilotta kapalı olan bölümler |
 | `src/config/privacy.ts` | KVKK metninin henüz belli olmayan bilgileri. Hepsi dolup metin kontrol edilene kadar `/kvkk` yalnızca `npm run dev`'de görünür |
+| `src/config/terms.ts` | Kullanım koşullarının yayın durumu. Metin kontrol edilene kadar `/kullanim-kosullari` yalnızca `npm run dev`'de görünür |
 | `src/config/preview.ts` | Tasarım incelemesi ayarı (`NEXT_PUBLIC_PREVIEW`) |
 
 **Üyelere özel içerik:** Üyelere özel duyurunun gövdesi (`body`) ve üyelere özel etkinliğin yeri (`place`) üye olmayana gönderilmez. Bu süzme sunucu bileşenlerinde yapılır (`src/mocks/viewer.ts`, backend'in yapacağı işi taklit eder); istemci bileşenleri `@/mocks/data`'yı import etmez, yalnızca `@/mocks/today`'i kullanır. Süzme örnek oturumdaki üyeliklere bakar, sağ alttaki “Ziyaretçi” önizlemesine bakmaz; bu yüzden ziyaretçi önizlemesinde de üye olunan topluluğun bilgileri tarayıcıya gider (yalnızca örnek veri için). API bağlanınca süzmeyi NestJS oturuma göre yapar; istemcideki `loggedIn` / üyelik kontrolleri yalnızca görünüm içindir.
@@ -48,6 +49,7 @@ Ayarlar `.env.local` dosyasındadır (`cp .env.example .env.local`); değişince
 | `/bu-hafta` | Kampüste bu hafta (haftalık ajanda) |
 | `/topluluklar` | Topluluk panosu |
 | `/topluluk-ac` | Topluluk açma tanıtımı ve iletişim adresi (`institution.contactEmail`). Talep formu pilotta kapalı (`src/config/pilot.ts`) |
+| `/kullanim-kosullari` | Kullanım koşulları. "Bildir" bağlantıları (`src/components/report-link.tsx`) iletişim adresine hazır e-posta taslağı açar |
 | `/yonetim/[slug]` | Topluluk yöneticisi paneli: özet, başvurular, üyeler, etkinlikler ve yoklama, duyurular, belgeler (CSV), topluluk sayfası, yöneticiler (örnek: `robotik` bütün izinler, `satranc` iki izin) |
 | `/platform` | Platform yöneticisi paneli: topluluklar, topluluk açma, yönetici atama (açılma talepleri pilotta kapalı). Yalnızca platform yöneticisine açılır |
 | `/k/[slug]` | Topluluk sayfası, başvuru, geri çekme ve ayrılma, ör. `/k/yazilim-bilisim` (etkinlik ve duyurularıyla) |
