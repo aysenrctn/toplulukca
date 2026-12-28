@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { independenceNote } from "@/config/institution";
+import { PRIVACY_VISIBLE } from "@/config/privacy";
 import { isAdminPath, isAuthPath } from "@/lib/chrome";
 import { LogoArt } from "./logo";
 
@@ -19,7 +20,9 @@ export function SiteFooter() {
           <LogoArt className="h-6" />
           <span className="sr-only">Toplulukça</span>
           <p className="mt-4 text-sm">{independenceNote}</p>
-          <p className="mt-3 text-xs">Gizlilik ve KVKK aydınlatma metni yayından önce eklenecek.</p>
+          {!PRIVACY_VISIBLE && (
+            <p className="mt-3 text-xs">Gizlilik ve KVKK aydınlatma metni yayından önce eklenecek.</p>
+          )}
         </div>
         <nav aria-label="Alt menü" className="flex flex-wrap gap-x-6 text-sm sm:-mt-2.5 font-medium">
           <Link href="/topluluklar" className={link}>
@@ -31,6 +34,11 @@ export function SiteFooter() {
           <Link href="/topluluk-ac" className={link}>
             Topluluk aç
           </Link>
+          {PRIVACY_VISIBLE && (
+            <Link href="/kvkk" className={link}>
+              Gizlilik ve KVKK
+            </Link>
+          )}
           <a href="https://github.com/aysenrctn/toplulukca" className={link}>
             Kaynak kodu
           </a>

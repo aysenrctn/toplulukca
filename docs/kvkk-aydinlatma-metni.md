@@ -5,6 +5,8 @@
 
 Bu dosya iki bölümdür: önce sitede yayımlanacak metin, sonra ekip için açık kararlar ve veri envanteri.
 
+Metnin sayfası hazır (`/kvkk`, `web/src/components/privacy-notice.tsx`). İki yerdeki metin aynı kalmalı: biri değişirse diğeri de değiştirilir. Köşeli parantezdeki bilgiler sayfada `web/src/config/privacy.ts` dosyasından gelir; hepsi dolup `reviewed` alanı `true` yapılana kadar sayfa canlı derlemede açılmaz.
+
 ---
 
 ## 1. Sitede yayımlanacak metin
@@ -132,7 +134,7 @@ Bunlar yapılmadan metin söz verdiği şeyi karşılamaz.
 - **Süresi dolan veri silinmiyor.** Başvuru cevapları, sonuçlanmayan ve reddedilen başvurular, biten üyelikler, etkinlik kayıtları, bildirimler ve kullanılmış doğrulama/sıfırlama kayıtları süresiz kalıyor. Yukarıdaki sürelere göre düzenli çalışan bir temizlik işi gerekir.
 - **Etkinlik kaydının kişiyle bağı koparılamıyor.** `event_registrations.user_id` boş olamıyor; migration gerekir. Kayıt listesi kullanıcıya `innerJoin` ile bağlı: `leftJoin` yapılmazsa bağı koparılan satırlar listeden düşer ve toplamla tutmaz.
 - **Telefon ve şehir alanları duruyor.** Kayıt formu istemiyor ama API hâlâ kabul ediyor (`PATCH /me` ve kayıt).
-- **Kayıt formunda bağlantı yok.** Şimdilik bağlantının ekleneceğini söyleyen bir not var (#42). Bilgilendirme veri alınırken yapılmalı ve yapıldığını biz ispatlamalıyız; metnin sayfası açılınca not "Kişisel verilerini nasıl işlediğimizi oku" bağlantısına döner. Onay kutusu konmaz: bilgilendirme ile açık rıza ayrı şeylerdir.
+- **Bağlantılar metinle birlikte açılıyor.** Kayıt formu ve alt bilgideki bağlantı, metin yayımlanınca kendiliğinden görünür; o zamana kadar canlıda bağlantının ekleneceğini söyleyen not durur. Bilgilendirme veri alınırken yapılmalı ve yapıldığını biz ispatlamalıyız. Onay kutusu konmaz: bilgilendirme ile açık rıza ayrı şeylerdir.
 - **Kişi kendi verisinin tamamını göremiyor.** Başvuru cevapları ve katılım işareti kişinin kendisine hiçbir API yanıtında dönmüyor. Bilgi isteyen olursa veri elle çıkarılıp gönderilmeli.
 - **Sunucu kayıtları (log).** Uygulama IP yazmıyor ama sunucu sağlayıcısı ya da ters vekil yazabilir. KAN-42'de bakılıp metne eklenmeli.
 

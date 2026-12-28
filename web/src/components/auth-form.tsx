@@ -8,6 +8,7 @@ import { AuthShell } from "./auth-shell";
 import { useSession } from "./session";
 import { ButtonLink, Icon, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
+import { PRIVACY_VISIBLE } from "@/config/privacy";
 import { PASSWORD_MAX, PASSWORD_MIN, nameError } from "@/lib/account";
 import { api } from "@/lib/api";
 import { authErrors, isDeadLink } from "@/lib/auth-errors";
@@ -269,10 +270,16 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
             {sending ? "Gönderiliyor…" : c.submit}
           </button>
         </div>
-        {/* KVKK metninin sayfası açılınca bu not bağlantıya döner. Onay kutusu konmaz: bilgilendirme rıza değildir. */}
+        {/* Onay kutusu konmaz: bilgilendirme rıza değildir. Metin yayımlanana kadar canlıda not görünür (config/privacy.ts). */}
         {mode === "signup" && (
           <p className="text-sm text-muted">
-            Kişisel verilerini nasıl işlediğimizi anlatan metnin bağlantısı yayından önce buraya eklenecek.
+            {PRIVACY_VISIBLE ? (
+              <Link href="/kvkk" className="font-medium text-ink-2 underline underline-offset-2">
+                Kişisel verilerini nasıl işlediğimizi oku
+              </Link>
+            ) : (
+              "Kişisel verilerini nasıl işlediğimizi anlatan metnin bağlantısı yayından önce buraya eklenecek."
+            )}
           </p>
         )}
         <p role="alert" className="text-sm font-medium text-no empty:hidden">
