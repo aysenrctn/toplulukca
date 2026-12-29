@@ -203,6 +203,8 @@ function AnnouncementForm({
   const [v, setV] = useState(start);
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
   const [notice, setNotice] = useNotice();
+  // Yayında olmayan duyuruda iki kaydetme düğmesi var: "sürüyor" yazısı basılan düğmede çıkar.
+  const [publishing, setPublishing] = useState(false);
   const live = item?.status === "PUBLISHED";
   const dirty = isDirty(start, v);
 
@@ -275,6 +277,7 @@ function AnnouncementForm({
     if (bad.length) return focusFirst(form.current, bad);
     focused.current = document.activeElement;
     unpublish.clearError();
+    setPublishing(publish);
     void save.start(publish);
   };
 
@@ -377,11 +380,16 @@ function AnnouncementForm({
                     </>
                   ) : (
                     <>
-                      <button type="button" onClick={() => submit(true)} className={btn("main")}>
-                        Yeniden yayımla
+                      <button
+                        type="button"
+                        aria-busy={save.busy && publishing}
+                        onClick={() => submit(true)}
+                        className={btn("main")}
+                      >
+                        {save.busy && publishing ? "Yayımlanıyor…" : "Yeniden yayımla"}
                       </button>
-                      <button type="submit" disabled={!dirty} aria-busy={save.busy} className={btn()}>
-                        {save.busy ? "Kaydediliyor…" : "Yayımlamadan kaydet"}
+                      <button type="submit" disabled={!dirty} aria-busy={save.busy && !publishing} className={btn()}>
+                        {save.busy && !publishing ? "Kaydediliyor…" : "Yayımlamadan kaydet"}
                       </button>
                     </>
                   )}
