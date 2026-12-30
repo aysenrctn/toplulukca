@@ -44,6 +44,11 @@ const USES = [
     basis: "Madde 5/2-c; KVKK başvurularında madde 5/2-ç: hukuki yükümlülük",
   },
   {
+    data: "Bildirilen bir içerikte adın, fotoğrafın ya da başka bir bilgin varsa içeriğin ekran görüntüsü",
+    why: "Bildirimi incelemek ve sonuçlandırmak",
+    basis: "Madde 5/2-f",
+  },
+  {
     data: "IP adresin; giriş ve şifre sıfırlama gibi formlara yazdığın e-posta adresi",
     why: "Şifre denemelerini ve kötüye kullanımı sınırlamak; bu amaçla yalnızca kısa süre bellekte tutulur, veritabanına yazılmaz",
     basis: "Madde 5/2-f",
@@ -66,6 +71,10 @@ const VIEWERS = [
   {
     who: "Topluluğun bütün yöneticileri ve platform yöneticileri",
     sees: "topluluğun yöneticilerinin adını ve izinlerini görür.",
+  },
+  {
+    who: "Proje ekibinden biri",
+    sees: "uygunsuz bir içeriği kaldırmak için topluluğa geçici olarak yönetici eklenebilir. Eklendiği anda yukarıdaki yöneticilerin gördüğü bilgilere erişebilir. Gerekmeyen izinlerini hemen kaldırır, işi bitince topluluktan ayrılır.",
   },
   { who: "Diğer üyeler ve ziyaretçiler", sees: "üye ve katılımcı listelerini göremez." },
 ];
@@ -217,7 +226,7 @@ const SECTIONS: LegalSection[] = [
           <Strong>Bildirimlerin:</Strong> 1 yıl.
         </li>
         <li>
-          <Strong>Bize yazdığın e-postalar:</Strong> konu kapandıktan sonra 1 yıl.
+          <Strong>Bize yazdığın e-postalar ve bildirilen içeriklerin ekran görüntüleri:</Strong> konu kapandıktan sonra 1 yıl.
         </li>
         <li>
           <Strong>Yedekler:</Strong> <Pending value={privacy.backups} label="yedeklerin süresi" />.

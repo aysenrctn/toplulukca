@@ -282,7 +282,7 @@ function NewsTab({ items, hidden, path }: ClubNews & { path: string }) {
               {formatDate(a.date).day} {formatDate(a.date).month}
             </time>
             {a.membersOnly && <Pill>Yalnızca üyeler</Pill>}
-            <ReportLink kind="Duyuru" title={a.title} path={path} className="ml-auto" />
+            <ReportLink kind="Duyuru" title={a.title} path={path} className="-my-3 -mr-3 ml-auto px-3 py-3" />
           </p>
           <h3 className="mt-1.5 text-lg font-semibold wrap-anywhere">{a.title}</h3>
           <p className="mt-1 max-w-prose wrap-anywhere whitespace-pre-line text-ink-2">{a.body}</p>

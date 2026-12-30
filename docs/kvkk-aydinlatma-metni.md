@@ -34,6 +34,7 @@ Toplulukça bağımsız bir öğrenci projesidir, üniversitenin resmî hizmeti 
 | Bildirimlerin, okuma durumları ve e-posta bildirimi tercihin | Başvuru sonucu, etkinlik değişikliği veya iptali ve yönetici izinlerindeki değişiklikleri sana bildirmek | Madde 5/2-c |
 | Yönetici olarak yaptığın işlemler (başvuru kararı, duyuru, katılım işaretleme, izin verme) | İşlemi kimin yaptığını izleyebilmek | Madde 5/2-f |
 | Bize e-posta yazarsan adın, e-posta adresin ve yazdıkların | Soruna, bildirimine, topluluk açma isteğine ya da KVKK başvuruna yanıt vermek | Madde 5/2-c; KVKK başvurularında madde 5/2-ç: hukuki yükümlülük |
+| Bildirilen bir içerikte adın, fotoğrafın ya da başka bir bilgin varsa içeriğin ekran görüntüsü | Bildirimi incelemek ve sonuçlandırmak | Madde 5/2-f |
 | IP adresin; giriş ve şifre sıfırlama gibi formlara yazdığın e-posta adresi | Şifre denemelerini ve kötüye kullanımı sınırlamak; bu amaçla yalnızca kısa süre bellekte tutulur, veritabanına yazılmaz | Madde 5/2-f |
 
 Meşru menfaat, sana zarar vermeyen ve hizmetin düzgün, güvenli işlemesi için gerçekten gereken durumlar demektir.
@@ -52,6 +53,7 @@ Verilerini siteyi kullanırken doldurduğun formlardan ve sitedeki işlemlerinde
 - **Topluluğa yönetici ekleyebilen yöneticiler:** üyelerin adını, topluluktaki rolünü ve katılma tarihini görür. Başvuruları ve cevapları görmez.
 - **Topluluğun etkinlikten sorumlu yöneticileri:** etkinliğe kayıt olanların adını, kayıt zamanını ve katılım durumunu görür.
 - **Topluluğun bütün yöneticileri ve platform yöneticileri:** topluluğun yöneticilerinin adını ve izinlerini görür.
+- **Proje ekibinden biri:** uygunsuz bir içeriği kaldırmak için topluluğa geçici olarak yönetici eklenebilir. Eklendiği anda yukarıdaki yöneticilerin gördüğü bilgilere erişebilir. Gerekmeyen izinlerini hemen kaldırır, işi bitince topluluktan ayrılır.
 - **Diğer üyeler ve ziyaretçiler:** üye ve katılımcı listelerini göremez.
 
 Topluluk yöneticilerine e-posta adresini göstermiyoruz.
@@ -77,7 +79,7 @@ Sorumlu yöneticiler üye, başvuru ve katılım listelerini dosya olarak indire
 - **Üyelik kaydın:** üyeliğin sürdükçe, ayrıldıktan sonra 1 yıl.
 - **Etkinlik kaydı ve katılım bilgin:** etkinlikten sonra 1 yıl. Sonra seninle bağı koparılır, yalnızca sayılar kalır.
 - **Bildirimlerin:** 1 yıl.
-- **Bize yazdığın e-postalar:** konu kapandıktan sonra 1 yıl.
+- **Bize yazdığın e-postalar ve bildirilen içeriklerin ekran görüntüleri:** konu kapandıktan sonra 1 yıl.
 - **Yedekler:** [30 gün].
 
 #### Çerezler
@@ -123,7 +125,7 @@ Başvurunu toplulukca.iletisim@gmail.com adresine yazabilirsin. En kısa sürede
 ### Verilen kararlar (26 Aralık 2026)
 
 - **Saklama süreleri:** başvuru cevapları karardan 6 ay sonra; sonuçlanmayan başvuru, başvuru tarihinden 6 ay sonra cevaplarıyla birlikte; reddedilen başvurunun kaydı karardan 6 ay sonra silinir. Biten üyelik ve bildirimler 1 yıl saklanır. Etkinlik kaydının kişiyle bağı etkinlikten 1 yıl sonra koparılır.
-- **Gelen e-postalar:** toplulukca.iletisim@gmail.com adresine yazılanları Ayşe ve Nazlı birlikte yanıtlar, ikisi de sorumludur. Yasal süre 30 gündür. E-postalar konu kapandıktan 1 yıl sonra silinir; Gmail bunu kendiliğinden yapmadığı için elle silinir (KAN-45).
+- **Gelen e-postalar:** toplulukca.iletisim@gmail.com adresine yazılanları Ayşe ve Nazlı birlikte yanıtlar, ikisi de sorumludur. Yasal süre 30 gündür. E-postalar ve bildirilen içeriklerin ekran görüntüleri konu kapandıktan 1 yıl sonra silinir; Gmail bunu kendiliğinden yapmadığı için elle silinir (KAN-45).
 - **Telefon ve şehir toplanmaz.** Kullanıcıdaki iki alan backend'den ayrı bir PR ile kaldırılacak.
 
 ### Metnin doğru olması için kodda gerekenler
@@ -144,6 +146,8 @@ Bunlar yapılmadan metin söz verdiği şeyi karşılamaz.
 - **Topluluk açma talebi formu:** pilotta kapalı, talepler e-postayla alınıyor (KAN-39). Form açılırsa metne eklenir. E-postada ilk yönetici olarak başka birinin adı ve e-postası yazılabilir; verisi kendisinden alınmadığı için ona ayrıca bilgi verilmesi gerekir.
 
 ### Veri envanteri
+
+Platform yöneticisi, uygunsuz içeriği kaldırmak için bir topluluğa geçici yönetici eklenirse aşağıda yöneticiler için yazılanları görebilir. Adımlar: `docs/kullanim-kosullari.md`.
 
 | Tablo | Kişisel veri | Kim görür |
 |---|---|---|

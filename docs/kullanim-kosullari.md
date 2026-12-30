@@ -87,11 +87,15 @@ Yeni metni bu sayfada yayımlar, yukarıdaki tarihi güncelleriz. Kişisel veril
 
 Bildirimler toplulukca.iletisim@gmail.com adresine düşer. Adrese Ayşe ve Nazlı birlikte bakar, ikisi de sorumludur (KVKK metnindeki kararla aynı).
 
-1. Bildirimi okuyan kişi yanıt yazar, böylece diğeri konunun ele alındığını görür. Taslaktaki sayfa adresi açılıp içeriğe bakılır, ekran görüntüsü saklanır.
+1. Bildirimi okuyan kişi ilk yanıtı 3 gün içinde yazar, böylece diğeri konunun ele alındığını görür. Tehdit ya da kişisel bilgi varsa aynı gün bakılır. Taslaktaki sayfa adresi açılıp içeriğe bakılır, ekran görüntüsü saklanır.
 2. Kurallara aykırı değilse bildirene kısaca nedeni yazılır.
-3. Aykırıysa topluluğun yöneticilerinden düzeltmeleri istenir. Bildirenin adı ve yazdıkları iletilmez, yalnızca içerik ve neden söylenir.
+3. Aykırıysa topluluğun yöneticilerinden düzeltmeleri istenir (nasıl ulaşılacağı aşağıda). Bildirenin adı ve yazdıkları iletilmez, yalnızca içerik ve neden söylenir.
 4. Acilse (tehdit, kişisel bilgi, suç) ya da topluluk düzeltmezse içerik aşağıdaki yollarla kaldırılır.
-5. Bildirene sonuç yazılır. E-posta, konu kapandıktan 1 yıl sonra elle silinir.
+5. Bildirene sonuç yazılır. E-postalar ve ekran görüntüleri, konu kapandıktan 1 yıl sonra elle silinir.
+
+### Topluluğun yöneticilerine nasıl ulaşılır
+
+Platform panelinde yöneticilerin adı görünür, e-postası görünmez. Topluluk açılırken yazışılan adres kullanılır: toplulukca.iletisim@gmail.com gelen kutusunda topluluğun adı aranır. Topluluk sayfasına iletişim e-postası alanı eklenince (KAN-61, KAN-62) önce oraya bakılır.
 
 ### İçerik nasıl kaldırılır
 
@@ -105,14 +109,35 @@ Platform yöneticisi tek bir duyuruyu ya da etkinliği doğrudan kaldıramaz, to
 | Topluluk sayfasının yazıları | "Topluluk sayfası" formu | Toplulukta geçici yönetici olup düzenler |
 | Topluluğun tamamı | Yapamaz | `/platform` → topluluk → "Pasif yap": sayfa, etkinlikler ve duyurular ziyaretçiye kapanır |
 
-Geçici yöneticilik `/platform` sayfasından e-postayla eklenerek yapılır; topluluğun bütün yöneticilerine bildirim gider. İş bitince yöneticilik alınır.
+### Geçici yöneticilik adımları
+
+Eklenen kişi bütün izinleri birden alır; başvuru cevaplarını ve üye listesini de görebilir. Bu yüzden:
+
+1. `/platform` → topluluk → yönetici ekle: kişi e-postasıyla eklenir. Topluluğun bütün yöneticilerine bildirim gider.
+2. Hemen ardından, aynı sayfada yalnızca gereken izin bırakılır, diğerleri geri alınır:
+
+   | Kaldırılacak içerik | Bırakılacak izin |
+   |---|---|
+   | Duyuru | Duyurular |
+   | Etkinlik | Etkinlikler (kayıt listesini de açar, listeye bakılmaz) |
+   | Topluluk sayfasının yazıları | Topluluk sayfası |
+
+3. İçerik kaldırılır.
+4. `/platform` sayfasından yöneticiliği alınır. Kişi bundan sonra topluluğun üyesi olarak kalır.
+5. Önceden üye değildiyse topluluktan da ayrılır.
 
 ### Yayından önce verilecek kararlar
 
 | # | Karar | Öneri |
 |---|---|---|
-| 1 | Bildirimlere kaç gün içinde yanıt verilecek | Metne süre yazılmadı. Ekip içinde 3 gün hedeflensin; kanuni bir süre varsa hukukçu söylesin |
+| 1 | Bildirimlere yanıt için kanuni bir süre var mı | Metne süre yazılmadı, ekip içi hedef belli (aşağıda). Hukukçuya sorulsun |
 | 2 | 5651 sayılı Kanun bize hangi yükümlülükleri getiriyor (yer sağlayıcı sayılıyor muyuz, bildirim ya da kayıt tutma gerekiyor mu, kaldırma süreleri) | KVKK metniyle aynı görüşmede sorulsun |
 | 3 | Koşullar kayıtta nasıl kabul edilmiş sayılıyor. Şimdi kayıt formunda "Hesap açtığında kullanım koşullarını kabul etmiş olursun" yazıyor, onay kutusu yok | Hukukçuya sorulsun. KVKK bilgilendirmesi bundan ayrı durur, onay istenmez |
 | 4 | 18 yaşından küçükler kayıt olabilir mi | KVKK metnindeki 5. kararla birlikte |
 | 5 | Başlamış ya da iptal edilmiş etkinliğin uygunsuz yazısı tek başına kaldırılamıyor | Pilottan sonra platform yöneticisine "gizle" işlemi eklensin; pilotta topluluğu pasif yapmak yeterli |
+
+### Verilen kararlar (30 Aralık 2026)
+
+- **Yanıt süresi:** ilk yanıt için hedef 3 gün. Tehdit ya da kişisel bilgi varsa aynı gün bakılır.
+- **Bildirimlere** Ayşe ve Nazlı birlikte bakar. Bildirenin kim olduğu, kanunen zorunlu olmadıkça topluluğa söylenmez; sonuç bildirene e-postayla yazılır.
+- **Ekran görüntüleri** e-postalar gibi konu kapandıktan 1 yıl sonra silinir.
