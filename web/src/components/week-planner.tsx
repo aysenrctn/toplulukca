@@ -54,7 +54,11 @@ export function WeekPlanner({
                   isSel ? "text-on-accent/80" : isToday ? "text-berry" : "text-muted",
                 )}
               >
-                {isToday ? "Bugün" : f.weekdayShort}
+                {/* 360 px'ten dar ekranda "Bugün" kutuya sığmaz: gün adı görünür, ekran okuyucu yine "Bugün" der. */}
+                {isToday && <span className="max-[359px]:sr-only">Bugün</span>}
+                <span aria-hidden={isToday} className={cx(isToday && "min-[360px]:hidden")}>
+                  {f.weekdayShort}
+                </span>
               </span>
               <span className="font-display text-2xl leading-tight font-medium tabular-nums">{f.day}</span>
               <span className="sr-only">
