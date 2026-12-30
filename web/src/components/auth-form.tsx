@@ -9,6 +9,7 @@ import { useSession } from "./session";
 import { ButtonLink, Icon, buttonClass, cx } from "./ui";
 import { PREVIEW } from "@/config/preview";
 import { PRIVACY_VISIBLE } from "@/config/privacy";
+import { TERMS_VISIBLE } from "@/config/terms";
 import { PASSWORD_MAX, PASSWORD_MIN, nameError } from "@/lib/account";
 import { api } from "@/lib/api";
 import { authErrors, isDeadLink } from "@/lib/auth-errors";
@@ -280,6 +281,16 @@ export function AuthForm({ mode, token }: { mode: Mode; token?: string }) {
             ) : (
               "Kişisel verilerini nasıl işlediğimizi anlatan metnin bağlantısı yayından önce buraya eklenecek."
             )}
+          </p>
+        )}
+        {/* KVKK bilgilendirmesinden ayrı durur: koşullar kabul edilir, bilgilendirme yalnızca okunur. */}
+        {mode === "signup" && TERMS_VISIBLE && (
+          <p className="text-sm text-muted">
+            Hesap açtığında{" "}
+            <Link href="/kullanim-kosullari" className="font-medium text-ink-2 underline underline-offset-2">
+              kullanım koşullarını
+            </Link>{" "}
+            kabul etmiş olursun.
           </p>
         )}
         <p role="alert" className="text-sm font-medium text-no empty:hidden">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { AskFirst } from "./ask-first";
 import { AuthPrompt, useSession } from "./session";
+import { ReportNote } from "./report-link";
 import { VerifyFirst } from "./verify-notice";
 import { ButtonLink, ClubMark, DateLeaf, Icon, Pill, buttonClass, cx } from "./ui";
 import { ActionError, useAction } from "./use-action";
@@ -190,6 +191,7 @@ export function EventView({ page, actions }: { page: EventPage; actions: EventAc
                 {event.bring}
               </p>
             )}
+            <ReportNote kind="Etkinlik" title={event.title} path={`/e/${event.slug}`} />
           </div>
 
           {/* Kayıt kartı. Mobilde işlem alt çubuktadır; kart yalnızca kaydı iptal etmek ve takvim için görünür. */}

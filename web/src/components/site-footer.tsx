@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { independenceNote } from "@/config/institution";
 import { PRIVACY_VISIBLE } from "@/config/privacy";
+import { TERMS_VISIBLE } from "@/config/terms";
 import { isAdminPath, isAuthPath } from "@/lib/chrome";
 import { LogoArt } from "./logo";
 
@@ -37,6 +38,11 @@ export function SiteFooter() {
           {PRIVACY_VISIBLE && (
             <Link href="/kvkk" className={link}>
               Gizlilik ve KVKK
+            </Link>
+          )}
+          {TERMS_VISIBLE && (
+            <Link href="/kullanim-kosullari" className={link}>
+              Kullanım koşulları
             </Link>
           )}
           <a href="https://github.com/aysenrctn/toplulukca" className={link}>
